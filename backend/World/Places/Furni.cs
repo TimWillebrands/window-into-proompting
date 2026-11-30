@@ -25,6 +25,7 @@ public sealed class Furni
     [Id(19)] public bool Leaves { get; set; }
     [Id(20)] public List<Take> Takes { get; set; } = new();
     [Id(21)] public double? Feeds { get; set; }
+    [Id(22)] public bool GasCut { get; set; }
 }
 
 [GenerateSerializer, Alias("PartyTown.World.Places.Take")]
@@ -156,6 +157,7 @@ public static class FurniRules
             FurniKinds.Plant when c < 0.25 => $"{f.Name} is wilting",
             FurniKinds.Plant when c < 0.5 => $"{f.Name} looks a bit dry",
             FurniKinds.Cups when f.Dirty >= CupsPileUpAt => $"dirty {(f.Name.Contains("dishes") ? "dishes are" : "cups are")} piling up",
+            FurniKinds.Coffee when f.GasCut => $"{f.Name}'s gas supply is cut",
             FurniKinds.Coffee when f.Broken => $"{f.Name} is broken",
             FurniKinds.Lamp when f.Broken => $"{f.Name} keeps flickering",
             FurniKinds.Jukebox when IsOn(f, now) => $"{f.Name} is playing {f.Playing}" + (f.PlayedBy is { } by ? $" ({by} put it on)" : string.Empty),
@@ -177,7 +179,7 @@ public static class FurniRules
 
     public static FurniAction? UseOf(Furni f, long now) => f.Kind switch
     {
-        FurniKinds.Coffee when !f.Broken => new FurniAction($"Make yourself a coffee at {f.Name}", 0, false),
+        FurniKinds.Coffee when !f.Broken && !f.GasCut => new FurniAction($"Make yourself a coffee at {f.Name}", 0, false),
         FurniKinds.Jukebox when !IsOn(f, now) => new FurniAction($"Put a song on {f.Name}", 0, false),
         _ when f.Do is not null => new FurniAction(f.Do, 0, false),
         _ => null,
@@ -197,7 +199,7 @@ public static class FurniRules
     {
         switch (f.Kind)
         {
-            case FurniKinds.Coffee when !f.Broken:
+            case FurniKinds.Coffee when !f.Broken && !f.GasCut:
                 if (cups is not null) cups.Dirty++;
                 return $"makes a coffee at {f.Name}";
             case FurniKinds.Jukebox:

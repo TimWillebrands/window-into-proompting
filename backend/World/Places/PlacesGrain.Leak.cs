@@ -1,6 +1,5 @@
 using PartyTown.Grains;
 using PartyTown.Model;
-using PartyTown.World;
 
 namespace PartyTown.World.Places;
 
@@ -19,7 +18,10 @@ public sealed partial class PlacesGrain
             .Select(b => b.ParticipantId)
             .Distinct()
             .ToList();
-        place.LeakWarnedAt = now;
+        place.LeakAt = now;
+        place.LeakClearedAt = null;
+        place.LeakClearedBy = null;
+        foreach (var f in place.Furni.Where(f => f.Kind == FurniKinds.Coffee)) f.GasCut = true;
         await SaveAsync();
         await PublishPlaceAsync(place);
 
@@ -32,8 +34,24 @@ public sealed partial class PlacesGrain
         catch (Exception ex) { logger.LogDebug(ex, "Leak warning chat failed for {Place}", placeId); }
 
         _ = WarnDesksAsync(present, now);
-        _ = RecordLeakSignalAsync(place, now);
+        _ = RecordLeakSignalAsync(place, now, "leak-warning", $"{place.Name} raises a gas-leak warning at the coffee-bar fitting", null, null);
         return present;
+    }
+
+    public async Task<bool> ClearLeakAsync(Guid placeId, Guid? by, string? byName)
+    {
+        await SettleAsync();
+        if (by is null) return false;
+        if (Find(placeId) is not { } place || !place.LeakUnsafe) return false;
+        var now = Now();
+        place.LeakClearedAt = now;
+        place.LeakClearedBy = by;
+        foreach (var f in place.Furni.Where(f => f.Kind == FurniKinds.Coffee)) f.GasCut = false;
+        await SaveAsync();
+        await PublishPlaceAsync(place);
+        _ = RecordLeakSignalAsync(place, now, "leak-cleared",
+            $"the coffee-bar fitting at {place.Name} is repaired and the leak is cleared ({byName ?? "someone"} clears)", by, byName);
+        return true;
     }
 
     private async Task WarnDesksAsync(List<Guid> present, long now)
@@ -47,7 +65,7 @@ public sealed partial class PlacesGrain
         catch (Exception ex) { logger.LogDebug(ex, "Leak warning desks failed at {Ts}", now); }
     }
 
-    private async Task RecordLeakSignalAsync(Place place, long now)
+    private async Task RecordLeakSignalAsync(Place place, long now, string action, string summary, Guid? who, string? whoName)
     {
         try
         {
@@ -55,11 +73,11 @@ public sealed partial class PlacesGrain
             await clock.RecordAsync(new WorldActivity
             {
                 Ts = now,
-                PersonaId = Narrator.PersonaId,
-                PersonaName = Narrator.DisplayName,
+                PersonaId = who ?? Narrator.PersonaId,
+                PersonaName = whoName ?? Narrator.DisplayName,
                 App = "places",
-                Action = "leak-warning",
-                Summary = $"{place.Name} raises a gas-leak warning at the coffee-bar fitting",
+                Action = action,
+                Summary = summary,
                 TargetId = place.Id,
             });
         }

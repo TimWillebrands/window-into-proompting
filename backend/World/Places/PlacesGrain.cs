@@ -1309,6 +1309,8 @@ public interface IPlacesGrain : IGrainWithGuidKey
 
     [Alias("WarnLeakAsync")] Task<List<Guid>> WarnLeakAsync(Guid placeId, string? spotId);
 
+    [Alias("ClearLeakAsync")] Task<bool> ClearLeakAsync(Guid placeId, Guid? by, string? byName);
+
     [Alias("CreatePlaceAsync")] Task<Place?> CreatePlaceAsync(Guid? madeBy, string description, PlaceDraft draft);
 
     [Alias("RemovePlaceAsync")] Task<bool> RemovePlaceAsync(Guid placeId);
