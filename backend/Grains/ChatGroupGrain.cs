@@ -369,6 +369,38 @@ public sealed class ChatGroupGrain(ILogger<ChatGroupGrain> logger)
         }
     }
 
+    public async Task<ChatMessage> WarnEveryoneAsync(string text)
+    {
+        var chatGroupId = this.GetPrimaryKey();
+        var messageId = await ReserveSlotAsync(Narrator.PersonaId, "system");
+        var message = new ChatMessage
+        {
+            HeardBy = (await GetParticipantIdsAsync()).ToList(),
+            ChatGroupId = chatGroupId,
+            MessageId = messageId,
+            Content = text,
+            SenderType = "system",
+            SenderId = Narrator.PersonaId,
+            SendAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+        };
+        RaiseEvent(new ChatGroupUserMessageEvent
+        {
+            SenderId = message.SenderId,
+            Message = message
+        });
+        await ConfirmEvents();
+
+        await PublishPartyEvent(new PartyStreamEvent
+        {
+            Type = "message",
+            ChatGroupId = chatGroupId,
+            Message = message
+        });
+
+        _ = NotifyAllParticipantsAsync(message);
+        return message;
+    }
+
     public async Task DeleteMessageAsync(int messageId)
     {
 
@@ -523,6 +555,9 @@ public interface IChatGroupGrain : IGrainWithGuidKey
 {
     [Alias("GetRecentMessagesAsync")]
     Task<List<ChatMessage>> GetRecentMessagesAsync(int count);
+
+    [Alias("WarnEveryoneAsync")]
+    Task<ChatMessage> WarnEveryoneAsync(string text);
 
     [Alias("GetPartyIdAsync")]
     Task<Guid> GetPartyIdAsync();
