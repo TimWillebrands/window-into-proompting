@@ -107,10 +107,47 @@ public partial class PlacesTest
         Assert.Contains("was held by Denise", freedLine.Summary);
 
         Assert.True(await places.TakeShelterSlotAsync(lobby.Id, slot.Id, pieter, "Pieter"));
-        var held = Assert.Single(await places.GetShelterSlotsAsync(lobby.Id));
-        Assert.Equal(("held", pieter), (ShelterRules.StateOf(held), held.HeldBy));
         Assert.False(await places.TakeShelterSlotAsync(lobby.Id, slot.Id, denise, "Denise"));
         Assert.False(await places.ReleaseShelterSlotAsync(lobby.Id, slot.Id, denise, "Denise"));
+    }
+
+    [Fact]
+    public async Task ShelterSlot_HoldSurvivesTheWindow_OnlyExpiryReleasesOthersSlots()
+    {
+        var (partyId, denise, pieter) = await _fx.CreateWorldAsync();
+        var places = _fx.Places(partyId);
+        var clock = _fx.GrainFactory.GetGrain<IWorldClockGrain>(partyId);
+        var lobby = (await places.GetSnapshotAsync()).Places.Single(p => p.Name == "the Lobby");
+        var added = await places.AddShelterSlotAsync(lobby.Id, "walk-in", true);
+        Assert.NotNull(added);
+        var first = added;
+        var second = await places.AddShelterSlotAsync(lobby.Id, "bench", true);
+        Assert.NotNull(second);
+
+        await places.MoveAsync(denise, lobby.Id, "sofas");
+        await places.MoveAsync(pieter, lobby.Id, "sofas");
+        _fx.Time.Advance(TimeSpan.FromMinutes(2));
+        await places.GetSnapshotAsync();
+
+        Assert.True(await places.TakeShelterSlotAsync(lobby.Id, first.Id, denise, "Denise"));
+
+        _fx.Time.Advance(TimeSpan.FromMilliseconds(ShelterRules.HoldWindowMs - TimeSpan.FromMinutes(1).TotalMilliseconds));
+        Assert.True(await places.TakeShelterSlotAsync(lobby.Id, second!.Id, pieter, "Pieter"));
+        await places.WorkAtAsync(pieter, lobby.Id);
+        var justInside = await places.GetShelterSlotsAsync(lobby.Id);
+        Assert.All(justInside, s => Assert.Equal(ShelterStates.Held, ShelterRules.StateOf(s)));
+
+        _fx.Time.Advance(TimeSpan.FromMinutes(2));
+        await places.WorkAtAsync(pieter, lobby.Id);
+        var after = await places.GetShelterSlotsAsync(lobby.Id);
+        var released = Assert.Single(after, s => ShelterRules.StateOf(s) == ShelterStates.Freed);
+        Assert.Equal(first.Id, released.Id);
+        Assert.Null(released.HeldBy);
+        var stillHeld = Assert.Single(after, s => ShelterRules.StateOf(s) == ShelterStates.Held);
+        Assert.Equal((second.Id, pieter), (stillHeld.Id, stillHeld.HeldBy));
+
+        var freed = Assert.Single(await WaitForActivitiesAsync(clock, "shelter-freed"), a => a.Summary.Contains("hold expired"));
+        Assert.Contains("was held by Denise", freed.Summary);
     }
 
     [Fact]
