@@ -200,4 +200,35 @@ public partial class PlacesTest
         var held = Assert.Single(await places.GetShelterSlotsAsync(cafe.Id));
         Assert.Equal(denise, held.HeldBy);
     }
+
+    [Fact]
+    public async Task ShelterSlot_HoldSurvivesTheLeak_ReleaseAndExpiryStillWork()
+    {
+        var (partyId, denise, pieter) = await _fx.CreateWorldAsync();
+        var places = _fx.Places(partyId);
+        var clock = _fx.GrainFactory.GetGrain<IWorldClockGrain>(partyId);
+        var lobby = (await places.GetSnapshotAsync()).Places.Single(p => p.Name == "the Lobby");
+        var held = await places.AddShelterSlotAsync(lobby.Id, "walk-in", true);
+        Assert.NotNull(held);
+        var other = await places.AddShelterSlotAsync(lobby.Id, "second", true);
+        Assert.NotNull(other);
+
+        await places.MoveAsync(denise, lobby.Id, "sofas");
+        await places.MoveAsync(pieter, lobby.Id, "sofas");
+        _fx.Time.Advance(TimeSpan.FromMinutes(2));
+        await places.GetSnapshotAsync();
+        Assert.True(await places.TakeShelterSlotAsync(lobby.Id, held!.Id, pieter, "Pieter"));
+        Assert.True(await places.TakeShelterSlotAsync(lobby.Id, other!.Id, denise, "Denise"));
+
+        await places.WarnLeakAsync(lobby.Id, null);
+        Assert.True(await places.ReleaseShelterSlotAsync(lobby.Id, other.Id, denise, "Denise"));
+        Assert.Null(Assert.Single(await places.GetShelterSlotsAsync(lobby.Id), s => s.Id == other.Id).HeldBy);
+        Assert.Contains(await WaitForActivitiesAsync(clock, "shelter-freed"), a => a.Summary.Contains("Denise frees"));
+
+        Assert.False(await places.TakeShelterSlotAsync(lobby.Id, other.Id, denise, "Denise"));
+        _fx.Time.Advance(TimeSpan.FromMilliseconds(ShelterRules.HoldWindowMs + TimeSpan.FromMinutes(1).TotalMilliseconds));
+        await places.WorkAtAsync(pieter, lobby.Id);
+        Assert.Null(Assert.Single(await places.GetShelterSlotsAsync(lobby.Id), s => s.Id == held.Id).HeldBy);
+        Assert.Contains(await WaitForActivitiesAsync(clock, "shelter-freed"), a => a.Summary.Contains("hold expired"));
+    }
 }
