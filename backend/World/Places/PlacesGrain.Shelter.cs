@@ -31,7 +31,14 @@ public sealed partial class PlacesGrain
         await SettleAsync();
         if (Find(placeId) is not { } place) return false;
         if (state.State.Bodies.GetValueOrDefault(who) is not { } body || body.PlaceId != placeId) return false;
-        if (place.ShelterSlots.FirstOrDefault(s => s.Id == slotId) is not { } slot || !ShelterRules.CanTake(slot)) return false;
+        if (place.ShelterSlots.FirstOrDefault(s => s.Id == slotId) is not { } slot) return false;
+        if (place.LeakUnsafe)
+        {
+            _ = ClockSignalsAsync(place, slot.Id, "shelter-refused",
+                $"{whoName} is refused the {slot.Name} slot at {place.Name}: the gas leak at the coffee bar is still open", who, whoName, Now());
+            return false;
+        }
+        if (!ShelterRules.CanTake(slot)) return false;
         var now = Now();
         ShelterRules.Take(slot, who, whoName, now);
         await SaveAsync();

@@ -172,4 +172,32 @@ public partial class PlacesTest
         var shut = new ShelterSlot { Open = false };
         Assert.False(ShelterRules.CanTake(shut));
     }
+
+    [Fact]
+    public async Task ShelterSlot_ClaimRefusedWhileTheLeakIsOpen_AcceptedAfterItIsCleared()
+    {
+        var (partyId, denise, _) = await _fx.CreateWorldAsync();
+        var places = _fx.Places(partyId);
+        var clock = _fx.GrainFactory.GetGrain<IWorldClockGrain>(partyId);
+        var cafe = (await places.GetSnapshotAsync()).Places.Single(p => p.Name == "the Café");
+        var slot = await places.AddShelterSlotAsync(cafe.Id, "walk-in", true);
+        Assert.NotNull(slot);
+
+        await places.MoveAsync(denise, cafe.Id, "counter");
+        _fx.Time.Advance(TimeSpan.FromMinutes(2));
+        await places.GetSnapshotAsync();
+
+        await places.WarnLeakAsync(cafe.Id, null);
+
+        Assert.False(await places.TakeShelterSlotAsync(cafe.Id, slot!.Id, denise, "Denise"));
+        var slots = await places.GetShelterSlotsAsync(cafe.Id);
+        Assert.Null(Assert.Single(slots).HeldBy);
+        var refused = Assert.Single(await WaitForActivitiesAsync(clock, "shelter-refused"), a => a.Action == "shelter-refused");
+        Assert.Contains("gas leak", refused.Summary);
+
+        Assert.True(await places.ClearLeakAsync(cafe.Id, denise, "Denise"));
+        Assert.True(await places.TakeShelterSlotAsync(cafe.Id, slot.Id, denise, "Denise"));
+        var held = Assert.Single(await places.GetShelterSlotsAsync(cafe.Id));
+        Assert.Equal(denise, held.HeldBy);
+    }
 }
