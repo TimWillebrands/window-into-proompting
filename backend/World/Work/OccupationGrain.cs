@@ -1,3 +1,4 @@
+using Orleans.Storage;
 using PartyTown.Grains;
 using PartyTown.Grains.Generation;
 using PartyTown.Model;
@@ -15,6 +16,28 @@ public sealed class OccupationGrain(
     private static readonly TimeSpan SeedRetry = TimeSpan.FromMinutes(10);
     private bool _seeding;
     private bool _tailoring;
+    private readonly SemaphoreSlim _writing = new(1, 1);
+
+    private async Task WriteStateAsync()
+    {
+        await _writing.WaitAsync();
+        try
+        {
+            try
+            {
+                await state.WriteStateAsync();
+            }
+            catch (InconsistentStateException)
+            {
+                await state.ReadStateAsync();
+                await state.WriteStateAsync();
+            }
+        }
+        finally
+        {
+            _writing.Release();
+        }
+    }
 
     public Task<OccupationView> GetAsync()
     {
@@ -35,7 +58,7 @@ public sealed class OccupationGrain(
         state.State.Job = job;
         state.State.Seeded = true;
         if (job is null && state.State.History.LastOrDefault() is { Status: ShiftStatus.On } on) on.Status = ShiftStatus.LeftEarly;
-        await state.WriteStateAsync();
+        await WriteStateAsync();
         await EmployAsync();
         await StaffAsync();
         if (job?.Clothes != clothes) await DressForShiftAsync();
@@ -48,7 +71,7 @@ public sealed class OccupationGrain(
         if (clothes is not null) (clothes.For, clothes.Made) = (job.Title, Places.WorkClothesRules.Made);
         job.Clothes = clothes;
         state.State.ClothesAttemptAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        await state.WriteStateAsync();
+        await WriteStateAsync();
         await DressForShiftAsync();
         return View();
     }
@@ -58,7 +81,7 @@ public sealed class OccupationGrain(
         if (state.State.Job is not null) return;
         state.State.Seeded = false;
         state.State.SeedAttemptAt = 0;
-        await state.WriteStateAsync();
+        await WriteStateAsync();
     }
 
     public async Task<ShiftChange> StepAsync(DateTimeOffset local, bool asleep)
@@ -73,7 +96,7 @@ public sealed class OccupationGrain(
         if (step == ShiftStep.None && Shifts.During(job, local) && state.State.SawShiftDay != day)
         {
             state.State.SawShiftDay = day;
-            await state.WriteStateAsync();
+            await WriteStateAsync();
         }
         if (step == ShiftStep.Miss && state.State.SawShiftDay != day) return ShiftChange.Nothing;
         var now = local.ToUnixTimeMilliseconds();
@@ -98,7 +121,7 @@ public sealed class OccupationGrain(
             default:
                 return ShiftChange.Nothing;
         }
-        await state.WriteStateAsync();
+        await WriteStateAsync();
         return new ShiftChange(step, job, state.State.History.Last());
     }
 
@@ -107,7 +130,7 @@ public sealed class OccupationGrain(
         if (state.State.History.LastOrDefault() is not { Status: ShiftStatus.On } on) return null;
         on.Status = ShiftStatus.LeftEarly;
         on.EndedAt = local.ToUnixTimeMilliseconds();
-        await state.WriteStateAsync();
+        await WriteStateAsync();
         return on;
     }
 
@@ -115,7 +138,7 @@ public sealed class OccupationGrain(
     {
         if (state.State.History.LastOrDefault(r => r.Day == day) is not { } record) return;
         record.Paid = amount;
-        await state.WriteStateAsync();
+        await WriteStateAsync();
     }
 
     public Task<string?> FixedTodayAsync(DateTimeOffset local) => Task.FromResult(Shifts.FixedToday(state.State.Job, local));
@@ -156,7 +179,7 @@ public sealed class OccupationGrain(
             var (partyId, participantId) = WorldKeys.ParseLife(this.GetPrimaryKeyString());
             await GrainFactory.GetGrain<Places.IPlacesGrain>(partyId).WorkAtAsync(participantId, where);
             state.State.StaffAt = where;
-            await state.WriteStateAsync();
+            await WriteStateAsync();
         }
         catch (Exception ex) { logger.LogDebug(ex, "Staffing the workplace failed"); }
     }
@@ -195,7 +218,7 @@ public sealed class OccupationGrain(
     {
         if (state.State.Job is not { } job || Places.WorkClothesRules.Fits(job.Clothes, job.Title) || !Places.WorkClothesRules.Fits(clothes, job.Title)) return;
         job.Clothes = clothes;
-        await state.WriteStateAsync();
+        await WriteStateAsync();
         await DressForShiftAsync();
     }
 
@@ -207,7 +230,7 @@ public sealed class OccupationGrain(
         if (await MakeClothesAsync(who, job, wish) is { } clothes && Places.WorkClothesRules.Fits(clothes, state.State.Job?.Title))
         {
             state.State.Job!.Clothes = clothes;
-            await state.WriteStateAsync();
+            await WriteStateAsync();
             await DressForShiftAsync();
         }
         return View();
@@ -277,7 +300,7 @@ public sealed class OccupationGrain(
             if (who is null || who.DefaultDriver != DriverKind.LLM)
             {
                 state.State.Seeded = true;
-                await state.WriteStateAsync();
+                await WriteStateAsync();
                 return;
             }
             var places = (await GrainFactory.GetGrain<Places.IPlacesGrain>(partyId).GetSnapshotAsync()).Places
@@ -302,7 +325,7 @@ public sealed class OccupationGrain(
             state.State.Job = Parse(json?["job"]?.ToString(), json?["workplace"]?.ToString(), json?["days"]?.ToString(), json?["hours"]?.ToString(), places);
             if (state.State.Job is { } seeded) await PlaceAsync(seeded);
             state.State.Seeded = json is not null;
-            await state.WriteStateAsync();
+            await WriteStateAsync();
             if (state.State.Seeded) await EmployAsync();
             await StaffAsync();
             logger.LogInformation("Occupation for {Name}: {Job}", who.Name, state.State.Job is { } j ? Shifts.Describe(j) : "none");
