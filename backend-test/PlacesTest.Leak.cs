@@ -57,4 +57,36 @@ public partial class PlacesTest
         var rewarned = (await places.GetSnapshotAsync()).Furni.Single(v => v.PlaceId == lobby.Id && v.Name == "the espresso machine");
         Assert.Null(rewarned.UseLabel);
     }
+
+    [Fact]
+    public async Task LeakStaysRaised_UntilAnExplicitClear_NoTimerReleasesIt()
+    {
+        var (partyId, denise, _) = await _fx.CreateWorldAsync();
+        var places = _fx.Places(partyId);
+        var clock = _fx.GrainFactory.GetGrain<IWorldClockGrain>(partyId);
+        var cafe = (await places.GetSnapshotAsync()).Places.Single(p => p.Name == "the Café");
+
+        await places.MoveAsync(denise, cafe.Id, "counter");
+        _fx.Time.Advance(TimeSpan.FromMinutes(2));
+        await places.GetSnapshotAsync();
+        await places.WarnLeakAsync(cafe.Id, "counter");
+
+        _fx.Time.Advance(TimeSpan.FromMilliseconds(ShelterRules.HoldWindowMs + TimeSpan.FromHours(8).TotalMilliseconds));
+        await places.WorkAtAsync(denise, cafe.Id);
+        await places.GetSnapshotAsync();
+
+        var unsafe_ = (await places.GetSnapshotAsync()).Places.Single(p => p.Id == cafe.Id);
+        Assert.True(unsafe_.LeakUnsafe, "the leak must stay raised past the hold window and normal readings");
+        var machine = (await places.GetSnapshotAsync()).Furni.Single(v => v.PlaceId == cafe.Id && v.Name == "the espresso machine");
+        Assert.Equal("the espresso machine's gas supply is cut", machine.Notable);
+        Assert.Null(machine.UseLabel);
+
+        Assert.True(await places.ClearLeakAsync(cafe.Id, denise, "Denise"));
+        var safe = (await places.GetSnapshotAsync()).Places.Single(p => p.Id == cafe.Id);
+        Assert.False(safe.LeakUnsafe);
+        var restored = (await places.GetSnapshotAsync()).Furni.Single(v => v.PlaceId == cafe.Id && v.Name == "the espresso machine");
+        Assert.Equal("Make yourself a coffee at the espresso machine", restored.UseLabel);
+        Assert.Null(restored.Notable);
+        Assert.Contains(await WaitForActivitiesAsync(clock, "leak-cleared"), a => a.TargetId == cafe.Id);
+    }
 }
