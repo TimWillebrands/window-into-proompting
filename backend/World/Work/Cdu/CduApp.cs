@@ -39,7 +39,7 @@ public sealed class CduApp(IGrainFactory grains, IWorldLlm llm, Cytheurgy site) 
         var ask = kind switch
         {
             CduRules.Answer => "Answer the CDU's question in your own words, as yourself. Say what you think, and why, plainly.",
-            CduRules.Ask => "Ask the CDU the one thing you need to know now, plainly, the way you'd ask a colleague who has read all the code. One question about what is built, what is stored or what happened, not a request to change anything. Say what you already know, so it doesn't repeat it. A question is small: the free mind usually does.",
+            CduRules.Ask => "Ask the CDU the one thing you need to know now, plainly, the way you'd ask a colleague who has read all the code. One question about what is built, what is stored or what happened, not a request to change anything. Say what you already know, so it doesn't repeat it. A question is small: the cheapest mind usually does.",
             _ => "Write the CDU the brief for this one piece of work, plainly, as an engineer directing a coding agent. Say what should be different, where in this world it showed up, and how you'll both know it's done. Build on what it told you and what's on your desk, and leave out what you only assume. It decides how. You're at your desk now: write the brief itself, not a promise of one later.",
         };
         var json = await llm.For(ctx.Self.Id).CompleteJsonAsync(JobComplexity.General,
