@@ -444,6 +444,27 @@ public class VocativeRepeatTest
 public class BeatRangeTest
 {
     [Fact]
+    public void ParseBeats_ADayWrittenOnOneLine_IsSplitAtEachTimeThatStartsASentence()
+    {
+        var beats = SelfMath.ParseBeats("07:40 Wakes up sore in the back, Lena already up and making coffee. 08:10 Checks the bank app again, Bushwick transfer still pending. 08:30 Takes the ferry across to Noord, a cold crossing but on time. 09:00 Starts at the studio, sorting scrap steel and clearing the bench. 11:30 Calls the plumber's office, leaves a message about the fee. 13:00 Eats a sandwich standing up by the window. 15:00 Dana comes by the shipyard studio to look around, done. 16:15 Cass's message is still unanswered on the phone; Mara types a reply about the space. 17:00 Locks up and rides the ferry back. 19:30 Eats dinner with Lena and goes to bed early again.");
+
+        Assert.Equal(new[] { 460, 490, 510, 540, 690, 780, 900, 975, 1020, 1170 }, beats.Select(b => b.Minute));
+        Assert.Equal("Starts at the studio, sorting scrap steel and clearing the bench.", beats[3].Text);
+        Assert.Equal("Cass's message is still unanswered on the phone; Mara types a reply about the space.", beats[7].Text);
+    }
+
+    [Fact]
+    public void ParseBeats_LeavesAPlanOnSeparateLines_AndTimesInsideABeat_AsTheyWere()
+    {
+        var beats = SelfMath.ParseBeats("07:00 burned the toast\n09:00 standup, moved to 9:30 today\n13:00 lunch, back at 14:00 sharp\n18:00 groceries. 2 kg of apples");
+
+        Assert.Equal(new[] { 420, 540, 780, 1080 }, beats.Select(b => b.Minute));
+        Assert.Equal("standup, moved to 9:30 today", beats[1].Text);
+        Assert.Equal("lunch, back at 14:00 sharp", beats[2].Text);
+        Assert.Equal("groceries. 2 kg of apples", beats[3].Text);
+    }
+
+    [Fact]
     public void ParseBeats_DropsARangesEndTime()
     {
         var beats = SelfMath.ParseBeats("10:00 12:30 Grind through a client's integration\n13:00–14:00 lunch");

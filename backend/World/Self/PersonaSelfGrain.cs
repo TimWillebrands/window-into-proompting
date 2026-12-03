@@ -109,10 +109,10 @@ public sealed partial class PersonaSelfGrain(
         await state.WriteStateAsync();
     }
 
-    public async Task TakeStockAsync(string? notes, string? upshot)
+    public async Task TakeStockAsync(string? notes, string? upshot, string? again)
     {
         TakingStock.Record(state.State, string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(), string.IsNullOrWhiteSpace(upshot) ? null : upshot.Trim(),
-            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), string.IsNullOrWhiteSpace(again) ? null : again.Trim());
         await state.WriteStateAsync();
     }
 
@@ -493,6 +493,9 @@ public static partial class SelfMath
     [GeneratedRegex(@"^\s*[-*•]?\s*(\d{1,2})[:.h](\d{2})\s*([AaPp]\.?[Mm]\.?)?\s*[-—–:]?\s*(.+)$")]
     private static partial Regex BeatLine();
 
+    [GeneratedRegex(@"(?<=[.!?;]\s+)(?=\d{1,2}[:.h]\d{2}\s*(?:[AaPp]\.?[Mm]\.?)?\s*[-—–:]?\s*\p{L})")]
+    private static partial Regex InlineBeat();
+
     private static int Hour24(int hour, string meridiem)
         => meridiem.Length == 0 ? hour : char.ToLowerInvariant(meridiem[0]) == 'p' ? hour % 12 + 12 : hour % 12;
 
@@ -669,6 +672,7 @@ public static partial class SelfMath
     public static List<DayBeat> ParseBeats(string? raw)
         => (raw ?? string.Empty)
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .SelectMany(l => InlineBeat().Split(l))
             .Select(l => BeatLine().Match(l))
             .Where(m => m.Success && int.Parse(m.Groups[1].Value) < 24 && int.Parse(m.Groups[2].Value) < 60)
             .Select(m => new DayBeat
@@ -774,7 +778,7 @@ public interface IPersonaSelfGrain : IGrainWithStringKey
     [Alias("TellAsync")] Task TellAsync(string label);
     [Alias("AddOpenerAsync")] Task AddOpenerAsync(string story);
     [Alias("HappenAsync")] Task HappenAsync(string text);
-    [Alias("TakeStockAsync")] Task TakeStockAsync(string? notes, string? upshot);
+    [Alias("TakeStockAsync")] Task TakeStockAsync(string? notes, string? upshot, string? again);
     [Alias("GetAvailabilityAsync")] Task<double> GetAvailabilityAsync();
     [Alias("GetDayWindowAsync")] Task<DayWindow> GetDayWindowAsync();
     [Alias("ShiftValenceAsync")] Task ShiftValenceAsync(double better, string where);
@@ -842,6 +846,15 @@ public sealed class SelfState
     [Id(48)] public long StockNotesAt { get; set; }
     [Id(49)] public long StockAt { get; set; }
     [Id(50)] public int StockFruitless { get; set; }
+    [Id(51)] public List<KeptUpshot> Upshots { get; set; } = new();
+    [Id(52)] public long UpshotAt { get; set; }
+}
+
+[GenerateSerializer, Alias("PartyTown.World.Self.KeptUpshot")]
+public sealed class KeptUpshot
+{
+    [Id(0)] public string Text { get; set; } = string.Empty;
+    [Id(1)] public long At { get; set; }
 }
 
 [GenerateSerializer, Alias("PartyTown.World.Self.DayBeat")]

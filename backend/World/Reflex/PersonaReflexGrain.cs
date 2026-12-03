@@ -154,7 +154,8 @@ public sealed class PersonaReflexGrain(
         double? apart = tie.LastAt > 0 ? (now.ToUnixTimeMilliseconds() - tie.LastAt) / 3_600_000.0 : null;
         var bio = (LivedSheets.Lived(self.Id, self.SystemPrompt) is { } lived ? LivedSheets.Bio(lived) : null) ?? self.Bio ?? self.SystemPrompt;
         return new Sense(self.Name, bio, doing, s.Mood, await loadTask, SelfMath.Battery(s, local),
-            new Bond(tie.Exchanges, tie.Warmth, apart), await betweenTask, Relations.RelationRules.Standing(await bookTask, self.Id, p.FromId));
+            new Bond(tie.Exchanges, tie.Warmth, apart), await betweenTask, Relations.RelationRules.Standing(await bookTask, self.Id, p.FromId),
+            TakingStock.Told(s, self.Name, now));
     }
 
     private async Task<double> LoadAsync(Percept? p, DateTimeOffset now)

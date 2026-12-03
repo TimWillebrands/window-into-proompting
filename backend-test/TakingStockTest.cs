@@ -278,16 +278,180 @@ public class TakingStockTest
         var again = new TakingStock.Stock("new notes", "I'll stop messaging Dan, and call him once with a firm time.");
         var other = new TakingStock.Stock("new notes", "I'll get on with the clauses I can check without his figures.");
 
-        var stock = TakingStock.Against(again, day, Now);
+        var stock = TakingStock.Against(again, day, Now, null, null);
         Assert.True(stock.Nothing);
         Assert.Null(stock.Upshot);
-        Assert.Same(other, TakingStock.Against(other, day, Now));
-        Assert.Same(again, TakingStock.Against(again, day, Now.AddHours(6)));
-        Assert.Same(again, TakingStock.Against(again, null, Now));
+        Assert.Equal(day.Upshot, stock.Again);
+        Assert.Same(other, TakingStock.Against(other, day, Now, null, null));
+        Assert.True(TakingStock.Against(again, day, Now.AddHours(6), null, null).Nothing);
+        Assert.Same(again, TakingStock.Against(again, day, Now.AddDays(3), null, null));
+        Assert.Same(again, TakingStock.Against(again, null, Now, null, null));
 
-        TakingStock.Record(day, stock.Notes, stock.Upshot, Now.ToUnixTimeMilliseconds());
+        TakingStock.Record(day, stock.Notes, stock.Upshot, Now.ToUnixTimeMilliseconds(), stock.Again);
         Assert.Equal(1, day.StockFruitless);
         Assert.Equal("old notes", day.StockNotes);
+    }
+
+    [Fact]
+    public void Record_KeepsTheLastFiveUpshots_WithWhen_AndNothingForAStockTakeThatCameToNothing()
+    {
+        var s = new SelfState();
+        var at = Now.ToUnixTimeMilliseconds();
+
+        for (var i = 0; i < 6; i++) TakingStock.Record(s, "notes", $"upshot {i}", at + i);
+        TakingStock.Record(s, null, null, at + 10);
+        TakingStock.Record(s, "notes", null, at + 11);
+
+        Assert.Equal(new[] { "upshot 1", "upshot 2", "upshot 3", "upshot 4", "upshot 5" }, s.Upshots.Select(u => u.Text));
+        Assert.Equal(at + 5, s.Upshots[^1].At);
+    }
+
+    [Fact]
+    public void Earlier_IsWhatTheyCameToInTheLastThreeDays_OldestFirst_CountingOneFromBeforeTheyWereKept()
+    {
+        var day = new SelfState
+        {
+            Upshots = new List<KeptUpshot>
+            {
+                new() { Text = "four days ago", At = Now.AddDays(-4).ToUnixTimeMilliseconds() },
+                new() { Text = "yesterday", At = Now.AddDays(-1).ToUnixTimeMilliseconds() },
+                new() { Text = "this morning", At = Now.AddHours(-6).ToUnixTimeMilliseconds() },
+            },
+            Upshot = "this morning",
+            StockNotesAt = Now.AddHours(-6).ToUnixTimeMilliseconds(),
+        };
+        var before = new SelfState { Upshot = "from before", StockNotesAt = Now.AddHours(-10).ToUnixTimeMilliseconds() };
+
+        Assert.Equal(new[] { "yesterday", "this morning" }, TakingStock.Earlier(day, Now).Select(u => u.Text));
+        Assert.Equal(new[] { "from before" }, TakingStock.Earlier(before, Now).Select(u => u.Text));
+        Assert.Empty(TakingStock.Earlier(null, Now));
+        Assert.Empty(TakingStock.Earlier(new SelfState(), Now));
+    }
+
+    [Fact]
+    public void Same_IsWordOverlapWithAnyEarlierOne_OrTheJudgeSayingSo()
+    {
+        var earlier = new List<KeptUpshot>
+        {
+            new() { Text = "I'll stop messaging Dan and call him once with a firm time.", At = Now.AddDays(-2).ToUnixTimeMilliseconds() },
+            new() { Text = "I'll stop promising things I haven't done yet.", At = Now.AddHours(-3).ToUnixTimeMilliseconds() },
+        };
+        const string again = "I'll stop messaging Dan, and call him once with a firm time.";
+        const string reworded = "I'm done letting \"later\" stand in for a promise I've already made.";
+
+        Assert.True(TakingStock.Same(earlier, again, null));
+        Assert.False(TakingStock.Same(earlier, reworded, null));
+        Assert.True(TakingStock.Same(earlier, reworded, TakingStock.SameFrom));
+        Assert.True(TakingStock.Same(earlier, again, 0.2));
+        Assert.False(TakingStock.Same(earlier, reworded, 0.2));
+        Assert.False(TakingStock.Same(new List<KeptUpshot>(), again, 0.9));
+        Assert.False(TakingStock.Same(earlier, null, 0.9));
+    }
+
+    [Fact]
+    public void Against_AStockTakeTheJudgeFindsSaysTheSame_CameToNothing_IsNotKept_AndRenewsTheEarlierOneInItsOwnWords()
+    {
+        var at = Now.AddDays(-1);
+        var day = new SelfState
+        {
+            Upshot = "I'll stop telling people \"later\" and then leaving it unresolved.", StockNotes = "old notes",
+            StockNotesAt = at.ToUnixTimeMilliseconds(), StockAt = at.ToUnixTimeMilliseconds(),
+            Upshots = new List<KeptUpshot>
+            {
+                new() { Text = "I'll stop asking people for money they don't have.", At = at.AddHours(-5).ToUnixTimeMilliseconds() },
+                new() { Text = "I'll stop telling people \"later\" and then leaving it unresolved.", At = at.ToUnixTimeMilliseconds() },
+            },
+        };
+        var reworded = new TakingStock.Stock("new notes", "I'm done letting \"later\" stand in for a promise I've already made.");
+
+        Assert.Same(reworded, TakingStock.Against(reworded, day, Now, 0.1, null));
+        var stock = TakingStock.Against(reworded, day, Now, 0.9, 1);
+        Assert.True(stock.Nothing);
+        Assert.Equal("I'll stop telling people \"later\" and then leaving it unresolved.", stock.Again);
+        Assert.Equal("I'll stop asking people for money they don't have.", TakingStock.Against(reworded, day, Now, 0.9, 0).Again);
+        Assert.Equal(stock.Again, TakingStock.Against(reworded, day, Now, 0.9, 7).Again);
+
+        TakingStock.Record(day, stock.Notes, stock.Upshot, Now.ToUnixTimeMilliseconds(), stock.Again);
+        Assert.Equal(1, day.StockFruitless);
+        Assert.Equal(2, day.Upshots.Count);
+        Assert.Equal("I'll stop telling people \"later\" and then leaving it unresolved.", day.Upshot);
+        Assert.Equal(Now.ToUnixTimeMilliseconds(), day.UpshotAt);
+        Assert.Equal(at.ToUnixTimeMilliseconds(), day.StockNotesAt);
+        Assert.Equal("old notes", day.StockNotes);
+    }
+
+    [Fact]
+    public void ARenewedUpshot_StandsEightHoursFromWhenTheyCameBackToIt_WhileTheOldNotesStayGone()
+    {
+        var at = Now.AddHours(-7);
+        var day = new SelfState { Upshot = "I'll stop telling people \"later\".", StockNotes = "old notes", StockNotesAt = at.ToUnixTimeMilliseconds() };
+        var none = Array.Empty<WorldActivity>();
+
+        Assert.NotNull(TakingStock.Upshot(day, Now));
+        Assert.Null(TakingStock.Upshot(day, Now.AddHours(2)));
+
+        TakingStock.Record(day, null, null, Now.ToUnixTimeMilliseconds(), day.Upshot);
+
+        Assert.Equal("I'll stop telling people \"later\".", TakingStock.Upshot(day, Now.AddHours(7)));
+        Assert.Null(TakingStock.Upshot(day, Now.AddHours(8)));
+        Assert.Contains("(1 h ago)", TakingStock.Line(day, Now.AddHours(1)));
+        Assert.Null(TakingStock.Notes(day, none, Now.AddMinutes(30)));
+    }
+
+    [Fact]
+    public void AStockTakeThatCameToNothing_RenewsNothing()
+    {
+        var at = Now.AddHours(-7).ToUnixTimeMilliseconds();
+        var day = new SelfState { Upshot = "I'll stop telling people \"later\".", StockNotesAt = at };
+
+        TakingStock.Record(day, null, null, Now.ToUnixTimeMilliseconds());
+
+        Assert.Equal(0, day.UpshotAt);
+        Assert.Null(TakingStock.Upshot(day, Now.AddHours(2)));
+    }
+
+    [Fact]
+    public void Like_IsTheEarlierOneTheJudgeLeansTo_OrNoView()
+    {
+        Assert.Equal(1, TakingStock.Like(new Dictionary<string, double> { ["1"] = 0.2, ["2"] = 0.7, ["3"] = 0.1 }, 3));
+        Assert.Null(TakingStock.Like(new Dictionary<string, double> { ["4"] = 0.9 }, 3));
+        Assert.Null(TakingStock.Like(new Dictionary<string, double>(), 3));
+        Assert.Null(TakingStock.Like(null, 3));
+        var options = ((PartyTown.Services.SystemOne.ChoiceQuestion)TakingStock.LikeQuestion("Mara", new List<KeptUpshot> { new() { Text = "a" }, new() { Text = "b" } })).Options;
+        Assert.Equal(new[] { "1", "2" }, options.Keys);
+        Assert.Equal("b", options["2"]);
+    }
+
+    [Fact]
+    public void SameState_ListsWhatTheyCameToBefore_OldestFirst_ThenTheNewOne()
+    {
+        var earlier = new[]
+        {
+            new KeptUpshot { Text = "I'll stop promising things I haven't done yet.", At = Now.AddHours(-3).ToUnixTimeMilliseconds() },
+            new KeptUpshot { Text = "I'll stop telling people \"later\".", At = Now.AddDays(-2).ToUnixTimeMilliseconds() },
+        };
+
+        var state = TakingStock.SameState("Mara", earlier, "I'll stop putting people off.", Now);
+
+        Assert.Equal(
+            "Mara stops now and then to think over how they've been going about things, and comes away with one line: what they see now and what they'll stop doing.\n\n"
+            + "What Mara came away with before:\n- 2 d ago: \"I'll stop telling people \"later\".\"\n- 3 h ago: \"I'll stop promising things I haven't done yet.\"\n\n"
+            + "What Mara just came away with: \"I'll stop putting people off.\"",
+            state.ReplaceLineEndings("\n"));
+        Assert.Equal("What Mara just came away with is something Mara had already come to before, about the same habit, in the same or other words.",
+            ((PartyTown.Services.SystemOne.NoulQuestion)TakingStock.SameQuestion("Mara")).Instructions);
+    }
+
+    [Fact]
+    public void Told_SaysWhatTheyMadeUpTheirMindTo_InTheThirdPerson_WhileItStands()
+    {
+        var day = new SelfState { Upshot = "I'm done letting \"later\" stand in for a promise I've already made.", StockNotesAt = Now.ToUnixTimeMilliseconds() };
+
+        Assert.Equal("Vlad thought over how they've been going about things 2 h ago and made up their mind: \"I'm done letting \"later\" stand in for a promise I've already made.\"",
+            TakingStock.Told(day, "Vlad", Now.AddHours(2)));
+        Assert.Null(TakingStock.Told(day, "Vlad", Now.AddHours(8)));
+        Assert.Null(TakingStock.Told(new SelfState(), "Vlad", Now));
+        Assert.Null(TakingStock.Told(null, "Vlad", Now));
     }
 
     [Fact]

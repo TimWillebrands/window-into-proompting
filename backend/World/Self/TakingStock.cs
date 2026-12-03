@@ -32,9 +32,14 @@ public static partial class TakingStock
     public const double Temperature = 0.7;
     public const double Logged = 0.05;
     public const double SameAt = 0.6;
+    public const string SameKey = "same";
+    public const double SameFrom = 0.5;
+    public const int Kept = 5;
+    public static readonly TimeSpan KeptFor = TimeSpan.FromDays(3);
+    public static readonly TimeSpan SameBudget = TimeSpan.FromSeconds(10);
     private const string So = "So:";
 
-    public sealed record Stock(string? Notes, string? Upshot)
+    public sealed record Stock(string? Notes, string? Upshot, string? Again = null)
     {
         public bool Nothing => Notes is null;
     }
@@ -132,26 +137,40 @@ You've stopped for a moment, and nobody is waiting on you. Before you do anythin
         => Plain(upshot) is "nothing" or "none" || Plain(upshot).StartsWith("nothing needs to change", StringComparison.Ordinal)
             || Plain(upshot).StartsWith("nothing has to change", StringComparison.Ordinal);
 
-    public static void Record(SelfState s, string? notes, string? upshot, long now)
+    public static void Record(SelfState s, string? notes, string? upshot, long now, string? again = null)
     {
         s.StockAt = now;
         if (notes is null)
         {
             s.StockFruitless++;
+            if (string.IsNullOrWhiteSpace(again)) return;
+            s.Upshot = WorldStream.Clip(again, UpshotMax);
+            s.UpshotAt = now;
             return;
         }
         s.StockFruitless = 0;
         s.StockNotes = Keep(notes);
         s.Upshot = upshot is null ? null : WorldStream.Clip(upshot, UpshotMax);
         s.StockNotesAt = now;
+        s.UpshotAt = now;
+        if (s.Upshot is null) return;
+        s.Upshots.Add(new KeptUpshot { Text = s.Upshot, At = now });
+        if (s.Upshots.Count > Kept) s.Upshots.RemoveRange(0, s.Upshots.Count - Kept);
     }
 
-    public static string? Standing(SelfState? s, DateTimeOffset now)
-        => s is null || string.IsNullOrWhiteSpace(s.Upshot) || now.ToUnixTimeMilliseconds() - s.StockNotesAt >= UpshotFor.TotalMilliseconds ? null : s.Upshot;
+    public static long UpshotSince(SelfState s) => s.UpshotAt > 0 ? s.UpshotAt : s.StockNotesAt;
+
+    public static string? Upshot(SelfState? s, DateTimeOffset now)
+        => s is null || string.IsNullOrWhiteSpace(s.Upshot) || now.ToUnixTimeMilliseconds() - UpshotSince(s) >= UpshotFor.TotalMilliseconds ? null : s.Upshot;
 
     public static string? Line(SelfState s, DateTimeOffset now)
-        => Standing(s, now) is { } upshot
-            ? $"What you came to when you last stopped to think it over ({WorldStream.Ago(s.StockNotesAt, now)}): {upshot}"
+        => Upshot(s, now) is { } upshot
+            ? $"What you came to when you last stopped to think it over ({WorldStream.Ago(UpshotSince(s), now)}): {upshot}"
+            : null;
+
+    public static string? Told(SelfState? s, string name, DateTimeOffset now)
+        => s is not null && Upshot(s, now) is { } upshot
+            ? $"{name} thought over how they've been going about things {WorldStream.Ago(UpshotSince(s), now)} and made up their mind: \"{upshot.Trim()}\""
             : null;
 
     public static string? Notes(SelfState? s, IEnumerable<WorldActivity> own, DateTimeOffset now)
@@ -171,8 +190,51 @@ You've stopped for a moment, and nobody is waiting on you. Before you do anythin
     public static bool Same(string? standing, string? upshot)
         => standing is not null && upshot is not null && Overlap(standing, upshot) >= SameAt;
 
-    public static Stock Against(Stock stock, SelfState? s, DateTimeOffset now)
-        => Same(Standing(s, now), stock.Upshot) ? new Stock(null, null) : stock;
+    public static List<KeptUpshot> Earlier(SelfState? s, DateTimeOffset now)
+    {
+        if (s is null) return new List<KeptUpshot>();
+        var from = (now - KeptFor).ToUnixTimeMilliseconds();
+        var kept = s.Upshots.Where(u => u.At > from && !string.IsNullOrWhiteSpace(u.Text)).ToList();
+        if (!string.IsNullOrWhiteSpace(s.Upshot) && s.StockNotesAt > from && kept.All(u => u.At != s.StockNotesAt && u.Text != s.Upshot))
+            kept.Add(new KeptUpshot { Text = s.Upshot, At = s.StockNotesAt });
+        return kept.OrderBy(u => u.At).TakeLast(Kept).ToList();
+    }
+
+    public const string LikeKey = "like";
+
+    public static SystemOneQuestion SameQuestion(string name)
+        => new NoulQuestion($"What {name} just came away with is something {name} had already come to before, about the same habit, in the same or other words.");
+
+    public static SystemOneQuestion LikeQuestion(string name, IReadOnlyList<KeptUpshot> earlier)
+        => new ChoiceQuestion($"Which of what {name} came away with before is closest to what they just came away with?",
+            earlier.Select((u, i) => (Key: (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), u.Text)).ToDictionary(o => o.Key, o => (string?)o.Text));
+
+    public static int? Like(IReadOnlyDictionary<string, double>? choice, int count)
+        => choice is null || choice.Count == 0 ? null
+            : int.TryParse(choice.MaxBy(kv => kv.Value).Key, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) && n >= 1 && n <= count ? n - 1 : null;
+
+    public static string SameState(string name, IEnumerable<KeptUpshot> earlier, string upshot, DateTimeOffset now)
+        => $"""
+{name} stops now and then to think over how they've been going about things, and comes away with one line: what they see now and what they'll stop doing.
+
+What {name} came away with before:
+{string.Join("\n", earlier.OrderBy(u => u.At).Select(u => $"- {WorldStream.Ago(u.At, now)}: \"{u.Text.Trim()}\""))}
+
+What {name} just came away with: "{upshot.Trim()}"
+""";
+
+    public static bool Same(IReadOnlyList<KeptUpshot> earlier, string? upshot, double? judged)
+        => upshot is not null && earlier.Count > 0 && (judged >= SameFrom || earlier.Any(u => Same(u.Text, upshot)));
+
+    public static Stock Against(Stock stock, SelfState? s, DateTimeOffset now, double? judged, int? like)
+    {
+        var earlier = Earlier(s, now);
+        if (stock.Upshot is not { } upshot || !Same(earlier, upshot, judged)) return stock;
+        var again = like is { } i && i >= 0 && i < earlier.Count
+            ? earlier[i]
+            : earlier.LastOrDefault(u => Same(u.Text, upshot)) ?? earlier[^1];
+        return new Stock(null, null, again.Text);
+    }
 
     private static HashSet<string> WordsOf(string s) => Word().Matches(s.ToLowerInvariant()).Select(m => m.Value).ToHashSet();
 

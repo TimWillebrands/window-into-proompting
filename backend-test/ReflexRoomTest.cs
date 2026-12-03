@@ -124,6 +124,31 @@ public class ReflexRoomTest
     }
 
     [Fact]
+    public void State_SaysWhatTheyMadeUpTheirMindTo_WhenTheyTookStock_BeforeTheRoomAndTheMessage()
+    {
+        const string told = "Mara thought over how they've been going about things 2 h ago and made up their mind: \"I'll stop saying I'll get back to people.\"";
+        var p = new Percept(PerceptKind.Direct, Ada, "Ada", false, "how's your back?", Guid.NewGuid());
+
+        var state = ReflexWeighing.State(p, Mara with { Upshot = told });
+
+        Assert.Contains(told, state);
+        Assert.True(state.IndexOf(told, StringComparison.Ordinal) < state.IndexOf("What just happened", StringComparison.Ordinal));
+        Assert.DoesNotContain("made up their mind", ReflexWeighing.State(p, Mara));
+    }
+
+    [Fact]
+    public void State_CarriesWhatTheyMadeUpTheirMindTo_OnlyWhereTheyCouldPutSomeoneOff()
+    {
+        var told = Mara with { Upshot = "Mara thought over how they've been going about things 2 h ago and made up their mind: \"I'll stop saying I'll get back to people.\"" };
+        var room = Guid.NewGuid();
+
+        Assert.Contains("made up their mind", ReflexWeighing.State(new Percept(PerceptKind.Line, Ada, "Ada", false, "Mara, coming?", room, Named: true), told));
+        Assert.DoesNotContain("made up their mind", ReflexWeighing.State(new Percept(PerceptKind.Line, Ada, "Ada", false, "anyone coming?", room), told));
+        Assert.DoesNotContain("made up their mind", ReflexWeighing.State(new Percept(PerceptKind.Speech, Ada, "Ada", false, "nice weather", room), told));
+        Assert.DoesNotContain("made up their mind", ReflexWeighing.State(new Percept(PerceptKind.Arrival, Ada, "Ada", false), told));
+    }
+
+    [Fact]
     public void Options_StayAsTheyWere_ForANamedHumansLine()
     {
         var options = ReflexWeighing.Options(new Percept(PerceptKind.Line, Sam, "Sam", true, "Mara?", Guid.NewGuid(), Named: true, Traded: 4), "Mara");

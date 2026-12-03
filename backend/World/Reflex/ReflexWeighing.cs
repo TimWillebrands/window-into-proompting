@@ -3,7 +3,7 @@ using PartyTown.Services.SystemOne;
 namespace PartyTown.World.Reflex;
 
 public sealed record Sense(
-    string Name, string? Bio, string? Doing, string? Mood, double Load, double Battery, Bond Bond, IReadOnlyList<string> Between, string? Standing = null);
+    string Name, string? Bio, string? Doing, string? Mood, double Load, double Battery, Bond Bond, IReadOnlyList<string> Between, string? Relation = null, string? Upshot = null);
 
 public static class ReflexWeighing
 {
@@ -16,8 +16,7 @@ public static class ReflexWeighing
         var from = First(p.FromName);
         return p.Kind switch
         {
-            PerceptKind.Direct => Deferrable(from, name),
-            PerceptKind.Line when p.Named => Deferrable(from, name),
+            _ when Deferrable(p) => Deferring(from, name),
             PerceptKind.Line => new Dictionary<string, string?>
             {
                 [ReflexOptions.Speak] = $"{name} has something to add and joins in",
@@ -57,7 +56,9 @@ public static class ReflexWeighing
         };
     }
 
-    private static Dictionary<string, string?> Deferrable(string from, string name) => new()
+    public static bool Deferrable(Percept p) => p.Kind == PerceptKind.Direct || p is { Kind: PerceptKind.Line, Named: true };
+
+    private static Dictionary<string, string?> Deferring(string from, string name) => new()
     {
         [ReflexOptions.Now] = $"{name} answers {from} right away, dropping what they're doing",
         [ReflexOptions.Brief] = $"{name} sends one quick line that they saw it, and answers properly later",
@@ -90,6 +91,7 @@ public static class ReflexWeighing
         lines.Add($"Right now {s.Name} is {(string.IsNullOrWhiteSpace(s.Doing) ? "not doing anything in particular" : s.Doing.TrimEnd('.'))} ({Occupied(s.Load)}).");
         if (!string.IsNullOrWhiteSpace(s.Mood)) lines.Add($"Mood: {s.Mood}.");
         if (s.Battery < 0.35) lines.Add($"{s.Name} is worn out from talking to people today.");
+        if (Deferrable(p) && !string.IsNullOrWhiteSpace(s.Upshot)) lines.Add(s.Upshot);
         lines.Add(Relation(p, s));
         if (s.Between.Count > 0) lines.Add($"On {s.Name}'s mind about them: {string.Join(" ", s.Between.Select(b => WorldStream.Clip(b, 140)))}");
         if (p.Context is { Count: > 0 } context) lines.Add($"Just before this:\n{string.Join("\n", context)}");
@@ -136,10 +138,10 @@ public static class ReflexWeighing
     private static string Relation(Percept p, Sense s)
     {
         var from = First(p.FromName);
-        if (s.Bond.Exchanges <= 0) return s.Standing is { } only ? $"{s.Name} and {from}: {only}." : $"{s.Name} doesn't really know {from}.";
+        if (s.Bond.Exchanges <= 0) return s.Relation is { } only ? $"{s.Name} and {from}: {only}." : $"{s.Name} doesn't really know {from}.";
         var lately = Self.Ties.Lately(s.Bond.Warmth) is { } l ? $"; {l}" : string.Empty;
         var last = s.Bond.HoursApart is { } h ? $"; last talked {(h < 1 ? "within the hour" : h < 24 ? $"{(int)h} h ago" : $"{(int)(h / 24)} days ago")}" : string.Empty;
-        var standing = s.Standing is { } line ? $"{line}; " : string.Empty;
+        var standing = s.Relation is { } line ? $"{line}; " : string.Empty;
         return $"{s.Name} and {from}: {standing}{Self.Ties.Closeness(s.Bond.Exchanges)}{last}{lately}.";
     }
 

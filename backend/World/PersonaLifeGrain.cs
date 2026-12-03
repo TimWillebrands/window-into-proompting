@@ -272,20 +272,46 @@ public sealed class PersonaLifeGrain(
             var text = await llm.For(self.Id).CompleteAsync(JobComplexity.CharacterThoughts, TakingStock.Brief(WorldLlm.Identity(self)), material, cts.Token, TakingStock.Temperature);
             if (text is null) return null;
             var read = TakingStock.Read(text);
-            var stock = TakingStock.Against(read, mine, DateTimeOffset.UtcNow);
-            await GrainFactory.GetGrain<IPersonaSelfGrain>(WorldKeys.Life(partyId, self.Id)).TakeStockAsync(stock.Notes, stock.Upshot);
+            var now = DateTimeOffset.UtcNow;
+            var earlier = TakingStock.Earlier(mine, now);
+            var (judged, like) = read.Upshot is { } said && earlier.Count > 0 ? await SameAsync(self, earlier, said, now) : (null, null);
+            var stock = TakingStock.Against(read, mine, now, judged, like);
+            await GrainFactory.GetGrain<IPersonaSelfGrain>(WorldKeys.Life(partyId, self.Id)).TakeStockAsync(stock.Notes, stock.Upshot, stock.Again);
             var activity = Activity(self.Id, self.Name, "life", TakingStock.Action, TakingStock.Summary, stock.Upshot);
             if (stock.Upshot is { } upshot)
                 _ = memory.CaptureAsync(new Services.Memory.Moment(partyId, Services.Memory.MomentSources.Stock, activity.Id,
                     new List<Services.Memory.MomentLine> { new(self.Id, TakingStock.Remembered(upshot), activity.Ts) }, 0,
                     new List<ParticipantView> { new(self.Id, self.Name, self.DefaultDriver) }), CancellationToken.None);
-            logger.LogInformation("Stock {Persona}: {Upshot}", self.Name, stock.Nothing ? read.Nothing ? "came to nothing" : $"came back to the same ({read.Upshot})" : stock.Upshot ?? "(no So: line)");
+            logger.LogInformation("Stock {Persona}: {Upshot}{Same}", self.Name,
+                stock.Again is { } again ? $"came back to the same ({read.Upshot}), still standing: {again}" : stock.Nothing ? "came to nothing" : stock.Upshot ?? "(no So: line)",
+                judged is { } p ? $" same={p:F2} against {earlier.Count}" : earlier.Count > 0 && read.Upshot is not null ? $" no view on sameness, word overlap against {earlier.Count}" : string.Empty);
             return activity;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Taking stock failed for {Persona}", self.Name);
             return null;
+        }
+    }
+
+    private async Task<(double? Same, int? Like)> SameAsync(CastMember self, IReadOnlyList<KeptUpshot> earlier, string upshot, DateTimeOffset now)
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TakingStock.SameBudget);
+            var answers = await judge.For(self.Id).AskAsync(TakingStock.SameState(self.Name, earlier, upshot, now),
+                new Dictionary<string, SystemOneQuestion>
+                {
+                    [TakingStock.SameKey] = TakingStock.SameQuestion(self.Name),
+                    [TakingStock.LikeKey] = TakingStock.LikeQuestion(self.Name, earlier),
+                }, cts.Token);
+            return (answers.Nouls.TryGetValue(TakingStock.SameKey, out var p) ? p : null,
+                TakingStock.Like(answers.Choices.GetValueOrDefault(TakingStock.LikeKey), earlier.Count));
+        }
+        catch (Exception ex)
+        {
+            logger.LogInformation("Stock {Persona}: no view on sameness ({Error})", self.Name, ex.Message);
+            return (null, null);
         }
     }
 
