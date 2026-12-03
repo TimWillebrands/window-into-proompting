@@ -346,6 +346,40 @@ public partial class WorldLifeTest : IClassFixture<WorldLifeTest.Fixture>
         Assert.Contains((await _fx.GrainFactory.GetGrain<IPartyGrain>(partyId).GetParty()).Participants, p => p.Id == denise);
     }
 
+    [Fact]
+    public async Task DecliningAFoodOption_Unfed_OfferedAgainAndTheyCanEat()
+    {
+        var (partyId, denise) = await _fx.CreateWorldAsync();
+        var self = _fx.GrainFactory.GetGrain<PartyTown.World.Self.IPersonaSelfGrain>(WorldKeys.Life(partyId, denise));
+        await self.LiveBodyAsync(false, PartyTown.World.Self.SelfMath.Alone);
+        await self.RiseAsync(8);
+        Assert.Equal(PartyTown.World.Self.Hunger.Hungry,
+            (await self.LiveBodyAsync(false, PartyTown.World.Self.SelfMath.Alone)).Hunger);
+        ScriptedLlm.ChooseOptionContaining = "Make yourself something to eat";
+        ScriptedLlm.JsonWith = (_, user) => user.Contains("# What you've decided")
+            ? new JsonObject { ["thought"] = "not now", ["decline"] = "true" }
+            : null;
+        try
+        {
+            var declined = await _fx.GrainFactory
+                .GetGrain<IPersonaLifeGrain>(WorldKeys.Life(partyId, denise)).LiveAsync(null);
+            Assert.Equal("rest", declined.Action);
+            Assert.StartsWith("thought better of it", declined.Summary);
+            Assert.Null(declined.Affordance);
+
+            ScriptedLlm.JsonWith = null;
+            var ate = await _fx.GrainFactory
+                .GetGrain<IPersonaLifeGrain>(WorldKeys.Life(partyId, denise)).LiveAsync(null);
+            Assert.Equal("eat", ate.Action);
+            Assert.Contains("makes something to eat", ate.Summary);
+        }
+        finally
+        {
+            ScriptedLlm.ChooseOptionContaining = null;
+            ScriptedLlm.JsonWith = null;
+        }
+    }
+
     public sealed class ScriptedLlm : IWorldLlm
     {
         public static volatile string? ChooseOptionContaining;
