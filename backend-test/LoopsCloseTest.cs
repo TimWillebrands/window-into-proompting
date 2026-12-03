@@ -64,6 +64,30 @@ public class LoopsCloseTest
     }
 
     [Fact]
+    public void AnAnswerAndADeed_AreTwoPromises_AndAnOldOneSwallowsNeither()
+    {
+        var deed = Justins();
+        var answer = PromiseRules.Make(Denise, false, "I'll let you know.", "is it open?", PromiseRules.Soon, Sat, answer: true);
+        var desires = new List<Desire> { deed };
+
+        Assert.False(PromiseRules.Restate(desires, answer, Sat));
+        desires.Add(answer);
+        Assert.True(PromiseRules.Restate(desires, PromiseRules.Make(Denise, false, "still checking", null, PromiseRules.Soon, Sat, answer: true), Sat));
+        Assert.Equal((0, 1), (deed.Again, answer.Again));
+    }
+
+    [Fact]
+    public void GettingBack_OnASetDay_IsThatMorning()
+    {
+        var monday = new DateTime(2026, 11, 9);
+        var at = DateTimeOffset.FromUnixTimeMilliseconds(PromiseRules.GetBackAt(PromiseRules.SetDay, Sat, 0, monday)!.Value).ToOffset(Sat.Offset);
+
+        Assert.Equal(new DateTimeOffset(2026, 11, 9, PromiseRules.GetBackMorning, 0, 0, Sat.Offset), at);
+        Assert.Equal(monday, PromiseRules.Day(("2026-11-09", 0.7)));
+        Assert.Null(PromiseRules.Day(("2026-11-09", 0.3)));
+    }
+
+    [Fact]
     public void GettingBack_FollowsTheWhenTheyGave()
     {
         var soon = PromiseRules.GetBackAt(PromiseRules.Soon, Sat, 0.5)!.Value;

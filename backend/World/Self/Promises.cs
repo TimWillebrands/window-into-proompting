@@ -73,12 +73,16 @@ public static class PromiseRules
     public const int GetBackMorning = 9;
     public const int GetBackMorningSpread = 3;
 
-    public static long? GetBackAt(string when, DateTimeOffset now, double u) => when switch
+    public static long? GetBackAt(string when, DateTimeOffset now, double u, DateTime? day = null) => when switch
     {
         Soon => (now + GetBackSoonest + GetBackSpread * u).ToUnixTimeMilliseconds(),
-        Tomorrow => new DateTimeOffset(now.Date.AddDays(1).AddHours(GetBackMorning + GetBackMorningSpread * u), now.Offset).ToUnixTimeMilliseconds(),
+        Tomorrow => MorningOf(now.Date.AddDays(1), now, u),
+        SetDay when day is { } d && d.Date > now.Date => MorningOf(d.Date, now, u),
         _ => null,
     };
+
+    private static long MorningOf(DateTime day, DateTimeOffset now, double u)
+        => new DateTimeOffset(day.AddHours(GetBackMorning + GetBackMorningSpread * u), now.Offset).ToUnixTimeMilliseconds();
 
     public static long? SettlesAt(Desire d)
         => d.Coming || d.Answer ? null : d.SettlesAt ?? (d.DueAt is { } due ? due + (long)SoonSettles.TotalMilliseconds : null);
@@ -87,12 +91,13 @@ public static class PromiseRules
         => DesireRules.IsPromise(d) && d.Status == DesireStatus.Active && d.TargetId is not null && !DesireRules.Lapsed(d, now)
             && SettlesAt(d) is { } at && now >= at;
 
-    public static Desire? Open(IEnumerable<Desire> desires, Guid holder, bool coming, long now)
-        => desires.FirstOrDefault(d => DesireRules.IsPromise(d) && d.Status == DesireStatus.Active && d.TargetId == holder && d.Coming == coming && !DesireRules.Lapsed(d, now));
+    public static Desire? Open(IEnumerable<Desire> desires, Guid holder, bool coming, bool answer, long now)
+        => desires.FirstOrDefault(d => DesireRules.IsPromise(d) && d.Status == DesireStatus.Active && d.TargetId == holder
+            && d.Coming == coming && d.Answer == answer && !DesireRules.Lapsed(d, now));
 
     public static bool Restate(IEnumerable<Desire> desires, Desire incoming, DateTimeOffset now)
     {
-        if (incoming.TargetId is not { } holder || Open(desires, holder, incoming.Coming, now.ToUnixTimeMilliseconds()) is not { } same) return false;
+        if (incoming.TargetId is not { } holder || Open(desires, holder, incoming.Coming, incoming.Answer, now.ToUnixTimeMilliseconds()) is not { } same) return false;
         same.Again++;
         same.TouchedAt = now.ToUnixTimeMilliseconds();
         return true;
@@ -134,7 +139,7 @@ public static class PromiseRules
                 [Tomorrow] = "tomorrow",
                 [SetDay] = "on a set later day or time, like a weekday or next week",
             }),
-            ["day"] = new ChoiceQuestion($"If they agreed to meet on a set day, which day?",
+            ["day"] = new ChoiceQuestion($"If they settled on a set day for it, which day?",
                 Days(now).ToDictionary(DayKey, d => (string?)d.ToString("dddd d MMMM", CultureInfo.InvariantCulture))),
             ["part"] = new ChoiceQuestion("And when in that day?", new Dictionary<string, string?>
             {
@@ -164,11 +169,13 @@ public static class PromiseRules
 
     public static (long StartsAt, string Where)? Meetup((string Key, double Share) day, (string Key, double Share) part, (string Key, double Share) where, DateTimeOffset now)
     {
-        if (day.Share < Sure || where.Share < Sure || where.Key == Elsewhere) return null;
-        if (!DateTime.TryParseExact(day.Key, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) return null;
+        if (where.Share < Sure || where.Key == Elsewhere || Day(day) is not { } date) return null;
         var hour = (part.Share >= Sure ? part.Key : Evening) switch { Morning => 10, Afternoon => 14, _ => 19 };
         return (new DateTimeOffset(date.AddHours(hour), now.Offset).ToUnixTimeMilliseconds(), where.Key);
     }
+
+    public static DateTime? Day((string Key, double Share) day)
+        => day.Share >= Sure && DateTime.TryParseExact(day.Key, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
 
     public static Places.Place? HomeOf(IEnumerable<Places.Place> places, Guid who)
         => places.FirstOrDefault(p => p.Kind == Places.PlaceKinds.Home && Places.Homes.LivesIn(p, who));

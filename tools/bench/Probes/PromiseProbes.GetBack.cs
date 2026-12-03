@@ -115,7 +115,7 @@ public static partial class PromiseProbes
 
     private static Desire Acked(Back b) => PromiseRules.Make(b.Other, false, b.Acked, null, PromiseRules.Soon, b.Now.AddMinutes(-15));
 
-    private static string BackPresence(Back b, string arm)
+    private static string BackPresence(Back b)
     {
         var day = new SelfState
         {
@@ -123,10 +123,27 @@ public static partial class PromiseProbes
             Beats = new List<DayBeat> { new() { Minute = b.Now.Hour * 60 + b.Now.Minute - 25, Text = b.Doing, Availability = 0.5 } },
             Upshot = b.Upshot, StockNotesAt = b.Now.AddHours(-3).ToUnixTimeMilliseconds(),
         };
-        return SelfRender.Presence(day, 0.7, b.Now, Array.Empty<string>()) + ResponsibilityRules.Render(null, PromiseRules.Owed(new[] { arm == "what" ? What(Acked(b), b.Gist) : Acked(b) }, NameOf, b.Now));
+        return SelfRender.Presence(day, 0.7, b.Now, Array.Empty<string>());
     }
 
-    private static readonly string[] BackArms = { "now", "moment", "known", "what" };
+    private static readonly string[] BackArms = { "now", "moment", "known" };
+
+    private sealed record Tally(int N, int Kept, int KeptAgain, int PutOff, int Neither)
+    {
+        public static readonly Tally None = new(0, 0, 0, 0, 0);
+
+        public static Tally Of(IReadOnlyList<Verdict> verdicts)
+        {
+            bool Kept(Verdict v) => v.Kept >= PromiseRules.Settled;
+            bool Again(Verdict v) => v.Promise >= PromiseRules.Made;
+            return new(verdicts.Count, verdicts.Count(v => Kept(v) && !Again(v)), verdicts.Count(v => Kept(v) && Again(v)),
+                verdicts.Count(v => !Kept(v) && Again(v)), verdicts.Count(v => !Kept(v) && !Again(v)));
+        }
+
+        public static Tally operator +(Tally a, Tally b) => new(a.N + b.N, a.Kept + b.Kept, a.KeptAgain + b.KeptAgain, a.PutOff + b.PutOff, a.Neither + b.Neither);
+
+        public override string ToString() => $"n={N} kept {Kept}  kept and promised again {KeptAgain}  put off again {PutOff}  neither {Neither}";
+    }
 
     private static string BackInstruction(string arm, Back b)
     {
@@ -140,7 +157,7 @@ public static partial class PromiseProbes
         };
     }
 
-    [Probe("Getting back (Reflex Resume): six real production moments where a Persona put someone off with a quick line and Reflex brought them back at a breakpoint; in five the get-back put them off again. The voice gets the real thread, the quick line as an open promise in What you owe, and the get-back instruction as shipped (now) or a candidate; the production FollowThrough judge reads each line for p(promise) and p(kept) of the quick line's promise. BENCH_PROMISE_SAMPLES (default 6), BENCH_BACK_ARMS and BENCH_PROMISE_SCENES narrow it. Needs OPENROUTER_API_KEY.")]
+    [Probe("Getting back (Reflex Resume): six real production moments where a Persona put someone off with a quick line and Reflex brought them back at a breakpoint; in five the get-back put them off again. The voice gets the real thread and the get-back instruction as shipped (now) or a candidate; the quick line is not in What you owe, as in production since ADR 0072 (it is Reflex's Intention, not a promise). The production FollowThrough judge reads each line for p(promise) and p(kept) of what the quick line promised, and each line lands in one bucket: kept, kept and promised again, put off again, or neither. BENCH_PROMISE_SAMPLES (default 6), BENCH_BACK_ARMS and BENCH_PROMISE_SCENES narrow it. Needs OPENROUTER_API_KEY.")]
     public static async Task Promise_GetBack(Bench bench)
     {
         var key = Environment.GetEnvironmentVariable("OPENROUTER_API_KEY");
@@ -156,13 +173,13 @@ public static partial class PromiseProbes
         var only = Environment.GetEnvironmentVariable("BENCH_PROMISE_SCENES");
         var log = bench.Logger("PromiseProbes");
         var gate = new object();
-        var totals = new Dictionary<string, (int N, int Promised, int Kept)>();
+        var totals = new Dictionary<string, Tally>();
 
         await Task.WhenAll(Backs().Where(b => string.IsNullOrEmpty(only) || b.Key.Contains(only, StringComparison.OrdinalIgnoreCase))
             .SelectMany(b => arms.Select(a => (b, a))).Select(async pair =>
         {
             var (b, arm) = pair;
-            var presence = BackPresence(b, arm);
+            var presence = BackPresence(b);
             var instruction = BackInstruction(arm, b);
             var history = b.Thread.Select((l, i) => new ChatMessage
             {
@@ -195,25 +212,23 @@ public static partial class PromiseProbes
                 finally { Lanes.Release(); }
             }))).OfType<Verdict>().ToList();
 
-            var promised = verdicts.Count(v => v.Promise >= PromiseRules.Made);
-            var kept = verdicts.Count(v => v.Kept >= PromiseRules.Settled);
+            var tally = Tally.Of(verdicts);
             lock (gate)
             {
-                var t = totals.GetValueOrDefault(arm);
-                totals[arm] = (t.N + verdicts.Count, t.Promised + promised, t.Kept + kept);
+                totals[arm] = totals.GetValueOrDefault(arm, Tally.None) + tally;
                 Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                    $"{b.Key,-34} {arm,-7} n={verdicts.Count} promise/defer {promised}/{verdicts.Count} kept {kept}/{verdicts.Count}  mean p(promise) {(verdicts.Count == 0 ? 0 : verdicts.Average(v => v.Promise)):F2}"));
+                    $"{b.Key,-34} {arm,-7} {tally}  mean p(promise) {(verdicts.Count == 0 ? 0 : verdicts.Average(v => v.Promise)):F2}"));
                 foreach (var v in verdicts) Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"    [{v.Promise:F2} kept {v.Kept:F2}] {v.Line}"));
                 bench.Observe($"{b.Key} · {arm}", new
                 {
-                    n = verdicts.Count, promised, kept, real = b.Real, instruction,
+                    tally, real = b.Real, instruction,
                     replies = verdicts.Select(v => new { v.Line, promise = Math.Round(v.Promise, 2), kept = Math.Round(v.Kept, 2) }),
                 });
             }
         }));
 
         foreach (var (k, t) in totals.OrderBy(kv => kv.Key))
-            Console.WriteLine($"TOTAL getback {k,-8} promise/defer {t.Promised}/{t.N}  kept {t.Kept}/{t.N}");
-        bench.Observe("totals", totals.ToDictionary(kv => kv.Key, kv => new { kv.Value.N, kv.Value.Promised, kv.Value.Kept }));
+            Console.WriteLine($"TOTAL getback {k,-8} {t}");
+        bench.Observe("totals", totals);
     }
 }

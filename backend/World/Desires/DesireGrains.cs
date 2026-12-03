@@ -132,7 +132,7 @@ public sealed class DesiresGrain(
         if (DesireRules.IsPromise(desire) && Self.PromiseRules.Restate(state.State.Acquired, desire, DateTimeOffset.UtcNow))
         {
             await state.WriteStateAsync();
-            return Self.PromiseRules.Open(state.State.Acquired, desire.TargetId!.Value, desire.Coming, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())!;
+            return Self.PromiseRules.Open(state.State.Acquired, desire.TargetId!.Value, desire.Coming, desire.Answer, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())!;
         }
         state.State.Acquired.Add(desire);
         var active = state.State.Acquired.Where(d => d.Status == DesireStatus.Active && !DesireRules.IsPromise(d)).OrderBy(d => Math.Max(d.TouchedAt, d.Since)).ToList();

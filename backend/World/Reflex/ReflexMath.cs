@@ -1,3 +1,5 @@
+using PartyTown.Services.SystemOne;
+
 namespace PartyTown.World.Reflex;
 
 public readonly record struct Bond(double Exchanges, double Warmth, double? HoursApart)
@@ -22,6 +24,11 @@ public static class ReflexMath
     public static readonly TimeSpan OwedWithin = TimeSpan.FromMinutes(12);
     public static readonly TimeSpan ForgottenAfter = TimeSpan.FromHours(6);
     public static readonly TimeSpan BreakpointCheck = TimeSpan.FromMinutes(3);
+    public static readonly TimeSpan AsleepCheck = TimeSpan.FromMinutes(20);
+    public static readonly TimeSpan GotBackHolds = TimeSpan.FromMinutes(10);
+    public static readonly TimeSpan PromiseLead = TimeSpan.FromMinutes(2);
+    public static readonly TimeSpan StillOwedBudget = TimeSpan.FromSeconds(4);
+    public const int SinceLines = 12;
     public const int MaxTries = 3;
     public static readonly TimeSpan ExchangeHolds = TimeSpan.FromMinutes(3);
 
@@ -122,13 +129,22 @@ public enum IntentionStep { Wait, Surface, Postpone, Forget }
 
 public static class Intentions
 {
-    public static IntentionStep Step(Intention i, long now, double load, bool asleep = false)
+    public static IntentionStep Step(Intention i, long now, double load, bool asleep = false, bool talking = false)
     {
-        if (asleep) return now < i.DueAt ? IntentionStep.Wait : i.OwedBy is null && now >= i.ForgetAt ? IntentionStep.Forget : IntentionStep.Postpone;
-        if (i.OwedBy is { } owed && now >= owed) return IntentionStep.Surface;
-        if (now < i.DueAt) return IntentionStep.Wait;
+        var owed = i.OwedBy is { } by && now >= by;
+        if (!owed && now < i.DueAt) return IntentionStep.Wait;
         if (i.OwedBy is null && now >= i.ForgetAt) return IntentionStep.Forget;
+        if (asleep || (talking && i.PromiseId is not null)) return IntentionStep.Postpone;
+        if (owed) return IntentionStep.Surface;
         return load > ReflexMath.BreakpointLoad ? IntentionStep.Postpone : IntentionStep.Surface;
+    }
+
+    public static bool Due(Intention i, long now) => now >= i.DueAt || (i.OwedBy is { } owed && now >= owed);
+
+    public static void Postpone(Intention i, long now, bool asleep)
+    {
+        i.DueAt = now + (long)(asleep ? ReflexMath.AsleepCheck : ReflexMath.BreakpointCheck).TotalMilliseconds;
+        if (i.OwedBy is { } owed && owed < i.DueAt) i.OwedBy = i.DueAt;
     }
 
     public static void Renew(Intention i, string gist, long now)
@@ -167,4 +183,22 @@ public static class Intentions
             ? string.Empty
             : "# Still on your mind\n" + string.Join("\n", mind.Select(i => $"- You meant to get back to {i.FromName} (they said: {Said(i)}).")) + "\n";
     }
+}
+
+public static class StillOwed
+{
+    public const string Given = "given";
+    public const string Released = "released";
+
+    public static IReadOnlyDictionary<string, SystemOneQuestion> Ask(string self, string other, string promise)
+        => new Dictionary<string, SystemOneQuestion>
+        {
+            [Given] = new NoulQuestion($"Since {self} told {other} they'd get back to them ({WorldStream.Clip(promise, 180)}), {self} has already given {other} what they said they would."),
+            [Released] = new NoulQuestion($"Since then, {other} has said they don't need it any more, or {self} has told {other} they won't do it."),
+        };
+
+    public static Desires.DesireStatus? Settled(SystemOneAnswers answers)
+        => answers.Noul(Given, 0) >= Self.PromiseRules.Settled ? Desires.DesireStatus.Fulfilled
+            : answers.Noul(Released, 0) >= Self.PromiseRules.Settled ? Desires.DesireStatus.Abandoned
+            : null;
 }

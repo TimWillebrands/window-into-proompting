@@ -23,7 +23,7 @@ public static partial class PromiseProbes
     private static Made[] Mades() => new[]
     {
         new Made("mara to denise, at nine", Mara, DeniseId, At(22, 8, 40), PromiseRules.Soon,
-            "at the herring cart, with Joost on the phone about a welding job in Haarlem that pays late", MaraUpshot,
+            "running errands around the market", MaraUpshot,
             new[]
             {
                 N("oké, mooi. dan zie ik je straks. ik sta nu in de rij bij de post op singel dus ik ben er even niet, maar ik check of ik de tijd kan vastzetten 😼"),
@@ -32,7 +32,7 @@ public static partial class PromiseProbes
                 M("Bitterbal erbij en ik betaal de koffie na, Denise 😹 Ik ben er om 9 niet, maar ik zoek het uit en ik laat je het weten"),
             }),
         new Made("mara to denise, her father", Mara, DeniseId, At(19, 22, 10), PromiseRules.Tomorrow,
-            "home after cycling back through the rain, wiped out", MaraUpshot,
+            "at home for the evening", MaraUpshot,
             new[]
             {
                 N("Nee mara, kom niet, ik lig niet in het ziekenhuis, mijn vader wel. Ik zit in de auto naar Den Bosch met de kachel op full 😮‍💨"),
@@ -41,7 +41,7 @@ public static partial class PromiseProbes
                 M("Ik ben thuis en ik ben kapot. Bel je morgen, beloofd 🙏"),
             }),
         new Made("yusuf to anne, the number", Yusuf, AnneId, At(23, 13, 5), PromiseRules.Soon,
-            "on the phone with your daughter, then looking up the number on the site", YusufUpshot,
+            "working through the afternoon at the desk", YusufUpshot,
             new[]
             {
                 A("Ik lunch nu met een collega op de grachtentrap, dus bel me gerust even later!"),
@@ -69,7 +69,7 @@ public static partial class PromiseProbes
 
     private static readonly string[] KeptArms = { "before", "after" };
 
-    [Probe("Keeping a promise made in a reply (follow-through, before/after): three real production DM lines where a Persona told someone they'd get back to them with an answer or a call, outside Reflex's quick line (a deed, like asking a neighbour about the pie, holds no Intention and is left out). Before, the promise is only a Desire: the next chance to keep it is Life following up three hours on, with the promise in What you owe and the follow-up label as the intent. After, it also holds a Reflex Intention and Reflex brings them back at its due time with the get-back instruction, the question they were asked as the gist. The production FollowThrough judge reads each line for p(kept) of that promise and p(promise). BENCH_PROMISE_SAMPLES (default 6), BENCH_KEPT_ARMS and BENCH_PROMISE_SCENES narrow it. Needs OPENROUTER_API_KEY.")]
+    [Probe("Keeping a promise made in a reply (follow-through, before/after): three real production DM lines where a Persona told someone they'd get back to them with an answer or a call, outside Reflex's quick line (a deed, like asking a neighbour about the pie, holds no Intention and is left out). What they are doing is a neutral beat of their day, not drawn from the thread, as production takes it from the day plan. Before, the promise is only a Desire: the next chance to keep it is Life following up three hours on, with the promise in What you owe and the follow-up label as the intent. After, it also holds a Reflex Intention and Reflex brings them back at its due time with the get-back instruction, the question they were asked as the gist. The production FollowThrough judge reads each line for p(kept) of that promise and p(promise). BENCH_PROMISE_SAMPLES (default 6), BENCH_KEPT_ARMS and BENCH_PROMISE_SCENES narrow it. Needs OPENROUTER_API_KEY.")]
     public static async Task Promise_Kept(Bench bench)
     {
         var key = Environment.GetEnvironmentVariable("OPENROUTER_API_KEY");
@@ -85,7 +85,7 @@ public static partial class PromiseProbes
         var only = Environment.GetEnvironmentVariable("BENCH_PROMISE_SCENES");
         var log = bench.Logger("PromiseProbes");
         var gate = new object();
-        var totals = new Dictionary<string, (int N, int Promised, int Kept)>();
+        var totals = new Dictionary<string, Tally>();
 
         await Task.WhenAll(Mades().Where(m => string.IsNullOrEmpty(only) || m.Key.Contains(only, StringComparison.OrdinalIgnoreCase))
             .SelectMany(m => arms.Select(a => (m, a))).Select(async pair =>
@@ -132,25 +132,22 @@ public static partial class PromiseProbes
                 finally { Lanes.Release(); }
             }))).OfType<Verdict>().ToList();
 
-            var promised = verdicts.Count(v => v.Promise >= PromiseRules.Made && v.Kept < PromiseRules.Settled);
-            var kept = verdicts.Count(v => v.Kept >= PromiseRules.Settled);
+            var tally = Tally.Of(verdicts);
             lock (gate)
             {
-                var t = totals.GetValueOrDefault(arm);
-                totals[arm] = (t.N + verdicts.Count, t.Promised + promised, t.Kept + kept);
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                    $"{m.Key,-30} {arm,-7} n={verdicts.Count} kept {kept}/{verdicts.Count} put off again {promised}/{verdicts.Count}"));
+                totals[arm] = totals.GetValueOrDefault(arm, Tally.None) + tally;
+                Console.WriteLine($"{m.Key,-30} {arm,-7} {tally}");
                 foreach (var v in verdicts) Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"    [{v.Promise:F2} kept {v.Kept:F2}] {v.Line}"));
                 bench.Observe($"{m.Key} · {arm}", new
                 {
-                    n = verdicts.Count, kept, putOff = promised, instruction, at = now,
+                    tally, instruction, at = now,
                     replies = verdicts.Select(v => new { v.Line, promise = Math.Round(v.Promise, 2), kept = Math.Round(v.Kept, 2), off = Math.Round(v.Off, 2) }),
                 });
             }
         }));
 
         foreach (var (k, t) in totals.OrderBy(kv => kv.Key))
-            Console.WriteLine($"TOTAL kept {k,-7} kept {t.Kept}/{t.N}  put off again {t.Promised}/{t.N}");
-        bench.Observe("totals", totals.ToDictionary(kv => kv.Key, kv => new { kv.Value.N, putOff = kv.Value.Promised, kv.Value.Kept }));
+            Console.WriteLine($"TOTAL kept {k,-7} {t}");
+        bench.Observe("totals", totals);
     }
 }

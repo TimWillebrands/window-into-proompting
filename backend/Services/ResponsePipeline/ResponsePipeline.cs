@@ -290,7 +290,7 @@ public sealed class ResponsePipeline(
             }, WebOptions);
             await chatGroupGrain.EndTurnAsync(messageId, new TurnOutcome.Spoke(
                 result.Message ?? string.Empty, result.Reasoning, appraisalJson, result.Metadata));
-            if (reflex is not null) await reflex.NoteSpokeAsync(partyId, persona.Id, chatGroupId);
+            if (reflex is not null) await reflex.NoteSpokeAsync(partyId, persona.Id, chatGroupId, messageId, initiated: false);
             followThrough?.Consider(partyId, chatGroupId, persona.Id);
 
             if (result.Metadata is not null)
@@ -458,8 +458,8 @@ public sealed class ResponsePipeline(
 
             await chatGroupGrain.EndTurnAsync(messageId, new TurnOutcome.Spoke(
                 result.Message ?? string.Empty, result.Reasoning, appraisalJson, result.Metadata));
-            if (reflex is not null) await reflex.NoteSpokeAsync(partyId, persona.Id, chatGroupId);
-            followThrough?.Consider(partyId, chatGroupId, persona.Id);
+            if (reflex is not null) await reflex.NoteSpokeAsync(partyId, persona.Id, chatGroupId, messageId, initiated: true);
+            followThrough?.Consider(partyId, chatGroupId, persona.Id, initiated: true);
             return result.Message;
         }
         catch (OperationCanceledException)

@@ -83,6 +83,7 @@ public sealed class Intention
     [Id(10)] public int Tries { get; set; }
     [Id(11)] public string? Latest { get; set; }
     [Id(12)] public Guid? PromiseId { get; set; }
+    [Id(13)] public int? AckedId { get; set; }
 }
 
 [GenerateSerializer, Alias("PartyTown.World.Reflex.Promised")]

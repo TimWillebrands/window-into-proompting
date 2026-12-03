@@ -25,6 +25,7 @@ public sealed class PersonaReflexGrain(
     private readonly Dictionary<(PerceptKind, Guid), (double Seen, long At)> _habits = new();
     private readonly Dictionary<Guid, (long At, IReadOnlyList<string> Lines)> _between = new();
     private (Guid Room, long At)? _exchange;
+    private readonly Dictionary<Guid, long> _gotBack = new();
 
     private DateTimeOffset UtcNow => (time ?? TimeProvider.System).GetUtcNow();
     private DateTimeOffset LocalNow => (time ?? TimeProvider.System).GetLocalNow();
@@ -81,11 +82,13 @@ public sealed class PersonaReflexGrain(
         return await ActAsync(p, self, sense, picked, torn, ms);
     }
 
-    public async Task NoteSpokeAsync(Guid roomId)
+    public async Task NoteSpokeAsync(Guid roomId, int? messageId = null, bool initiated = false)
     {
         if (state.State.Intentions.FirstOrDefault(i => i.RoomId == roomId && i.Acking) is { } acked)
         {
+            if (!initiated) return;
             acked.Acking = false;
+            acked.AckedId = messageId;
             await SaveAsync();
             return;
         }
@@ -93,11 +96,17 @@ public sealed class PersonaReflexGrain(
         if (state.State.Intentions.RemoveAll(i => i.RoomId == roomId && i.PromiseId is null) > 0) await SaveAsync();
     }
 
-    public Task<bool> HoldsAsync(Guid roomId, Guid fromId) => Task.FromResult(state.State.Intentions.Any(i => i.RoomId == roomId && i.FromId == fromId && i.PromiseId is null));
+    public Task<bool> IsAckAsync(Guid roomId, int messageId)
+        => Task.FromResult(state.State.Intentions.Any(i => i.RoomId == roomId && i.PromiseId is null && i.AckedId == messageId));
 
     public async Task PromisedAsync(Promised promised)
     {
         if (state.State.Intentions.Any(i => i.PromiseId == promised.PromiseId)) return;
+        if (_gotBack.TryGetValue(promised.RoomId, out var back) && UtcNow.ToUnixTimeMilliseconds() - back < ReflexMath.GotBackHolds.TotalMilliseconds)
+        {
+            logger.LogInformation("Reflex {Key}: put {To} off again while getting back to them; not holding it once more", this.GetPrimaryKeyString(), promised.ToName);
+            return;
+        }
         var self = await GrainFactory.GetGrain<IPersonaSelfGrain>(this.GetPrimaryKeyString()).GetStateAsync();
         var body = await Places.GetBodyAsync(Keys.Persona);
         var local = LocalNow;
@@ -124,7 +133,8 @@ public sealed class PersonaReflexGrain(
         var asleep = (await Places.GetBodyAsync(Keys.Persona))?.Asleep == true;
         foreach (var i in state.State.Intentions.ToList())
         {
-            switch (Intentions.Step(i, ms, load, asleep))
+            var talking = i.PromiseId is not null && Intentions.Due(i, ms) && await TalkingAsync(i.RoomId, ms);
+            switch (Intentions.Step(i, ms, load, asleep, talking))
             {
                 case IntentionStep.Surface:
                     state.State.Intentions.Remove(i);
@@ -135,11 +145,22 @@ public sealed class PersonaReflexGrain(
                     logger.LogInformation("Reflex {Key} forgot to get back to {From}", this.GetPrimaryKeyString(), i.FromName);
                     break;
                 case IntentionStep.Postpone:
-                    i.DueAt = ms + (long)ReflexMath.BreakpointCheck.TotalMilliseconds;
+                    Intentions.Postpone(i, ms, asleep);
                     break;
             }
         }
         await SaveAsync();
+    }
+
+    private async Task<bool> TalkingAsync(Guid room, long ms)
+    {
+        if (InExchange(room, ms)) return true;
+        try { return await GrainFactory.GetGrain<IChatGroupGrain>(room).IsAnsweringAsync(Keys.Persona); }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Reflex couldn't tell whether {Key} is answering in {Room}", this.GetPrimaryKeyString(), room);
+            return false;
+        }
     }
 
     private bool InExchange(Guid room, long ms)
@@ -328,14 +349,12 @@ public sealed class PersonaReflexGrain(
     private async Task ResumeAsync(Intention i)
     {
         var first = ReflexWeighing.First(i.FromName);
-        if (i.PromiseId is { } promise && !await StillOwedAsync(promise))
-        {
-            logger.LogInformation("Reflex {Key}: the promise to {From} is already settled", this.GetPrimaryKeyString(), i.FromName);
+        if (i.PromiseId is { } promise && !await StillOwedAsync(i, promise))
             return;
-        }
+        _gotBack[i.RoomId] = UtcNow.ToUnixTimeMilliseconds();
         try
         {
-            await Persona.InitiateAsync(i.RoomId, ReflexVoice.GetBack(first, Intentions.Said(i), i.Doing), null);
+            await Persona.InitiateAsync(i.RoomId, ReflexVoice.GetBack(first, string.IsNullOrWhiteSpace(i.Gist) ? null : Intentions.Said(i), i.Doing), null);
         }
         catch (Exception ex) when (i.OwedBy is not null && i.Tries + 1 < ReflexMath.MaxTries)
         {
@@ -348,9 +367,37 @@ public sealed class PersonaReflexGrain(
         }
     }
 
-    private async Task<bool> StillOwedAsync(Guid promise)
-        => (await GrainFactory.GetGrain<Desires.IDesiresGrain>(this.GetPrimaryKeyString()).GetAsync()).Acquired
-            .Any(d => d.Id == promise && d.Status == Desires.DesireStatus.Active);
+    private async Task<bool> StillOwedAsync(Intention i, Guid promise)
+    {
+        var desires = GrainFactory.GetGrain<Desires.IDesiresGrain>(this.GetPrimaryKeyString());
+        if ((await desires.GetAsync()).Acquired.FirstOrDefault(d => d.Id == promise && d.Status == Desires.DesireStatus.Active) is not { } owed)
+        {
+            logger.LogInformation("Reflex {Key}: the promise to {From} is already settled", this.GetPrimaryKeyString(), i.FromName);
+            return false;
+        }
+        SystemOneAnswers answers;
+        try
+        {
+            var since = (await GrainFactory.GetGrain<IChatGroupGrain>(i.RoomId).GetRecentMessagesAsync(ReflexMath.SinceLines))
+                .Where(m => !string.IsNullOrWhiteSpace(m.Content) && (m.SendAt ?? 0) >= i.HeldAt - (long)ReflexMath.PromiseLead.TotalMilliseconds).ToList();
+            if (!since.Any(m => (m.SendAt ?? 0) >= i.HeldAt)) return true;
+            var cast = await GrainFactory.GetGrain<IPartyGrain>(Keys.Party).GetCastAsync();
+            string Name(Guid id) => cast.FirstOrDefault(c => c.Id == id)?.Name ?? "Someone";
+            var self = Name(Keys.Persona);
+            var transcript = string.Join("\n", since.Select(m => $"{Name(m.SenderId)}: {WorldStream.Clip(m.Content, 240)}"));
+            using var cts = new CancellationTokenSource(ReflexMath.StillOwedBudget);
+            answers = await judge.For(Keys.Persona).AskAsync(transcript, StillOwed.Ask(self, i.FromName, owed.Text), cts.Token);
+        }
+        catch (Exception ex)
+        {
+            logger.LogInformation("Reflex {Key}: no view on whether {From} is still owed ({Error}); getting back", this.GetPrimaryKeyString(), i.FromName, ex.Message);
+            return true;
+        }
+        if (StillOwed.Settled(answers) is not { } status) return true;
+        await desires.MarkAsync(promise, status);
+        logger.LogInformation("Reflex {Key}: {From} isn't owed it any more ({Status}); not getting back", this.GetPrimaryKeyString(), i.FromName, status);
+        return false;
+    }
 
     private static string Ref(Percept p) => p.Kind == PerceptKind.Direct ? $"a message from {ReflexWeighing.First(p.FromName)}" : $"what {ReflexWeighing.First(p.FromName)} said";
 
@@ -388,11 +435,11 @@ public sealed class PersonaReflexGrain(
 public interface IPersonaReflexGrain : IGrainWithStringKey
 {
     [Alias("PerceiveAsync")] Task<ReflexVerdict> PerceiveAsync(Percept percept);
-    [Alias("NoteSpokeAsync")] Task NoteSpokeAsync(Guid roomId);
+    [Alias("NoteSpokeAsync")] Task NoteSpokeAsync(Guid roomId, int? messageId = null, bool initiated = false);
     [Alias("GetMindAsync")] Task<string> GetMindAsync();
     [Alias("GetIntentionsAsync")] Task<List<Intention>> GetIntentionsAsync();
     [Alias("SurfaceAsync")] Task SurfaceAsync();
-    [Alias("HoldsAsync")] Task<bool> HoldsAsync(Guid roomId, Guid fromId);
+    [Alias("IsAckAsync")] Task<bool> IsAckAsync(Guid roomId, int messageId);
     [Alias("PromisedAsync")] Task PromisedAsync(Promised promised);
     [Alias("SettledAsync")] Task SettledAsync(Guid promiseId);
 }
@@ -414,9 +461,9 @@ public sealed class ReflexGate(IGrainFactory grains, ILogger<ReflexGate> logger)
         }
     }
 
-    public async Task NoteSpokeAsync(Guid partyId, Guid personaId, Guid roomId)
+    public async Task NoteSpokeAsync(Guid partyId, Guid personaId, Guid roomId, int? messageId = null, bool initiated = false)
     {
-        try { await Of(partyId, personaId).NoteSpokeAsync(roomId); }
+        try { await Of(partyId, personaId).NoteSpokeAsync(roomId, messageId, initiated); }
         catch (Exception ex) { logger.LogDebug(ex, "Reflex note failed for {Persona}", personaId); }
     }
 

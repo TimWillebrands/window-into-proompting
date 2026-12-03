@@ -190,6 +190,56 @@ public class ReflexMathTest
         Assert.Equal(IntentionStep.Surface, Intentions.Step(Held(100), 100, 0.2));
     }
 
+    [Theory]
+    [InlineData(true, false, 200)]
+    [InlineData(false, true, 200)]
+    [InlineData(false, false, 5_500)]
+    public void APostponedIntention_NeverLooksBackInTime(bool asleep, bool talking, long owedBy)
+    {
+        var held = Held(100, owed: owedBy, forget: 10_000_000);
+        held.PromiseId = Guid.NewGuid();
+        const long now = 5_000;
+
+        Assert.Equal(IntentionStep.Postpone, Intentions.Step(held, now, 0.9, asleep, talking));
+        Intentions.Postpone(held, now, asleep);
+
+        Assert.True(Intentions.NextLook(new[] { held }) > now);
+        Assert.True(held.OwedBy >= held.DueAt);
+    }
+
+    [Fact]
+    public void Asleep_TheyLookAgainLessOften()
+    {
+        var held = Held(100, owed: 200);
+        Intentions.Postpone(held, 5_000, asleep: true);
+        Assert.Equal(5_000 + (long)ReflexMath.AsleepCheck.TotalMilliseconds, held.DueAt);
+    }
+
+    [Fact]
+    public void Talking_HoldsBackOnlyAPromisesGetBack()
+    {
+        var hold = Held(100, owed: 200);
+        var promise = Held(100, owed: 200);
+        promise.PromiseId = Guid.NewGuid();
+
+        Assert.Equal(IntentionStep.Surface, Intentions.Step(hold, 300, 0, talking: true));
+        Assert.Equal(IntentionStep.Postpone, Intentions.Step(promise, 300, 0, talking: true));
+        Assert.Equal(IntentionStep.Wait, Intentions.Step(promise, 50, 0, talking: true));
+    }
+
+    [Fact]
+    public void StillOwed_KeptOrLetOff_OrNoView()
+    {
+        var given = new PartyTown.Services.SystemOne.SystemOneAnswers();
+        given.Nouls[StillOwed.Given] = 0.8;
+        var released = new PartyTown.Services.SystemOne.SystemOneAnswers();
+        released.Nouls[StillOwed.Released] = 0.8;
+
+        Assert.Equal(PartyTown.World.Desires.DesireStatus.Fulfilled, StillOwed.Settled(given));
+        Assert.Equal(PartyTown.World.Desires.DesireStatus.Abandoned, StillOwed.Settled(released));
+        Assert.Null(StillOwed.Settled(new PartyTown.Services.SystemOne.SystemOneAnswers()));
+    }
+
     [Fact]
     public void Intention_Asleep_WaitsForThemToWake_ButCanStillSlipTheirMind()
     {

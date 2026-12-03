@@ -152,7 +152,7 @@ The one conversation a **Persona** is in the middle of. Its next line needs no *
 _Avoid_: active room, current chat.
 
 **Intention**:
-Something a **Persona** put off and means to get back to, owed to one person. It comes back at a breakpoint, stays on their mind until settled, and speaking in that chat settles it. It holds that person's next lines in the chat; anyone else's are weighed as usual. One owed to a human gets a quick line at once and happens by a deadline; any other can slip their mind. A **Promise** to get back with an answer, made anywhere but that quick line, holds one too, due when they said: it lets their next lines through, and only keeping, calling off or forgetting the promise ends it, not just talking on (ADR 0072). Not the "intent" of a **Life** turn, which is what they're about to say.
+Something a **Persona** put off and means to get back to, owed to one person. It comes back at a breakpoint, stays on their mind until settled, and speaking in that chat settles it. It holds that person's next lines in the chat; anyone else's are weighed as usual. One owed to a human gets a quick line at once and happens by a deadline; any other can slip their mind. A **Promise** to get back with an answer, made anywhere but that quick line, holds one too, due when they said: it lets their next lines through, waits out a conversation in that chat, and only keeping, calling off or forgetting the promise ends it, not just talking on. At its time Reflex first asks whether it is still owed (ADR 0072). Not the "intent" of a **Life** turn, which is what they're about to say.
 _Avoid_: reminder, task, pending reply.
 
 **Salience**:

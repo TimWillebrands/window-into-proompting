@@ -161,6 +161,11 @@ public static class ReflexVoice
 
     public static string CallOver(string first) => $"You just heard {first} say your name across the room. Call over to them.";
 
-    public static string GetBack(string first, string said, string doing)
-        => $"Get back to {first}, a while after they wrote: {said}.{(string.IsNullOrWhiteSpace(doing) ? "" : $" What you were busy with then: {doing.Trim().TrimEnd('.')}.")} Answer what they said; only say why you took a while if it comes up naturally.";
+    public static string GetBack(string first, string? said, string doing)
+    {
+        var busy = string.IsNullOrWhiteSpace(doing) ? "" : $" What you were busy with then: {doing.Trim().TrimEnd('.')}.";
+        return said is null
+            ? $"Get back to {first} with what you told them you'd get back to them about, a while after you said it.{busy} Only say why you took a while if it comes up naturally."
+            : $"Get back to {first}, a while after they wrote: {said}.{busy} Answer what they said; only say why you took a while if it comes up naturally.";
+    }
 }

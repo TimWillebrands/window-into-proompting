@@ -14,6 +14,7 @@ using PartyTown.World.Reflex;
 
 namespace BackendTest;
 
+[Collection("Reflex")]
 public class ReflexWorldTest(ReflexWorldTest.Fixture fx) : IClassFixture<ReflexWorldTest.Fixture>
 {
     private IGrainFactory Grains => fx.GrainFactory;
@@ -413,7 +414,7 @@ public class ReflexWorldTest(ReflexWorldTest.Fixture fx) : IClassFixture<ReflexW
         ScriptedJudge.Pick(ReflexOptions.Brief);
         await Reflex(party, denise).PerceiveAsync(Dm(hana, dm.Id, human: true));
 
-        await Reflex(party, denise).NoteSpokeAsync(dm.Id);
+        await Reflex(party, denise).NoteSpokeAsync(dm.Id, 1, initiated: true);
 
         Assert.Single(await Reflex(party, denise).GetIntentionsAsync());
         await Reflex(party, denise).NoteSpokeAsync(dm.Id);
@@ -486,9 +487,16 @@ public class ReflexWorldTest(ReflexWorldTest.Fixture fx) : IClassFixture<ReflexW
 
         public static IReadOnlyCollection<string> Seen => States;
 
+        public static double Released { get; set; }
+
         public Task<SystemOneAnswers> AskAsync(string state, IReadOnlyDictionary<string, SystemOneQuestion> questions, CancellationToken ct)
         {
             var answers = new SystemOneAnswers();
+            if (questions.ContainsKey(StillOwed.Released))
+            {
+                answers.Nouls[StillOwed.Released] = Released;
+                return Task.FromResult(answers);
+            }
             if (!questions.TryGetValue(ReflexWeighing.Key, out var question) || question is not ChoiceQuestion choice) return Task.FromResult(answers);
             Interlocked.Increment(ref _asked);
             States.Enqueue(state);
