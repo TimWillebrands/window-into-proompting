@@ -150,7 +150,7 @@ public sealed class PersonaReflexGrain(
         var tie = await tieTask;
         var local = LocalNow;
         var beat = s.Beats.LastOrDefault(b => b.Minute <= local.Hour * 60 + local.Minute)?.Text;
-        var doing = body?.AwayAs is { } away ? $"{away}{(beat is null ? "" : $": {beat}")}" : beat;
+        var doing = ReflexWeighing.Doing(body?.AwayAs, beat);
         double? apart = tie.LastAt > 0 ? (now.ToUnixTimeMilliseconds() - tie.LastAt) / 3_600_000.0 : null;
         var bio = (LivedSheets.Lived(self.Id, self.SystemPrompt) is { } lived ? LivedSheets.Bio(lived) : null) ?? self.Bio ?? self.SystemPrompt;
         return new Sense(self.Name, bio, doing, s.Mood, await loadTask, SelfMath.Battery(s, local),

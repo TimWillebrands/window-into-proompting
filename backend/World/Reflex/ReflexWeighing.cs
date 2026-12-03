@@ -85,10 +85,13 @@ public static class ReflexWeighing
         };
     }
 
+    public static string? Doing(string? away, string? beat)
+        => away is null ? beat : beat is null ? away : $"{away} ({beat.TrimEnd('.')})";
+
     public static string State(Percept p, Sense s)
     {
         var lines = new List<string> { $"{s.Name}.{(string.IsNullOrWhiteSpace(s.Bio) ? "" : $" {WorldStream.Clip(s.Bio, 240)}")}" };
-        lines.Add($"Right now {s.Name} is {(string.IsNullOrWhiteSpace(s.Doing) ? "not doing anything in particular" : s.Doing.TrimEnd('.'))} ({Occupied(s.Load)}).");
+        lines.Add($"What {s.Name} is doing right now: {(string.IsNullOrWhiteSpace(s.Doing) ? "nothing in particular" : s.Doing.TrimEnd('.'))}. {s.Name} is {Occupied(s.Load)}.");
         if (!string.IsNullOrWhiteSpace(s.Mood)) lines.Add($"Mood: {s.Mood}.");
         if (s.Battery < 0.35) lines.Add($"{s.Name} is worn out from talking to people today.");
         if (Deferrable(p) && !string.IsNullOrWhiteSpace(s.Upshot)) lines.Add(s.Upshot);
@@ -152,12 +155,12 @@ public static class ReflexWeighing
 public static class ReflexVoice
 {
     public static string Ack(string? doing)
-        => $"Send one short line only: you saw this, you're in the middle of {(string.IsNullOrWhiteSpace(doing) ? "something" : doing)}, and you'll get back to them.";
+        => $"Send one short line only: you saw this, you're in the middle of something{(string.IsNullOrWhiteSpace(doing) ? "" : $" ({doing.Trim().TrimEnd('.')})")}, and you'll get back to them.";
 
     public static string Greet(string first) => $"{first} just came up to you. Say hello, the way you would to them, and leave it open.";
 
     public static string CallOver(string first) => $"You just heard {first} say your name across the room. Call over to them.";
 
     public static string GetBack(string first, string said, string doing)
-        => $"Get back to {first}, a while after they wrote: {said}. You were {doing} then. Answer what they said; only say why you took a while if it comes up naturally.";
+        => $"Get back to {first}, a while after they wrote: {said}. What you were busy with then: {doing.Trim().TrimEnd('.')}. Answer what they said; only say why you took a while if it comes up naturally.";
 }

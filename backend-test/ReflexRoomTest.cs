@@ -85,6 +85,26 @@ public class ReflexRoomTest
 
     private static readonly Sense Mara = new("Mara", "Works the counter.", "working", "good", 0.2, 0.9, new Bond(30, 0.2, 1), Array.Empty<string>());
 
+    [Theory]
+    [InlineData("Starts at the studio, sorting scrap steel", "What Mara is doing right now: Starts at the studio, sorting scrap steel.")]
+    [InlineData("makes coffee.", "What Mara is doing right now: makes coffee.")]
+    [InlineData(null, "What Mara is doing right now: nothing in particular.")]
+    public void State_SaysWhatTheyAreDoing_InAFrameAnyBeatFits(string? doing, string line)
+    {
+        var state = ReflexWeighing.State(new Percept(PerceptKind.Line, Sam, "Sam", true, "hiya", Guid.NewGuid()), Mara with { Doing = doing });
+
+        Assert.Contains($"{line} Mara is free to be distracted.", state);
+        Assert.DoesNotContain("Mara is Starts", state);
+    }
+
+    [Theory]
+    [InlineData("at work", "Starts at the studio, sorting scrap steel.", "at work (Starts at the studio, sorting scrap steel)")]
+    [InlineData("out", null, "out")]
+    [InlineData(null, "makes coffee", "makes coffee")]
+    [InlineData(null, null, null)]
+    public void Doing_PutsWhereTheyAreAwayFirst_AndTheBeatAfterIt(string? away, string? beat, string? doing)
+        => Assert.Equal(doing, ReflexWeighing.Doing(away, beat));
+
     [Fact]
     public void State_SaysWhatTheRoomHasBeenLike_AsFacts()
     {
