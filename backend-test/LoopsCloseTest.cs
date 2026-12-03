@@ -52,6 +52,29 @@ public class LoopsCloseTest
     }
 
     [Fact]
+    public void AnAnswerOwed_IsKeptByGettingBack_NeverSettledForThem_AndLapsesUnkept()
+    {
+        var answer = PromiseRules.Make(Denise, false, "I'll check and get back to you.", "what time does it close?", PromiseRules.Soon, Sat, answer: true);
+
+        Assert.Null(PromiseRules.SettlesAt(answer));
+        Assert.False(PromiseRules.OffStageDue(answer, Sat.AddHours(10).ToUnixTimeMilliseconds()));
+        Assert.True(DesireRules.Fades(answer, intrinsic: false, Sat.AddHours(24)));
+        Assert.True(PromiseRules.LetDown(answer, Sat.AddHours(24).ToUnixTimeMilliseconds()));
+        Assert.False(PromiseRules.Make(Denise, true, "on my way", null, PromiseRules.Soon, Sat, answer: true).Answer);
+    }
+
+    [Fact]
+    public void GettingBack_FollowsTheWhenTheyGave()
+    {
+        var soon = PromiseRules.GetBackAt(PromiseRules.Soon, Sat, 0.5)!.Value;
+        var tomorrow = DateTimeOffset.FromUnixTimeMilliseconds(PromiseRules.GetBackAt(PromiseRules.Tomorrow, Sat, 0)!.Value).ToOffset(Sat.Offset);
+
+        Assert.InRange(soon - Sat.ToUnixTimeMilliseconds(), (long)PromiseRules.GetBackSoonest.TotalMilliseconds, (long)(PromiseRules.GetBackSoonest + PromiseRules.GetBackSpread).TotalMilliseconds);
+        Assert.Equal(new DateTimeOffset(2026, 11, 8, PromiseRules.GetBackMorning, 0, 0, Sat.Offset), tomorrow);
+        Assert.Null(PromiseRules.GetBackAt(PromiseRules.SetDay, Sat, 0.5));
+    }
+
+    [Fact]
     public void APromiseFromBefore_SettlesAWhileAfterItCameDue()
     {
         var old = Justins();

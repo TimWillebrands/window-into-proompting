@@ -82,7 +82,18 @@ public sealed class Intention
     [Id(9)] public bool Acking { get; set; }
     [Id(10)] public int Tries { get; set; }
     [Id(11)] public string? Latest { get; set; }
+    [Id(12)] public Guid? PromiseId { get; set; }
 }
+
+[GenerateSerializer, Alias("PartyTown.World.Reflex.Promised")]
+public sealed record Promised(
+    [property: Id(0)] Guid RoomId,
+    [property: Id(1)] Guid ToId,
+    [property: Id(2)] string ToName,
+    [property: Id(3)] bool ToHuman,
+    [property: Id(4)] string Asked,
+    [property: Id(5)] Guid PromiseId,
+    [property: Id(6)] long DueAt);
 
 [GenerateSerializer, Alias("PartyTown.World.Reflex.ReflexState")]
 public sealed class ReflexState

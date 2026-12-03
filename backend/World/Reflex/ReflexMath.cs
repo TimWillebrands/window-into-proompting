@@ -122,8 +122,9 @@ public enum IntentionStep { Wait, Surface, Postpone, Forget }
 
 public static class Intentions
 {
-    public static IntentionStep Step(Intention i, long now, double load)
+    public static IntentionStep Step(Intention i, long now, double load, bool asleep = false)
     {
+        if (asleep) return now < i.DueAt ? IntentionStep.Wait : i.OwedBy is null && now >= i.ForgetAt ? IntentionStep.Forget : IntentionStep.Postpone;
         if (i.OwedBy is { } owed && now >= owed) return IntentionStep.Surface;
         if (now < i.DueAt) return IntentionStep.Wait;
         if (i.OwedBy is null && now >= i.ForgetAt) return IntentionStep.Forget;
@@ -151,8 +152,19 @@ public static class Intentions
         return next;
     }
 
+    public static Intention Hold(Promised p, string doing, long now) => new()
+    {
+        RoomId = p.RoomId, FromId = p.ToId, FromName = p.ToName, Gist = p.Asked, Doing = doing, HeldAt = now, DueAt = p.DueAt,
+        OwedBy = p.ToHuman ? p.DueAt + (long)ReflexMath.OwedWithin.TotalMilliseconds : null,
+        ForgetAt = p.DueAt + (long)ReflexMath.ForgottenAfter.TotalMilliseconds,
+        PromiseId = p.PromiseId,
+    };
+
     public static string Render(IReadOnlyList<Intention> held)
-        => held.Count == 0
+    {
+        var mind = held.Where(i => i.PromiseId is null).Take(3).ToList();
+        return mind.Count == 0
             ? string.Empty
-            : "# Still on your mind\n" + string.Join("\n", held.Take(3).Select(i => $"- You meant to get back to {i.FromName} (they said: {Said(i)}).")) + "\n";
+            : "# Still on your mind\n" + string.Join("\n", mind.Select(i => $"- You meant to get back to {i.FromName} (they said: {Said(i)}).")) + "\n";
+    }
 }

@@ -21,6 +21,7 @@ public sealed class Desire
     [Id(13)] public bool Coming { get; set; }
     [Id(14)] public int Again { get; set; }
     [Id(15)] public long? SettlesAt { get; set; }
+    [Id(16)] public bool Answer { get; set; }
 }
 
 [GenerateSerializer]

@@ -152,7 +152,7 @@ The one conversation a **Persona** is in the middle of. Its next line needs no *
 _Avoid_: active room, current chat.
 
 **Intention**:
-Something a **Persona** put off and means to get back to, owed to one person. It comes back at a breakpoint, stays on their mind until settled, and speaking in that chat settles it. It holds that person's next lines in the chat; anyone else's are weighed as usual. One owed to a human gets a quick line at once and happens by a deadline; any other can slip their mind. Not the "intent" of a **Life** turn, which is what they're about to say.
+Something a **Persona** put off and means to get back to, owed to one person. It comes back at a breakpoint, stays on their mind until settled, and speaking in that chat settles it. It holds that person's next lines in the chat; anyone else's are weighed as usual. One owed to a human gets a quick line at once and happens by a deadline; any other can slip their mind. A **Promise** to get back with an answer, made anywhere but that quick line, holds one too, due when they said: it lets their next lines through, and only keeping, calling off or forgetting the promise ends it, not just talking on (ADR 0072). Not the "intent" of a **Life** turn, which is what they're about to say.
 _Avoid_: reminder, task, pending reply.
 
 **Salience**:
@@ -529,7 +529,7 @@ Something someone holds a Persona to. Always has a holder (a Participant, a Plac
 _Avoid_: task, duty, chore, quest, obligation.
 
 **Promise**:
-Something a Persona said they'd do for someone, in talk: come over, answer, tell, send, meet. An Acquired **Desire** of the promiser's (source `Promise`, to keep their word), and a **Responsibility** held by the person they said it to, who reads it off the promiser's Desires. Kept, called off, settled off-screen or lapsed. One due now pulls on their **Initiative**; a meet-up on a set day at one of their Homes becomes a **Gathering**, otherwise it's known but not pressing. Saying it again restates it and counts, but keeps the first deadline. Anything but a come-over is settled off-screen in time: done or not, by who they are, and both of them learn how it ended. See [ADR 0043](docs/adr/0043-promises-and-placed-happenings.md) and [ADR 0055](docs/adr/0055-loops-close-and-lives-happen.md).
+Something a Persona said they'd do for someone, in talk: come over, answer, tell, send, meet. An Acquired **Desire** of the promiser's (source `Promise`, to keep their word), and a **Responsibility** held by the person they said it to, who reads it off the promiser's Desires. Kept, called off, settled off-screen or lapsed. One due now pulls on their **Initiative**; a meet-up on a set day at one of their Homes becomes a **Gathering**, otherwise it's known but not pressing. Saying it again restates it and counts, but keeps the first deadline. It has a kind: come over, answer (get back with what was asked, or call), or a deed away from the chat. Only a deed is settled off-screen in time: done or not, by who they are, and both of them learn how it ended. An answer can only be kept by getting back: it holds an **Intention**, and if they never do, it lapses. A quick line Reflex already holds as an Intention is not also a Promise. See [ADR 0043](docs/adr/0043-promises-and-placed-happenings.md), [ADR 0055](docs/adr/0055-loops-close-and-lives-happen.md) and [ADR 0072](docs/adr/0072-an-answer-owed-is-an-intention.md).
 _Avoid_: commitment, task, reminder (that's an **Intention**).
 
 **Studio**:

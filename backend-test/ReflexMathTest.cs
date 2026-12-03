@@ -191,6 +191,32 @@ public class ReflexMathTest
     }
 
     [Fact]
+    public void Intention_Asleep_WaitsForThemToWake_ButCanStillSlipTheirMind()
+    {
+        Assert.Equal(IntentionStep.Wait, Intentions.Step(Held(100, owed: 200), 50, 0, asleep: true));
+        Assert.Equal(IntentionStep.Postpone, Intentions.Step(Held(100, owed: 200), 300, 0, asleep: true));
+        Assert.Equal(IntentionStep.Forget, Intentions.Step(Held(100, forget: 150), 300, 0, asleep: true));
+    }
+
+    [Fact]
+    public void APromisedGetBack_IsHeldTillItsWhen_AndForgottenOnlyAfterThat()
+    {
+        var promised = new Promised(Guid.NewGuid(), Guid.NewGuid(), "Hana", false, "lunch?", Guid.NewGuid(), 10_000_000);
+
+        var held = Intentions.Hold(promised, "drafting", 1_000);
+        var owed = Intentions.Hold(promised with { ToHuman = true }, "", 1_000);
+
+        Assert.Equal((10_000_000L, 10_000_000 + (long)ReflexMath.ForgottenAfter.TotalMilliseconds), (held.DueAt, held.ForgetAt));
+        Assert.Null(held.OwedBy);
+        Assert.Equal(10_000_000 + (long)ReflexMath.OwedWithin.TotalMilliseconds, owed.OwedBy);
+        Assert.Equal(promised.PromiseId, held.PromiseId);
+    }
+
+    [Fact]
+    public void Mind_LeavesPromisesToWhatTheyOwe()
+        => Assert.Equal(string.Empty, Intentions.Render(new[] { Intentions.Hold(new Promised(Guid.NewGuid(), Guid.NewGuid(), "Hana", false, "lunch?", Guid.NewGuid(), 5), "", 1) }));
+
+    [Fact]
     public void Intention_OwedToAHuman_HappensByTheDeadlineHoweverBusy()
     {
         Assert.Equal(IntentionStep.Surface, Intentions.Step(Held(100, owed: 200), 200, 0.95));

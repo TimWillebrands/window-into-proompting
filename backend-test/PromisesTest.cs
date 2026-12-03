@@ -220,6 +220,7 @@ public class PromisesTest
         Assert.Equal(7, day.Options.Count);
         Assert.Equal("Thursday 12 November", day.Options["2026-11-12"]);
         Assert.Contains("where", questions.Keys);
+        Assert.Equal(new[] { PromiseRules.Come, PromiseRules.Answer, PromiseRules.Do }, Assert.IsType<ChoiceQuestion>(questions["kind"]).Options.Keys);
     }
 
     [Fact]

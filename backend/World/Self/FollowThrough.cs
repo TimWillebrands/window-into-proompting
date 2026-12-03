@@ -37,6 +37,8 @@ public sealed class FollowThrough(ISystemOneJudge judge, IGrainFactory grains, I
 
     private Desires.IDesiresGrain DesiresOf(Guid partyId, Guid personaId) => grains.GetGrain<Desires.IDesiresGrain>(WorldKeys.Life(partyId, personaId));
 
+    private Reflex.IPersonaReflexGrain ReflexOf(Guid partyId, Guid personaId) => grains.GetGrain<Reflex.IPersonaReflexGrain>(WorldKeys.Life(partyId, personaId));
+
     private async Task ConsiderAsync(Guid partyId, Guid roomId, Guid speakerId)
     {
         var weigh = judge.For(speakerId);
@@ -68,10 +70,15 @@ public sealed class FollowThrough(ISystemOneJudge judge, IGrainFactory grains, I
         var coming = answers.Noul("coming", 0);
         logger.LogInformation("Follow-through {Speaker} → {Other}: promise={Promise:F2} coming={Coming:F2} open={Open}", Name(speakerId), Name(other), promised, coming, open.Count);
 
+        var reflex = ReflexOf(partyId, speakerId);
         for (var i = 0; i < open.Count; i++)
         {
-            if (answers.Noul($"kept{i}", 0) >= PromiseRules.Settled) await desires.MarkAsync(open[i].Id, Desires.DesireStatus.Fulfilled);
-            else if (answers.Noul($"off{i}", 0) >= PromiseRules.Settled) await desires.MarkAsync(open[i].Id, Desires.DesireStatus.Abandoned);
+            var settled = answers.Noul($"kept{i}", 0) >= PromiseRules.Settled ? Desires.DesireStatus.Fulfilled
+                : answers.Noul($"off{i}", 0) >= PromiseRules.Settled ? Desires.DesireStatus.Abandoned
+                : (Desires.DesireStatus?)null;
+            if (settled is not { } status) continue;
+            await desires.MarkAsync(open[i].Id, status);
+            await reflex.SettledAsync(open[i].Id);
         }
         var said = recent[^1].Content ?? string.Empty;
         if (promised >= PromiseRules.Made)
@@ -82,10 +89,17 @@ public sealed class FollowThrough(ISystemOneJudge judge, IGrainFactory grains, I
                 ? PromiseRules.Meetup(PromiseRules.TopShare(answers, "day", string.Empty), PromiseRules.TopShare(answers, "part", PromiseRules.Evening),
                     PromiseRules.TopShare(answers, "where", PromiseRules.Elsewhere), local)
                 : null;
-            if (meetup is not { } plan || !await PlanMeetupAsync(partyId, speakerId, other, plan.StartsAt, plan.Where, Name))
+            if (!come && await reflex.HoldsAsync(roomId, other))
+                logger.LogInformation("Follow-through {Speaker} → {Other}: already meaning to get back to them", Name(speakerId), Name(other));
+            else if (meetup is not { } plan || !await PlanMeetupAsync(partyId, speakerId, other, plan.StartsAt, plan.Where, Name))
             {
                 var asked = recent.LastOrDefault(m => m.SenderId == other)?.Content;
-                await desires.AddAsync(PromiseRules.Make(other, come, said, asked, when, local));
+                var answer = direct && PromiseRules.Top(answers, "kind", PromiseRules.Do) == PromiseRules.Answer;
+                var made = PromiseRules.Make(other, come, said, asked, when, local, answer);
+                var held = await desires.AddAsync(made);
+                if (held.Id == made.Id && made.Answer && PromiseRules.GetBackAt(when, local, Random.Shared.NextDouble()) is { } due)
+                    await reflex.PromisedAsync(new Reflex.Promised(roomId, other, Name(other), (await grains.HumansAsync(partyId)).Contains(other),
+                        WorldStream.Clip(asked ?? said, 160), made.Id, due));
             }
         }
         if (direct && coming >= Coming.Threshold) await ComeOverAsync(partyId, speakerId, other, said, Name);

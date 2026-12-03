@@ -16,6 +16,7 @@ public static class PromiseRules
     public const string SetDay = "set";
     public const string Come = "come";
     public const string Do = "do";
+    public const string Answer = "answer";
 
     public const string Morning = "morning";
     public const string Afternoon = "afternoon";
@@ -33,11 +34,11 @@ public static class PromiseRules
     public static readonly TimeSpan TomorrowSettles = TimeSpan.FromHours(14);
     public static readonly TimeSpan SetDaySettles = TimeSpan.FromDays(2);
 
-    public static Desire Make(Guid holder, bool coming, string said, string? asked, string when, DateTimeOffset now)
+    public static Desire Make(Guid holder, bool coming, string said, string? asked, string when, DateTimeOffset now, bool answer = false)
     {
         var ms = now.ToUnixTimeMilliseconds();
         var text = asked is null ? $"\"{WorldStream.Clip(said, 140)}\"" : $"\"{WorldStream.Clip(said, 140)}\", answering \"{WorldStream.Clip(asked, 100)}\"";
-        var d = new Desire { Kind = DesireKind.Being, Source = DesireSource.Promise, Text = text, TargetId = holder, Coming = coming, Since = ms, TouchedAt = ms };
+        var d = new Desire { Kind = DesireKind.Being, Source = DesireSource.Promise, Text = text, TargetId = holder, Coming = coming, Answer = answer && !coming, Since = ms, TouchedAt = ms };
         Schedule(d, when, now);
         return d;
     }
@@ -64,11 +65,23 @@ public static class PromiseRules
                 d.SettlesAt = ms + (long)SoonSettles.TotalMilliseconds;
                 break;
         }
-        if (d.Coming) d.SettlesAt = null;
+        if (d.Coming || d.Answer) d.SettlesAt = null;
     }
 
+    public static readonly TimeSpan GetBackSoonest = TimeSpan.FromMinutes(20);
+    public static readonly TimeSpan GetBackSpread = TimeSpan.FromMinutes(60);
+    public const int GetBackMorning = 9;
+    public const int GetBackMorningSpread = 3;
+
+    public static long? GetBackAt(string when, DateTimeOffset now, double u) => when switch
+    {
+        Soon => (now + GetBackSoonest + GetBackSpread * u).ToUnixTimeMilliseconds(),
+        Tomorrow => new DateTimeOffset(now.Date.AddDays(1).AddHours(GetBackMorning + GetBackMorningSpread * u), now.Offset).ToUnixTimeMilliseconds(),
+        _ => null,
+    };
+
     public static long? SettlesAt(Desire d)
-        => d.Coming ? null : d.SettlesAt ?? (d.DueAt is { } due ? due + (long)SoonSettles.TotalMilliseconds : null);
+        => d.Coming || d.Answer ? null : d.SettlesAt ?? (d.DueAt is { } due ? due + (long)SoonSettles.TotalMilliseconds : null);
 
     public static bool OffStageDue(Desire d, long now)
         => DesireRules.IsPromise(d) && d.Status == DesireStatus.Active && d.TargetId is not null && !DesireRules.Lapsed(d, now)
@@ -112,7 +125,8 @@ public static class PromiseRules
             ["kind"] = new ChoiceQuestion($"What did {speaker} say they'd do for {other}?", new Dictionary<string, string?>
             {
                 [Come] = $"come over to where {other} is, or meet up somewhere",
-                [Do] = "something else: answer, get back to them, tell, send, check or fix something",
+                [Answer] = $"get back to {other}: answer what they asked, tell them something, or call them",
+                [Do] = "something else, done away from the chat: send, check, fix, find or make something",
             }),
             ["when"] = new ChoiceQuestion($"When did {speaker} say they'd do it?", new Dictionary<string, string?>
             {
