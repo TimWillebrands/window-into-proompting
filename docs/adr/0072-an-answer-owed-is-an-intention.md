@@ -41,9 +41,14 @@ The promise machinery had no counter-pull for a promise to get back:
   reply or a Life turn), FollowThrough adds the Desire and asks Reflex to hold an Intention for it (`PromisedAsync`),
   keyed to the Desire. Nothing new is held when:
   - the promise restates an open one (and its time doesn't move);
-  - the same line also kept or called off an open promise to that person ("getting back to you: still nothing, I'll let
-    you know later"). The new promise counts as said again, so it doesn't start a fresh loop;
-  - Reflex got back to them in that chat within the last ten minutes: a promise made while getting back holds nothing.
+  - the same line also kept or called off an open answer promise to that person ("getting back to you: still nothing,
+    I'll let you know later"), so it doesn't start a fresh loop. Keeping a deed or a come-over in the same line doesn't
+    count: an answer newly promised beside it holds its Intention. The new promise is still a new Desire, not one said
+    again;
+  - Reflex got back to them in that chat within the last ten minutes: a promise made while getting back holds nothing;
+  - the other one, a Persona, got back to them in that chat within the last ten minutes. Putting them off then is the
+    talk going on, not a new loop; without this, two Personas who each owe the other could re-arm each other's get-back
+    for good. FollowThrough asks the other's Reflex (`GotBackAsync`), so no grain calls another's.
 - **When it is due follows the when they gave.** "Soon" (now, later today, no time) is 20 to 80 minutes after the
   promise. "Tomorrow" is between 9:00 and 12:00 the next morning. A set day the judge can name ("I'll call you Monday")
   is between 9:00 and 12:00 that morning; a set day it can't name holds nothing. The day question now asks for the day
@@ -52,19 +57,20 @@ The promise machinery had no counter-pull for a promise to get back:
     surfaces by twelve minutes past its due time however busy they are, and is never forgotten.
   - *Asleep*, any Intention waits and looks again every 20 minutes. *In a conversation in that chat* (they spoke there
     in the last three minutes, or are answering there now) a promise's get-back waits three minutes and looks again.
-    Waiting never leaves a deadline behind the next look: a human's deadline moves with it, so Reflex never looks back
-    in time and loops.
+    Waiting never leaves a deadline behind the next look: a human's deadline that has passed moves to the next look, so
+    Reflex never looks back in time and loops. One still ahead stays where it is.
   - *The gist* is what the other person last said before the promise, which is what Reflex's get-back answers. If they
     said nothing in the last few lines, the get-back is "with what you told them you'd get back to them about".
 - **The promise's own line doesn't settle it, and talking on doesn't either.** Speaking in the chat clears Reflex's own
   holds there, as before. A promise's Intention stays until FollowThrough reads it kept or called off (then it is
-  dropped at once), until the Persona says it again unprompted (a Life turn restating it is already getting back, so
-  the Intention goes), or until it comes due. ResponsePipeline notes the line with Reflex before FollowThrough reads it,
+  dropped at once), until the Persona says it again unprompted (an initiated turn restating it, from Life or Reflex,
+  is already getting back, so the Intention goes), or until it comes due. ResponsePipeline notes the line with Reflex before FollowThrough reads it,
   so the line that makes a promise can never clear the Intention it holds.
-- **At its time, Reflex asks whether it is still owed.** If anything was said in the chat since the Intention was held,
-  one System One call reads the lines since: has the Persona already given it, or has the other let them off (or have
-  they said they won't)? Either above 0.6 marks the promise kept or called off and nothing is said. No view, or nothing
-  said since, and they get back as before. This also covers a get-back that FollowThrough's judge was too late for.
+- **At its time, Reflex asks whether it is still owed.** If anything was said in the chat after the promise's line
+  (by message id; by time for an Intention held before ids were kept), one System One call reads the promise's line and
+  the lines since, with ten seconds to answer: has the Persona already given it, or has the other let them off (or have
+  they said they won't)? Either above 0.6 marks the promise kept or called off and nothing is said. No view (a timeout
+  or any failure reading the Desire or the chat), or nothing said since, and they get back as before. This also covers a get-back that FollowThrough's judge was too late for.
 - **A held promise doesn't hold their next lines.** Reflex's own hold renews and swallows the next line from that person.
   A promise's Intention does neither: their next line is weighed as usual, and a hold Reflex makes on it sits beside the
   promise rather than replacing it. It isn't rendered in "Still on your mind" either; "What you owe" already says it.
@@ -126,6 +132,7 @@ FollowThrough does. No fixture contains the line the Persona went on to say; the
   what Reflex's get-back has to give, not in more holding.
 - Old Desires without `Answer` are settled off-screen as before until they lapse.
 - Old Desires without `Answer` don't absorb new answer promises.
-- New grain methods on `IPersonaReflexGrain`: `IsAckAsync`, `PromisedAsync`, `SettledAsync`, all aliased;
-  `NoteSpokeAsync` also takes the message id and whether the turn was initiated. New fields `Desire.Answer` (Id 16),
-  `Intention.PromiseId` (Id 12) and `Intention.AckedId` (Id 13).
+- New grain methods on `IPersonaReflexGrain`: `IsAckAsync`, `PromisedAsync`, `SettledAsync`, `GotBackAsync`, all
+  aliased; `NoteSpokeAsync` also takes the message id and whether the turn was initiated. New fields `Desire.Answer`
+  (Id 16), `Intention.PromiseId` (Id 12), `Intention.AckedId` (Id 13), `Intention.SaidId` (Id 14) and
+  `Promised.SaidId` (Id 7).

@@ -204,7 +204,48 @@ public class ReflexMathTest
         Intentions.Postpone(held, now, asleep);
 
         Assert.True(Intentions.NextLook(new[] { held }) > now);
-        Assert.True(held.OwedBy >= held.DueAt);
+        Assert.Equal(owedBy <= now ? held.DueAt : owedBy, held.OwedBy);
+    }
+
+    [Fact]
+    public void TheQuickLine_IsRecorded_TheReplyOnItsWayIsnt_AndOtherSpeechSettlesOnlyReflexsHolds()
+    {
+        var room = Guid.NewGuid();
+        var acking = Held(100);
+        acking.RoomId = room;
+        acking.Acking = true;
+        var promised = Held(100);
+        promised.RoomId = room;
+        promised.PromiseId = Guid.NewGuid();
+        var elsewhere = Held(100);
+        elsewhere.RoomId = Guid.NewGuid();
+        var held = new List<Intention> { acking, promised, elsewhere };
+
+        Assert.Equal(Spoken.Ignored, Intentions.Spoke(held, room, 990, initiated: false));
+        Assert.Equal((true, (int?)null), (acking.Acking, acking.AckedId));
+
+        Assert.Equal(Spoken.Acked, Intentions.Spoke(held, room, 991, initiated: true));
+        Assert.Equal((false, (int?)991), (acking.Acking, acking.AckedId));
+        Assert.Equal(3, held.Count);
+
+        Assert.Equal(Spoken.Settles, Intentions.Spoke(held, room, 992, initiated: false));
+        Assert.Equal(new[] { promised, elsewhere }, held);
+    }
+
+    [Fact]
+    public void StillOwed_LooksAtWhatCameAfterThePromiseLine_ByIdWhenItHasOne()
+    {
+        static ChatMessage Line(int id, long at) => new() { MessageId = id, SendAt = at, Content = "x" };
+        var lines = new[] { Line(4, 9_000), Line(5, 1_000), Line(6, 2_000) };
+        var byId = Held(100);
+        byId.SaidId = 5;
+        byId.HeldAt = 50_000;
+        var byTime = Held(100);
+        byTime.HeldAt = 1_500;
+
+        Assert.Equal(new[] { 5, 6 }, StillOwed.Since(lines, byId).Select(m => m.MessageId));
+        Assert.Equal(new[] { 6 }, lines.Where(m => StillOwed.After(m, byId)).Select(m => m.MessageId));
+        Assert.Equal(new[] { 4, 6 }, lines.Where(m => StillOwed.After(m, byTime)).Select(m => m.MessageId));
     }
 
     [Fact]

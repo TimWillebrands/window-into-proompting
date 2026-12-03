@@ -27,7 +27,7 @@ public static class ReflexMath
     public static readonly TimeSpan AsleepCheck = TimeSpan.FromMinutes(20);
     public static readonly TimeSpan GotBackHolds = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan PromiseLead = TimeSpan.FromMinutes(2);
-    public static readonly TimeSpan StillOwedBudget = TimeSpan.FromSeconds(4);
+    public static readonly TimeSpan StillOwedBudget = TimeSpan.FromSeconds(10);
     public const int SinceLines = 12;
     public const int MaxTries = 3;
     public static readonly TimeSpan ExchangeHolds = TimeSpan.FromMinutes(3);
@@ -127,6 +127,8 @@ public static class ReflexMath
 
 public enum IntentionStep { Wait, Surface, Postpone, Forget }
 
+public enum Spoken { Ignored, Acked, Settles }
+
 public static class Intentions
 {
     public static IntentionStep Step(Intention i, long now, double load, bool asleep = false, bool talking = false)
@@ -144,7 +146,7 @@ public static class Intentions
     public static void Postpone(Intention i, long now, bool asleep)
     {
         i.DueAt = now + (long)(asleep ? ReflexMath.AsleepCheck : ReflexMath.BreakpointCheck).TotalMilliseconds;
-        if (i.OwedBy is { } owed && owed < i.DueAt) i.OwedBy = i.DueAt;
+        if (i.OwedBy is { } owed && owed <= now) i.OwedBy = i.DueAt;
     }
 
     public static void Renew(Intention i, string gist, long now)
@@ -168,12 +170,25 @@ public static class Intentions
         return next;
     }
 
+    public static Spoken Spoke(List<Intention> held, Guid roomId, int? messageId, bool initiated)
+    {
+        if (held.FirstOrDefault(i => i.RoomId == roomId && i.Acking) is { } acked)
+        {
+            if (!initiated) return Spoken.Ignored;
+            acked.Acking = false;
+            acked.AckedId = messageId;
+            return Spoken.Acked;
+        }
+        held.RemoveAll(i => i.RoomId == roomId && i.PromiseId is null);
+        return Spoken.Settles;
+    }
+
     public static Intention Hold(Promised p, string doing, long now) => new()
     {
         RoomId = p.RoomId, FromId = p.ToId, FromName = p.ToName, Gist = p.Asked, Doing = doing, HeldAt = now, DueAt = p.DueAt,
         OwedBy = p.ToHuman ? p.DueAt + (long)ReflexMath.OwedWithin.TotalMilliseconds : null,
         ForgetAt = p.DueAt + (long)ReflexMath.ForgottenAfter.TotalMilliseconds,
-        PromiseId = p.PromiseId,
+        PromiseId = p.PromiseId, SaidId = p.SaidId,
     };
 
     public static string Render(IReadOnlyList<Intention> held)
@@ -196,6 +211,12 @@ public static class StillOwed
             [Given] = new NoulQuestion($"Since {self} told {other} they'd get back to them ({WorldStream.Clip(promise, 180)}), {self} has already given {other} what they said they would."),
             [Released] = new NoulQuestion($"Since then, {other} has said they don't need it any more, or {self} has told {other} they won't do it."),
         };
+
+    public static bool After(Model.ChatMessage m, Intention i)
+        => i.SaidId is { } said ? m.MessageId > said : (m.SendAt ?? 0) >= i.HeldAt;
+
+    public static List<Model.ChatMessage> Since(IEnumerable<Model.ChatMessage> recent, Intention i)
+        => recent.Where(m => i.SaidId is { } said ? m.MessageId >= said : (m.SendAt ?? 0) >= i.HeldAt - (long)ReflexMath.PromiseLead.TotalMilliseconds).ToList();
 
     public static Desires.DesireStatus? Settled(SystemOneAnswers answers)
         => answers.Noul(Given, 0) >= Self.PromiseRules.Settled ? Desires.DesireStatus.Fulfilled
