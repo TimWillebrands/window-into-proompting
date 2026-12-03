@@ -21,6 +21,8 @@ public class OllamaEndpointGrain(
     ILogger<OllamaEndpointGrain> logger
 ) : Grain, IOllamaEndpointGrain
 {
+    internal static readonly TimeSpan PingDeadline = TimeSpan.FromSeconds(4);
+
     private int _activeGenerations;
     private LlmProviderEntry? _config;
 
@@ -171,15 +173,17 @@ public class OllamaEndpointGrain(
 
     public async Task<string?> PingAsync(CancellationToken cancellationToken = default)
     {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(PingDeadline);
         try
         {
             var http = tailnets.ClientFor(_config?.Tailnet) ?? httpClientFactory.CreateClient();
-            await ListModelNamesAsync(http, cancellationToken);
+            await ListModelNamesAsync(http, deadline.Token);
             return null;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            return ex.Message;
+            return ex is OperationCanceledException ? $"no answer within {PingDeadline.TotalSeconds:0}s" : ex.Message;
         }
     }
 

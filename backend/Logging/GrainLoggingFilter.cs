@@ -27,6 +27,17 @@ public sealed class GrainLoggingFilter(ILogger<GrainLoggingFilter> logger) : IIn
                     methodName,
                     sw.ElapsedMilliseconds);
             }
+            catch (OperationCanceledException)
+            {
+                sw.Stop();
+
+                logger.LogInformation(
+                    "<= {MethodName} cancelled ({ElapsedMs}ms)",
+                    methodName,
+                    sw.ElapsedMilliseconds);
+
+                throw;
+            }
             catch (Exception ex)
             {
                 sw.Stop();

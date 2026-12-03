@@ -8,6 +8,11 @@ namespace BackendTest;
 
 public class RouterGrainTest : TestKitBase
 {
+    private sealed class ManualTime(DateTimeOffset start) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = start;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
 
     private List<FakeEndpointGrain> SetupEndpoints(
         int count,
@@ -236,12 +241,15 @@ public class RouterGrainTest : TestKitBase
     public async Task CheckAvailability_TakesAProviderBackAsSoonAsItAnswers_BenchIncluded()
     {
         var endpoints = SetupEndpoints(2, priorities: new[] { 0, 10 });
+        var time = new ManualTime(DateTimeOffset.UnixEpoch);
+        Silo.AddService<TimeProvider>(time);
         var router = await Silo.CreateGrainAsync<LlmRouterGrain>(0);
         await router.ReportFailureAsync(endpoints[0].Id, "timed out mid-call");
         endpoints[0].Unreachable = "down";
         await router.CheckAvailabilityAsync();
 
         endpoints[0].Unreachable = null;
+        time.Now += LlmRouterGrain.FirstReping;
         await router.CheckAvailabilityAsync();
 
         Assert.Same(endpoints[0].Reference, await router.RouteAsync(JobComplexity.General));
@@ -275,6 +283,75 @@ public class RouterGrainTest : TestKitBase
         await router.CheckAvailabilityAsync();
 
         Assert.Equal(ProviderState.Offline, Assert.Single(await router.GetAvailabilityAsync()).State);
+    }
+
+    [Fact]
+    public async Task CheckAvailability_PingsAnOfflineProviderLessAndLessOften_AndEveryRoundOnceItAnswers()
+    {
+        var endpoints = SetupEndpoints(2, priorities: new[] { 0, 10 });
+        var time = new ManualTime(DateTimeOffset.UnixEpoch);
+        Silo.AddService<TimeProvider>(time);
+        var pinged = new List<TimeSpan>();
+        Mock.Get(endpoints[0].Reference)
+            .Setup(g => g.PingAsync(It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                pinged.Add(time.Now - DateTimeOffset.UnixEpoch);
+                return Task.FromResult(endpoints[0].Unreachable);
+            });
+        var router = await Silo.CreateGrainAsync<LlmRouterGrain>(0);
+        endpoints[0].Unreachable = "Connection refused (cachyos:11434)";
+
+        for (var round = 0; round < 120; round++)
+        {
+            time.Now = DateTimeOffset.UnixEpoch + TimeSpan.FromSeconds(30 * round + round % 3);
+            await router.CheckAvailabilityAsync();
+        }
+
+        var gaps = pinged.Zip(pinged.Skip(1), (a, b) => (int)Math.Round((b - a).TotalSeconds / 30) * 30).ToList();
+        Assert.Equal(new[] { 30, 60, 120, 240, 480, 600, 600, 600 }, gaps.Take(8));
+        Assert.All(gaps.Skip(5), g => Assert.Equal(600, g));
+        Assert.Equal(ProviderState.Offline, Assert.Single(await router.GetAvailabilityAsync(), a => a.ProviderId == endpoints[0].Id).State);
+        Mock.Get(endpoints[1].Reference).Verify(g => g.PingAsync(It.IsAny<CancellationToken>()), Times.Exactly(120));
+
+        endpoints[0].Unreachable = null;
+        var start = time.Now;
+        while (pinged[^1] < start - DateTimeOffset.UnixEpoch)
+        {
+            time.Now += TimeSpan.FromSeconds(30);
+            await router.CheckAvailabilityAsync();
+        }
+        Assert.Equal(ProviderState.Ready, Assert.Single(await router.GetAvailabilityAsync(), a => a.ProviderId == endpoints[0].Id).State);
+
+        var back = pinged.Count;
+        for (var round = 0; round < 3; round++)
+        {
+            time.Now += TimeSpan.FromSeconds(30);
+            await router.CheckAvailabilityAsync();
+        }
+        Assert.Equal(back + 3, pinged.Count);
+    }
+
+    [Fact]
+    public async Task CheckAvailability_PingsAgainNextRound_OnceTheProvidersChange()
+    {
+        var endpoints = SetupEndpoints(1);
+        var time = new ManualTime(DateTimeOffset.UnixEpoch);
+        Silo.AddService<TimeProvider>(time);
+        var router = await Silo.CreateGrainAsync<LlmRouterGrain>(0);
+        endpoints[0].Unreachable = "down";
+        for (var round = 0; round < 6; round++)
+        {
+            time.Now += TimeSpan.FromSeconds(30);
+            await router.CheckAvailabilityAsync();
+        }
+        endpoints[0].Unreachable = null;
+
+        await router.InvalidateCacheAsync();
+        time.Now += TimeSpan.FromSeconds(30);
+        await router.CheckAvailabilityAsync();
+
+        Assert.Equal(ProviderState.Ready, Assert.Single(await router.GetAvailabilityAsync()).State);
     }
 
     [Fact]

@@ -26,8 +26,16 @@ public sealed class WorldClockGrain(
     private readonly Dictionary<Guid, DateTimeOffset> _busy = new();
     private readonly Queue<int> _kindsLately = new();
     private readonly Queue<int> _ownKindsLately = new();
+    private readonly SemaphoreSlim _saving = new(1, 1);
 
     private Guid PartyId => this.GetPrimaryKey();
+
+    private async Task SaveAsync()
+    {
+        await _saving.WaitAsync();
+        try { await state.WriteStateAsync(); }
+        finally { _saving.Release(); }
+    }
 
     public Task<WorldStatus> GetStatusAsync() => Task.FromResult(Status());
 
@@ -37,7 +45,7 @@ public sealed class WorldClockGrain(
         if (running is { } r) state.State.Running = r;
         if (tickSeconds is { } t) state.State.TickSeconds = Math.Clamp(t, 5, 3600);
         if (maxActionsPerHour is { } m) state.State.MaxActionsPerHour = Math.Clamp(m, 0, 2000);
-        await state.WriteStateAsync();
+        await SaveAsync();
         await PublishAsync("clock", Status());
         return Status();
     }
@@ -73,7 +81,7 @@ public sealed class WorldClockGrain(
         var personaId = await PickPersonaAsync(now);
         if (personaId is null) return;
         StartLife(personaId.Value, null);
-        await state.WriteStateAsync();
+        await SaveAsync();
         await PublishAsync("clock", Status());
     }
 
@@ -83,7 +91,7 @@ public sealed class WorldClockGrain(
         var target = personaId ?? await PickPersonaAsync(now, forced: true);
         if (target is null || IsBusy(target.Value, now)) return false;
         StartLife(target.Value, nudge);
-        await state.WriteStateAsync();
+        await SaveAsync();
         await PublishAsync("clock", Status());
         return true;
     }
@@ -100,7 +108,7 @@ public sealed class WorldClockGrain(
         state.State.Activities.Add(activity);
         if (state.State.Activities.Count > MaxActivities)
             state.State.Activities.RemoveRange(0, state.State.Activities.Count - MaxActivities);
-        await state.WriteStateAsync();
+        await SaveAsync();
         await PublishAsync("activity", activity);
         if (activity.PersonaId != Guid.Empty)
             await GrainFactory.GetGrain<Places.IPlacesGrain>(PartyId).NoteActivityAsync(activity.PersonaId, activity.App);
@@ -110,7 +118,7 @@ public sealed class WorldClockGrain(
     {
         if (at is { } due) state.State.Reminders[personaId] = due;
         else if (!state.State.Reminders.Remove(personaId)) return;
-        await state.WriteStateAsync();
+        await SaveAsync();
     }
 
     public async Task<bool> TrySpendAsync(bool forHuman)
@@ -118,7 +126,7 @@ public sealed class WorldClockGrain(
         var now = DateTimeOffset.UtcNow;
         if (!forHuman && !ClockPolicy.WithinBudget(state.State.ActionTimes, state.State.MaxActionsPerHour, now)) return false;
         state.State.ActionTimes.Add(now.ToUnixTimeMilliseconds());
-        await state.WriteStateAsync();
+        await SaveAsync();
         return true;
     }
 
@@ -132,7 +140,7 @@ public sealed class WorldClockGrain(
             state.State.Reminders.Remove(id);
             _ = SurfaceAsync(id);
         }
-        await state.WriteStateAsync();
+        await SaveAsync();
     }
 
     private async Task SurfaceAsync(Guid personaId)
@@ -150,7 +158,7 @@ public sealed class WorldClockGrain(
         if (personaIds.Count == 0) return;
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         foreach (var id in personaIds) state.State.NotifiedAt[id] = now;
-        await state.WriteStateAsync();
+        await SaveAsync();
     }
 
     public async Task<WorldActivity> AnnounceAsync(string text, Guid? placeId = null)
@@ -200,7 +208,7 @@ public sealed class WorldClockGrain(
     {
         foreach (var (clerkId, id) in players) state.State.PlayersByClerkId.TryAdd(clerkId, id);
         state.State.PlayerId ??= state.State.PlayersByClerkId.Values.Cast<Guid?>().FirstOrDefault();
-        await state.WriteStateAsync();
+        await SaveAsync();
     }
 
     public async Task<Guid?> ClaimPlayerAsync(string clerkUserId, string name)
@@ -219,7 +227,7 @@ public sealed class WorldClockGrain(
 
         state.State.PlayersByClerkId[clerkUserId] = id;
         if (state.State.PlayerId is not { } current || (humans.All(h => h.Id != current) && !state.State.PlayersByClerkId.ContainsValue(current))) state.State.PlayerId = id;
-        await state.WriteStateAsync();
+        await SaveAsync();
         return id;
     }
 
@@ -235,7 +243,7 @@ public sealed class WorldClockGrain(
         await party.UpsertParticipantsAsync(new List<PartyParticipant> { link with { Driver = DriverKind.User } });
         state.State.PlayersByClerkId[clerkUserId] = personaId;
         if (state.State.PlayerId is not { } current || (humans.All(h => h.Id != current) && !state.State.PlayersByClerkId.ContainsValue(current))) state.State.PlayerId = personaId;
-        await state.WriteStateAsync();
+        await SaveAsync();
         return true;
     }
 
@@ -248,7 +256,7 @@ public sealed class WorldClockGrain(
         state.State.NotifiedAt.Remove(participantId);
         if (state.State.PlayerId == participantId)
             state.State.PlayerId = state.State.PlayersByClerkId.Values.Cast<Guid?>().FirstOrDefault();
-        await state.WriteStateAsync();
+        await SaveAsync();
     }
 
     private async Task CaptureLullsAsync()
@@ -258,7 +266,7 @@ public sealed class WorldClockGrain(
         {
             await capture.AdoptCursorsAsync(state.State.CaptureCursors);
             state.State.CaptureCursors.Clear();
-            await state.WriteStateAsync();
+            await SaveAsync();
         }
         await capture.SweepAsync();
     }
@@ -329,7 +337,7 @@ public sealed class WorldClockGrain(
         foreach (var g in due)
             if (g.PlaceId is { } placeId)
                 await StartAtPlaceAsync(g, placeId, now);
-        await state.WriteStateAsync();
+        await SaveAsync();
     }
 
     private async Task StartAtPlaceAsync(Gathering g, Guid placeId, DateTimeOffset now)

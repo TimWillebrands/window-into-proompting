@@ -50,6 +50,32 @@ public class ProviderAvailabilityTest : TestKitBase
         Assert.Equal("Connection refused (cachyos:11434)", await grain.PingAsync());
     }
 
+    private sealed class Silent : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
+    }
+
+    [Fact]
+    public async Task Ollama_SaysItGotNoAnswer_WhenItsOwnDeadlinePasses_InsteadOfThrowing()
+    {
+        var grain = await OllamaAsync(new Silent());
+
+        Assert.Equal($"no answer within {OllamaEndpointGrain.PingDeadline.TotalSeconds:0}s", await grain.PingAsync());
+    }
+
+    [Fact]
+    public async Task Ollama_StillGivesUp_WhenTheCallerDoes()
+    {
+        var grain = await OllamaAsync(new Silent());
+        using var caller = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => grain.PingAsync(caller.Token));
+    }
+
     [Fact]
     public async Task Ollama_OnAMissingTailnet_IsUnreachable_NeverDirect()
     {

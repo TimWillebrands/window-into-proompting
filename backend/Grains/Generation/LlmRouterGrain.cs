@@ -5,7 +5,7 @@ using PartyTown.Logging;
 namespace PartyTown.Grains.Generation;
 
 [Reentrant]
-public sealed class LlmRouterGrain(ILogger<LlmRouterGrain> logger) : Grain, ILlmRouterGrain
+public sealed class LlmRouterGrain(ILogger<LlmRouterGrain> logger, TimeProvider? time = null) : Grain, ILlmRouterGrain
 {
     private IReadOnlyList<(LlmProviderEntry Entry, ILlmEndpointGrain Grain)>? _cachedProviders;
     private Dictionary<(Guid Persona, JobComplexity Tier), Guid>? _cachedRoutes;
@@ -13,8 +13,14 @@ public sealed class LlmRouterGrain(ILogger<LlmRouterGrain> logger) : Grain, ILlm
     private readonly Dictionary<Guid, (DateTimeOffset Until, string Reason)> _benched = new();
     private readonly Dictionary<Guid, string> _offline = new();
     private readonly Dictionary<Guid, int> _credit = new();
+    private readonly Dictionary<Guid, (DateTimeOffset Next, TimeSpan Wait)> _repinging = new();
     private static readonly TimeSpan BenchFor = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan PingTimeout = TimeSpan.FromSeconds(5);
+    internal static readonly TimeSpan FirstReping = TimeSpan.FromSeconds(30);
+    internal static readonly TimeSpan LongestReping = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan RepingSlack = TimeSpan.FromSeconds(5);
+
+    private DateTimeOffset Now => (time ?? TimeProvider.System).GetUtcNow();
 
     public Task ReportFailureAsync(Guid providerId, string reason)
     {
@@ -33,14 +39,19 @@ public sealed class LlmRouterGrain(ILogger<LlmRouterGrain> logger) : Grain, ILlm
     public async Task CheckAvailabilityAsync(CancellationToken cancellationToken = default)
     {
         var providers = await GetProvidersAsync(cancellationToken);
-        var pings = await Task.WhenAll(providers.Select(async p => (p.Entry.Id, Problem: await PingAsync(p.Grain, cancellationToken))));
+        var now = Now;
+        var due = providers.Where(p => !_repinging.TryGetValue(p.Entry.Id, out var r) || r.Next - now <= RepingSlack).ToList();
+        var pings = await Task.WhenAll(due.Select(async p => (p.Entry.Id, Problem: await PingAsync(p.Grain, cancellationToken))));
         foreach (var (id, problem) in pings)
         {
             if (problem is not null)
             {
                 await ReportOfflineAsync(id, problem);
+                var wait = _repinging.TryGetValue(id, out var last) ? TimeSpan.FromTicks(Math.Min(last.Wait.Ticks * 2, LongestReping.Ticks)) : FirstReping;
+                _repinging[id] = (now + wait, wait);
                 continue;
             }
+            _repinging.Remove(id);
             if (!_offline.Remove(id)) continue;
             _benched.Remove(id);
             logger.LogInformation("Provider {ProviderId} is back online", id);
@@ -78,6 +89,7 @@ public sealed class LlmRouterGrain(ILogger<LlmRouterGrain> logger) : Grain, ILlm
     {
         _cachedProviders = null;
         _cachedRoutes = null;
+        _repinging.Clear();
         return Task.CompletedTask;
     }
 
