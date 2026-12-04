@@ -57,4 +57,11 @@ export interface Furni {
      */
     feeds?: number | string | null;
     gasCut?: boolean;
+    /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)$
+     */
+    costs?: number | string | null;
+    /** @nullable */
+    sells?: string | null;
 }

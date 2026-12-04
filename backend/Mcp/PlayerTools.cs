@@ -225,7 +225,7 @@ public sealed class PlayerTools(IGrainFactory grains, Actors actors, IOptions<Mc
         var who = await actors.ActAsync(user, World, participantId);
         var body = (await Places.GetSnapshotAsync()).Bodies.FirstOrDefault(b => b.ParticipantId == who) ?? throw new McpException("They have no Body yet.");
         var done = await Doing.DoAsync(grains, World, who, null, body.PlaceId, furniId, null, text, DateTimeOffset.UtcNow)
-            ?? throw new McpException("Nothing to do with that here (not in this Place, still walking, or no such thing).");
+            ?? throw new McpException("Nothing to do with that here (not in this Place, still walking, no such thing, or not enough credits for it).");
         return done.Summary;
     });
 
@@ -253,15 +253,23 @@ public sealed class PlayerTools(IGrainFactory grains, Actors actors, IOptions<Mc
         [Description("Something to do with it, starting with a verb: 'Wind up the music box'. Default: it's just there.")] string? doWhat = null,
         [Description("With doWhat: what someone comes away with, a concrete find: 'the tune it plays and where it sticks'.")] string? gives = null,
         [Description("With doWhat: what they do stays for the next visitor to find.")] bool leaves = false,
-        [Description("With doWhat, when what they do is eat or drink it: \"snack\" or \"meal\". It feeds them, for nothing.")] string? feeds = null) => Guard(async () =>
+        [Description("With doWhat, when what they do is eat or drink it: \"snack\" or \"meal\". It feeds them.")] string? feeds = null,
+        [Description("With doWhat: what it costs each time, in credits (1-50), paid from the wallet of whoever does it. Default: nothing.")] int? costs = null,
+        [Description("With feeds: what they get, by name: 'a ham croissant'. Default: something to eat.")] string? sells = null,
+        [Description("The spot it belongs to, from get_place: where someone stands to do it. Default: any.")] string? spotId = null) => Guard(async () =>
     {
         if (string.IsNullOrWhiteSpace(description) || description.Length > 200) throw new McpException("Describe it in under 200 characters.");
         if (feeds is not null && (string.IsNullOrWhiteSpace(doWhat) || Library.FeedsOf(JsonValue.Create(feeds)) is null))
             throw new McpException("feeds is \"snack\" or \"meal\", and only with doWhat.");
+        if (costs is not null && (string.IsNullOrWhiteSpace(doWhat) || costs is < 1 or > Library.MostCosts))
+            throw new McpException($"costs is 1 to {Library.MostCosts} credits, and only with doWhat.");
+        if (sells is not null && (feeds is null || Library.SellsOf(JsonValue.Create(sells)) is null))
+            throw new McpException("sells names what they get, and only with feeds.");
         var made = ThingModel.Clean(JsonNode.Parse(model.GetRawText())) ?? throw new McpException("No parts survived cleaning; check the model against get_design_guide thing.");
         var (who, place) = await ActInAsync(user, participantId, placeId);
-        var offer = string.IsNullOrWhiteSpace(doWhat) ? null : Library.OfferOf(new JsonObject { ["do"] = doWhat, ["gives"] = gives, ["leaves"] = leaves, ["feeds"] = feeds });
-        return await Places.AddMadeThingAsync(place.Id, who == Guid.Empty ? null : who, description, made, offer) ?? throw new McpException("Couldn't add that.");
+        var offer = string.IsNullOrWhiteSpace(doWhat) ? null : Library.OfferOf(new JsonObject { ["do"] = doWhat, ["gives"] = gives, ["leaves"] = leaves, ["feeds"] = feeds, ["costs"] = costs, ["sells"] = sells });
+        if (spotId is not null && place.Spots.All(s => s.Id != spotId)) throw new McpException($"No spot '{spotId}' there; get_place lists them.");
+        return await Places.AddMadeThingAsync(place.Id, who == Guid.Empty ? null : who, description, made, offer, spotId) ?? throw new McpException("Couldn't add that.");
     });
 
     [McpServerTool(Name = "arrange_thing"), Description("Move or turn a thing in their Home (ids and tiles from get_home). No tile hands it back to the scene.")]

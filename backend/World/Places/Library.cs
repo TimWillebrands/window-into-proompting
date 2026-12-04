@@ -4,12 +4,15 @@ using System.Text.Json.Nodes;
 namespace PartyTown.World.Places;
 
 [GenerateSerializer, Alias("PartyTown.World.Places.Offer")]
-public sealed record Offer([property: Id(0)] string Do, [property: Id(1)] string Gives, [property: Id(2)] bool Leaves, [property: Id(3)] double? Feeds = null);
+public sealed record Offer([property: Id(0)] string Do, [property: Id(1)] string Gives, [property: Id(2)] bool Leaves, [property: Id(3)] double? Feeds = null,
+    [property: Id(4)] int? Costs = null, [property: Id(5)] string? Sells = null);
 
 public sealed record Feed(double Amount, bool Cooks);
 
 public static class Library
 {
+    public const int MostCosts = 50;
+
     private static readonly Lazy<JsonObject> Doc = new(() =>
     {
         using var s = typeof(Library).Assembly.GetManifestResourceStream("PartyTown.World.Places.library.json")!;
@@ -65,8 +68,18 @@ public static class Library
     public static Offer? OfferOf(JsonObject? o)
         => o?["do"]?.ToString() is { Length: > 2 } what
             ? new Offer(WorldStream.Clip(what.Trim().TrimEnd('.'), 80), WorldStream.Clip(o["gives"]?.ToString() ?? "one small, specific thing they notice or find", 200),
-                o["leaves"]?.GetValueKind() == JsonValueKind.True, FeedsOf(o["feeds"]))
+                o["leaves"]?.GetValueKind() == JsonValueKind.True, FeedsOf(o["feeds"]), CostsOf(o["costs"]), SellsOf(o["sells"]))
             : null;
+
+    public static int? CostsOf(JsonNode? costs)
+        => costs?.GetValueKind() == JsonValueKind.Number
+           && double.TryParse(costs.ToJsonString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var credits)
+           && credits >= 1
+            ? (int)Math.Min(Math.Round(credits), MostCosts)
+            : null;
+
+    public static string? SellsOf(JsonNode? sells)
+        => sells?.GetValueKind() == JsonValueKind.String && sells.ToString().Trim().TrimEnd('.') is { Length: > 2 } what ? WorldStream.Clip(what, 60) : null;
 
     public static double? FeedsOf(JsonNode? feeds) => feeds?.GetValueKind() == JsonValueKind.String ? feeds.ToString().Trim().ToLowerInvariant() switch
     {

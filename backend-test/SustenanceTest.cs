@@ -322,6 +322,51 @@ public class SustenanceTest
     }
 
     [Fact]
+    public void AThingThatSells_IsANamedFare_AtItsPrice_BesideWhatThePlaceSells()
+    {
+        var pastry = new Furni
+        {
+            Id = "pastry", Kind = FurniKinds.Decor, Name = "the pastry case", SpotId = "counter",
+            Do = "Buy a ham croissant", Feeds = Bio.Snack, Costs = 4, Sells = "a ham croissant",
+        };
+        var cafe = Public("the Café", "get coffee", "cafe", null, pastry);
+
+        var fares = Sustenance.Of(cafe, Denise);
+
+        var croissant = Assert.Single(fares, f => f.Key == "thing:pastry");
+        Assert.Equal((Bio.Snack, 4, "a ham croissant"), (croissant.Feeds, croissant.Cost, croissant.Sells));
+        Assert.Equal("Get a ham croissant at the pastry case (4 credits)", Sustenance.Label(croissant, Lunchtime, Array.Empty<string>()));
+        Assert.Equal("gets a ham croissant at the pastry case at the Café (4 credits)", Sustenance.Summary(croissant, cafe, Denise, Lunchtime, Array.Empty<string>()));
+        Assert.Equal("a ham croissant at the Café", Sustenance.Paid(croissant, cafe, Lunchtime));
+        Assert.Equal("lunch at the Café", Sustenance.Paid(fares.Single(f => f.Key == Sustenance.Order), cafe, Lunchtime));
+
+        Assert.Equal(Sustenance.Order, Sustenance.Best(fares, 10)!.Key);
+        Assert.Equal("thing:pastry", Assert.Single(Sustenance.Named(fares, Sustenance.Best(fares, 10), 10)).Key);
+        Assert.Equal("thing:pastry", Sustenance.Best(fares, 5)!.Key);
+        Assert.Empty(Sustenance.Named(fares, Sustenance.Best(fares, 5), 5));
+        Assert.Null(Sustenance.Best(fares, 3));
+        Assert.Empty(Sustenance.Named(fares, null, 3));
+    }
+
+    [Fact]
+    public void AMadeThing_CanCost_AndNameWhatItSells()
+    {
+        var sold = Library.OfferOf(new JsonObject { ["do"] = "Buy a ham croissant", ["feeds"] = "snack", ["costs"] = 4, ["sells"] = " a ham croissant. " })!;
+        Assert.Equal((4, "a ham croissant"), (sold.Costs, sold.Sells));
+        Assert.Equal(4, Library.CostsOf(JsonNode.Parse("3.8")));
+        Assert.Equal(Library.MostCosts, Library.CostsOf(JsonNode.Parse("900")));
+        Assert.Null(Library.CostsOf(JsonNode.Parse("0")));
+        Assert.Null(Library.CostsOf(JsonNode.Parse("\"four\"")));
+        Assert.Null(Library.OfferOf(new JsonObject { ["do"] = "Wind up the music box" })!.Costs);
+
+        var free = new Furni { Id = "box", Name = "the music box", Do = "Wind up the music box" };
+        var priced = new Furni { Id = "juke", Name = "the jukebox", Do = "Put a coin in the jukebox", Costs = 1 };
+        Assert.Equal((0, "Wind up the music box"), (Features.Cost(free), Features.Offered(free)));
+        Assert.Equal((1, "Put a coin in the jukebox (1 credit)"), (Features.Cost(priced), Features.Offered(priced)));
+        Assert.Equal(0, Features.Cost(new Furni { Id = "plant", Name = "the plant", Costs = 5 }));
+    }
+
+    [Fact]
     public void AMadeThing_CanFeed_LikeAPlacedOne()
     {
         Assert.Equal(Bio.Snack, Library.OfferOf(new JsonObject { ["do"] = "Grab a stroopwafel from the tin", ["feeds"] = "snack" })!.Feeds);

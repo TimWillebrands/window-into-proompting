@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace PartyTown.World.Places;
 
-public sealed record Fare(string Key, double Feeds, int Cost, string? SpotId, bool Cooked, string Where);
+public sealed record Fare(string Key, double Feeds, int Cost, string? SpotId, bool Cooked, string Where, string? Sells = null);
 
 public static class Sustenance
 {
@@ -14,6 +14,7 @@ public static class Sustenance
     public const int MealCosts = 9;
     public const int LightMealCosts = 6;
     public const int SnackCosts = 3;
+    public const int NamedBeside = 2;
 
     private static readonly string[] MealNames =
     {
@@ -82,12 +83,17 @@ public static class Sustenance
                 counter is null ? PlacesGrain.AtName(place, who) : $"{counter.At} {counter.Name}"));
         }
         foreach (var (furni, feed, _) in things.Where(t => !t.Feed.Cooks && t.Furni is not null))
-            fares.Add(new Fare($"{ThingPrefix}{furni!.Id}", feed.Amount, 0, furni.SpotId, false, $"at {furni.Name}"));
+            fares.Add(new Fare($"{ThingPrefix}{furni!.Id}", feed.Amount, Features.Cost(furni), furni.SpotId, false, $"at {furni.Name}", furni.Sells));
         return fares;
     }
 
     public static Fare? Best(IEnumerable<Fare> fares, int balance)
         => fares.Where(f => f.Cost <= balance).OrderByDescending(f => f.Feeds).ThenBy(f => f.Cost).FirstOrDefault();
+
+    public static IEnumerable<Fare> Named(IEnumerable<Fare> fares, Fare? best, int balance)
+        => fares.Where(f => f.Sells is not null && f.Key != best?.Key && f.Cost <= balance).Take(NamedBeside);
+
+    public static string Paid(Fare fare, Place place, DateTimeOffset local) => $"{fare.Sells ?? Meal(local)} {place.At} {place.Name}";
 
     public static Feed? Feeds(Place place, Furni furni)
         => Things(place).FirstOrDefault(t => t.Furni?.Id == furni.Id).Feed is { Cooks: false } feed ? feed : null;
@@ -96,7 +102,7 @@ public static class Sustenance
     {
         var meal = Meal(local);
         var what = fare.Cooked ? company.Count > 0 ? $"Make {meal} for you and {And(company)}, {fare.Where}" : $"Make yourself {meal} {fare.Where}"
-            : fare.Key != Order ? $"Get something to eat {fare.Where}"
+            : fare.Key != Order ? $"Get {fare.Sells ?? "something to eat"} {fare.Where}"
             : fare.Feeds >= Self.Bio.LightMeal ? $"Order {meal} {fare.Where}"
             : $"Get something small to eat {fare.Where}";
         var notes = new[] { fare.Cost > 0 ? Credits(fare.Cost) : null, since }.OfType<string>().ToList();
@@ -111,7 +117,7 @@ public static class Sustenance
         if (fare.Cooked) return $"makes {meal} {at}{(company.Count > 0 ? $", for {And(company)} too" : string.Empty)}";
         if (fare.Key == Order)
             return $"has {(fare.Feeds >= Self.Bio.LightMeal ? meal : "something small to eat")} {at} ({Credits(fare.Cost)})";
-        return $"gets something to eat {fare.Where} {place.At} {place.Name}{(fare.Cost > 0 ? $" ({Credits(fare.Cost)})" : string.Empty)}";
+        return $"gets {fare.Sells ?? "something to eat"} {fare.Where} {place.At} {place.Name}{(fare.Cost > 0 ? $" ({Credits(fare.Cost)})" : string.Empty)}";
     }
 
     public static string Busy(Fare fare, DateTimeOffset local)
@@ -119,7 +125,7 @@ public static class Sustenance
 
     public static string Why(Fare fare) => fare.Cooked ? "to make something to eat" : "to get something to eat";
 
-    private static string Credits(int cost) => cost == 1 ? "1 credit" : $"{cost} credits";
+    public static string Credits(int cost) => cost == 1 ? "1 credit" : $"{cost} credits";
 
     private static string And(IReadOnlyList<string> names)
     {

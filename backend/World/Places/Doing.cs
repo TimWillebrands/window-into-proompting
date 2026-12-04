@@ -76,13 +76,27 @@ public static class Doing
         if (place?.Furni.FirstOrDefault(f => f.Id == furniId) is not { Do: { } what } furni) return null;
         if (body is null || body.IsWalking || body.PlaceId != placeId) return null;
 
+        var cost = Features.Cost(furni);
+        var wallet = grains.GetGrain<Economy.IWalletGrain>(WorldKeys.Life(partyId, who));
+        if (cost > 0 && (await wallet.GetAsync()).Balance < cost) return null;
+
         var take = string.IsNullOrWhiteSpace(own) ? null : WorldStream.Clip(own.Trim(), 220);
         take ??= await grains.GetGrain<IPlaceMuseGrain>(0).TakeAsync(new TakeBrief(
             who, body.Name.Split(' ')[0], identity, place.Name, place.Description, furni.Name, what,
             furni.Gives ?? "one small, specific thing they notice or find", furni.Leaves, why,
             now.ToLocalTime().ToString("dddd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
             furni.Takes.TakeLast(5).Select(t => t.Text).ToList(), await KnackAsync(grains, partyId, who, $"{what} {furni.Name}")));
-        var summary = await places.DoFeatureAsync(who, placeId, furniId, take ?? string.Empty);
+        var bought = $"{furni.Sells ?? Features.Lower(what)} {place.At} {place.Name}";
+        if (cost > 0 && !await wallet.SpendAsync(cost, bought)) return null;
+        string? summary = null;
+        try
+        {
+            summary = await places.DoFeatureAsync(who, placeId, furniId, take ?? string.Empty);
+        }
+        finally
+        {
+            if (summary is null && cost > 0) await wallet.EarnAsync(cost, $"{bought}, not had after all");
+        }
         if (summary is null) return null;
         await Skills.Practising.NoteAsync(grains, partyId, who, Skills.Practising.Feature(what, summary));
         return new Done(summary, take ?? string.Empty, furni.Name, place.Name);

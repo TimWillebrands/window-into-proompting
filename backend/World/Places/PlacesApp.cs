@@ -30,24 +30,31 @@ public sealed class PlacesApp(IGrainFactory grains, WorldMemory? memory = null) 
         int? purse = null;
         async Task<int> BalanceAsync() => purse ??= (await WalletOf(ctx).GetAsync()).Balance;
         Fare? fare = null;
-        string? featured = null;
+        var featured = new HashSet<string>();
         if (!self.IsWalking && here is not null && hunger != Self.Hunger.None)
         {
             var fares = Sustenance.Of(here, ctx.Self.Id);
-            fare = Sustenance.Best(fares, fares.Any(f => f.Cost > 0) ? await BalanceAsync() : 0);
+            var means = fares.Any(f => f.Cost > 0) ? await BalanceAsync() : 0;
+            fare = Sustenance.Best(fares, means);
             var since = hunger >= Self.Hunger.Hungry ? Self.Bio.Since(reserves, ctx.Now.ToLocalTime()) : null;
-            var thing = fare is not null && fare.Key.StartsWith(Sustenance.ThingPrefix, StringComparison.Ordinal)
-                ? here.Furni.FirstOrDefault(f => f.Id == fare.Key[Sustenance.ThingPrefix.Length..] && Features.Fresh(f, ctx.Self.Id, ctx.Now.ToUnixTimeMilliseconds()))
-                : null;
-            if (thing is not null)
+            var menu = new List<Fare>();
+            if (fare is not null) menu.Add(fare);
+            menu.AddRange(Sustenance.Named(fares, fare, means));
+            foreach (var on in menu)
             {
-                featured = thing.Id;
-                var label = thing.Do! + (thing.SpotId == self.SpotId ? string.Empty : $", over at {SpotName(here, thing.SpotId)}") + (since is null ? string.Empty : $" ({since})");
-                affordances.Add(new Affordance(Id, label, Self.Bio.Pull(hunger), here.Id, $"do:{thing.Id}", Meets: Self.Bio.Food));
+                var thing = on.Key.StartsWith(Sustenance.ThingPrefix, StringComparison.Ordinal)
+                    ? here.Furni.FirstOrDefault(f => f.Id == on.Key[Sustenance.ThingPrefix.Length..] && Features.Fresh(f, ctx.Self.Id, ctx.Now.ToUnixTimeMilliseconds()))
+                    : null;
+                if (thing is not null)
+                {
+                    featured.Add(thing.Id);
+                    var label = Noted(thing.Do! + (thing.SpotId == self.SpotId ? string.Empty : $", over at {SpotName(here, thing.SpotId)}"), Features.Price(thing), since);
+                    affordances.Add(new Affordance(Id, label, Self.Bio.Pull(hunger), here.Id, $"do:{thing.Id}", Meets: Self.Bio.Food));
+                }
+                else
+                    affordances.Add(new Affordance(Id, Sustenance.Label(on, ctx.Now.ToLocalTime(), Guests(on, here, others, ctx.Self.Id).Select(g => g.Name).ToList(), since),
+                        Self.Bio.Pull(hunger), here.Id, $"eat:{on.Key}", Meets: Self.Bio.Food));
             }
-            else if (fare is not null)
-                affordances.Add(new Affordance(Id, Sustenance.Label(fare, ctx.Now.ToLocalTime(), Guests(fare, here, others, ctx.Self.Id).Select(g => g.Name).ToList(), since),
-                    Self.Bio.Pull(hunger), here.Id, $"eat:{fare.Key}", Meets: Self.Bio.Food));
         }
         else if (!self.IsWalking && here is not null && here.LivesIn(ctx.Self.Id)
                  && others.FirstOrDefault(o => o is { IsWalking: false, Asleep: false } && Bearing.Shown(o, ctx.Now.ToUnixTimeMilliseconds()) == Bearing.Famished) is { } famished
@@ -117,13 +124,15 @@ public sealed class PlacesApp(IGrainFactory grains, WorldMemory? memory = null) 
                     .OrderBy(x => FurniRules.Condition(x.Furni, nowMs))
                     .FirstOrDefault() is { Care: { } care } worst)
                 affordances.Add(new Affordance(Id, care.Label, care.Priority, here.Id, $"care:{worst.Furni.Id}"));
-            var open = (here?.Furni ?? new()).Where(f => f.Id != featured && Features.Fresh(f, ctx.Self.Id, nowMs)).OrderBy(_ => Random.Shared.Next()).ToList();
+            var fresh = (here?.Furni ?? new()).Where(f => !featured.Contains(f.Id) && Features.Fresh(f, ctx.Self.Id, nowMs)).ToList();
+            var purseHere = fresh.Any(f => Features.Cost(f) > 0) ? await BalanceAsync() : 0;
+            var open = fresh.Where(f => Features.Cost(f) <= purseHere).OrderBy(_ => Random.Shared.Next()).ToList();
             foreach (var (f, close) in open.Where(f => f.SpotId == self.SpotId).Take(1).Select(f => (f, true))
                          .Concat(open.Where(f => f.SpotId != self.SpotId).Take(1).Select(f => (f, false))))
             {
                 var mark = Features.Marks(f, ctx.Self.Id, nowMs).FirstOrDefault();
-                var label = f.Do! + (close ? string.Empty : $", over at {SpotName(here, f.SpotId)}")
-                    + (mark is null ? string.Empty : $" ({mark.ByName.Split(' ')[0]} left: \"{WorldStream.Clip(mark.Text, 70)}\")");
+                var label = Noted(f.Do! + (close ? string.Empty : $", over at {SpotName(here, f.SpotId)}"), Features.Price(f),
+                    mark is null ? null : $"{mark.ByName.Split(' ')[0]} left: \"{WorldStream.Clip(mark.Text, 70)}\"");
                 affordances.Add(new Affordance(Id, label, close ? 1 : 0, here!.Id, $"do:{f.Id}"));
             }
             var rests = Self.Bio.Helps(reserves, ctx.Now.ToLocalTime());
@@ -229,8 +238,10 @@ public sealed class PlacesApp(IGrainFactory grains, WorldMemory? memory = null) 
             var fed = fare is null && hunger >= Self.Hunger.Hungry && !self.IsWalking
                 ? Sustenance.Best(Sustenance.Of(place, ctx.Self.Id), await BalanceAsync())
                 : null;
-            var todo = there.Count > 0 || mine || fed is not null ? null
-                : place.Furni.Where(f => Features.Fresh(f, ctx.Self.Id, ctx.Now.ToUnixTimeMilliseconds())).OrderBy(_ => Random.Shared.Next()).FirstOrDefault();
+            var todos = there.Count > 0 || mine || fed is not null ? new List<Furni>()
+                : place.Furni.Where(f => Features.Fresh(f, ctx.Self.Id, ctx.Now.ToUnixTimeMilliseconds())).ToList();
+            var purseThere = todos.Any(f => Features.Cost(f) > 0) ? await BalanceAsync() : 0;
+            var todo = todos.Where(f => Features.Cost(f) <= purseThere).OrderBy(_ => Random.Shared.Next()).FirstOrDefault();
             var onBreak = fed is not null && ctx.OnShift;
             var label = mine ? onBreak ? "Go home for your break" : "Head home"
                 : there.Count == 0 ? $"{(onBreak ? "Take your break at" : "Go to")} {name}{(todo is null ? string.Empty : $" (to {Features.Lower(todo.Do!)})")}"
@@ -471,10 +482,11 @@ public sealed class PlacesApp(IGrainFactory grains, WorldMemory? memory = null) 
         var local = ctx.Now.ToLocalTime();
         var guests = Guests(fare, place, snapshot.Bodies.Where(b => b.ParticipantId != ctx.Self.Id && b.PlaceId == placeId), ctx.Self.Id);
         var names = guests.Select(g => g.Name).ToList();
-        if (fare.Cost > 0 && !await wallet.SpendAsync(fare.Cost, $"{Sustenance.Meal(local)} {place.At} {place.Name}")) return null;
+        var paid = Sustenance.Paid(fare, place, local);
+        if (fare.Cost > 0 && !await wallet.SpendAsync(fare.Cost, paid)) return null;
         if (!await places.EatAsync(ctx.Self.Id, placeId, fare.SpotId, Sustenance.Busy(fare, local)))
         {
-            if (fare.Cost > 0) await wallet.EarnAsync(fare.Cost, $"{Sustenance.Meal(local)} {place.At} {place.Name}, not had after all");
+            if (fare.Cost > 0) await wallet.EarnAsync(fare.Cost, $"{paid}, not had after all");
             return null;
         }
         var me = SelfOf(ctx);
@@ -512,6 +524,12 @@ public sealed class PlacesApp(IGrainFactory grains, WorldMemory? memory = null) 
     }
 
     private Self.IPersonaSelfGrain SelfOf(LifeContext ctx) => grains.GetGrain<Self.IPersonaSelfGrain>(WorldKeys.Life(ctx.PartyId, ctx.Self.Id));
+
+    private static string Noted(string what, params string?[] notes)
+    {
+        var said = notes.OfType<string>().ToList();
+        return said.Count == 0 ? what : $"{what} ({string.Join("; ", said)})";
+    }
 
     private Economy.IWalletGrain WalletOf(LifeContext ctx) => grains.GetGrain<Economy.IWalletGrain>(WorldKeys.Life(ctx.PartyId, ctx.Self.Id));
 

@@ -153,12 +153,12 @@ public sealed partial class PlacesGrain
         else body.Appearance = look;
     }
 
-    public Task<FurniView?> AddThingAsync(Guid placeId, Guid? ownerId, string description) => PutThingAsync(placeId, ownerId, description, null, null);
+    public Task<FurniView?> AddThingAsync(Guid placeId, Guid? ownerId, string description) => PutThingAsync(placeId, ownerId, description, null, null, null);
 
-    public Task<FurniView?> AddMadeThingAsync(Guid placeId, Guid? ownerId, string description, string model, Offer? offer = null)
-        => PutThingAsync(placeId, ownerId, description, model, offer);
+    public Task<FurniView?> AddMadeThingAsync(Guid placeId, Guid? ownerId, string description, string model, Offer? offer = null, string? spotId = null)
+        => PutThingAsync(placeId, ownerId, description, model, offer, spotId);
 
-    private async Task<FurniView?> PutThingAsync(Guid placeId, Guid? ownerId, string description, string? model, Offer? offer)
+    private async Task<FurniView?> PutThingAsync(Guid placeId, Guid? ownerId, string description, string? model, Offer? offer, string? spotId)
     {
         await SettleAsync();
         var place = Find(placeId);
@@ -166,12 +166,12 @@ public sealed partial class PlacesGrain
         var now = Now();
         var decor = place.Furni.Where(f => f.Kind == FurniKinds.Decor).OrderBy(f => f.TendedAt).ToList();
         if (decor.Count >= Decor.MaxInHome * 2) place.Furni.Remove(decor[0]);
-        var spot = place.Spots[Random.Shared.Next(place.Spots.Count)];
+        var spot = place.Spots.FirstOrDefault(s => s.Id == spotId) ?? place.Spots[Random.Shared.Next(place.Spots.Count)];
         var furni = new Furni
         {
             Id = $"thing-{now}-{Random.Shared.Next(1000)}", Kind = FurniKinds.Decor, Style = Decor.StyleOf(description),
             Name = Decor.Label(description), SpotId = spot.Id, TendedAt = now, OwnerId = ownerId, Model = model,
-            Do = offer?.Do, Gives = offer?.Gives, Leaves = offer?.Leaves ?? false, Feeds = offer?.Feeds,
+            Do = offer?.Do, Gives = offer?.Gives, Leaves = offer?.Leaves ?? false, Feeds = offer?.Feeds, Costs = offer?.Costs, Sells = offer?.Sells,
         };
         place.Furni.Add(furni);
         await SaveAsync();

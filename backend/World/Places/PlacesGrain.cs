@@ -843,7 +843,8 @@ public sealed partial class PlacesGrain(
         await SaveAsync();
         await PublishAsync(body);
         await PublishPlaceAsync(place);
-        return $"{Features.Third(what)} {AtName(place, Guid.Empty)}{(text.Length > 0 ? $": {text}" : string.Empty)}";
+        var paid = Features.Price(furni) is { } price ? $" ({price})" : string.Empty;
+        return $"{Features.Third(what)} {AtName(place, Guid.Empty)}{paid}{(text.Length > 0 ? $": {text}" : string.Empty)}";
     }
 
     private void StepTo(Body body, Place place, Furni furni)
@@ -1285,7 +1286,7 @@ public interface IPlacesGrain : IGrainWithGuidKey
     [Alias("DressAsync")] Task<RestyleResult?> DressAsync(Guid participantId, string look);
 
     [Alias("AddThingAsync")] Task<FurniView?> AddThingAsync(Guid placeId, Guid? ownerId, string description);
-    [Alias("AddMadeThingAsync")] Task<FurniView?> AddMadeThingAsync(Guid placeId, Guid? ownerId, string description, string model, Offer? offer = null);
+    [Alias("AddMadeThingAsync")] Task<FurniView?> AddMadeThingAsync(Guid placeId, Guid? ownerId, string description, string model, Offer? offer = null, string? spotId = null);
 
     [Alias("RemodelAsync")] Task RemodelAsync(Guid placeId, string furniId);
 

@@ -26,6 +26,8 @@ public sealed class Furni
     [Id(20)] public List<Take> Takes { get; set; } = new();
     [Id(21)] public double? Feeds { get; set; }
     [Id(22)] public bool GasCut { get; set; }
+    [Id(23)] public int? Costs { get; set; }
+    [Id(24)] public string? Sells { get; set; }
 }
 
 [GenerateSerializer, Alias("PartyTown.World.Places.Take")]
@@ -56,6 +58,12 @@ public static class Features
     public const int KeptTakes = 8;
     public static readonly TimeSpan Again = TimeSpan.FromHours(20);
     public static readonly TimeSpan MarksLast = TimeSpan.FromDays(7);
+
+    public static int Cost(Furni f) => f.Do is not null && f.Costs is > 0 and var credits ? credits : 0;
+
+    public static string? Price(Furni f) => Cost(f) is > 0 and var credits ? Sustenance.Credits(credits) : null;
+
+    public static string Offered(Furni f) => Price(f) is { } price ? $"{f.Do} ({price})" : f.Do!;
 
     public static bool Fresh(Furni f, Guid who, long now)
         => f.Do is not null && !f.Takes.Any(t => t.By == who && now - t.At < Again.TotalMilliseconds);
@@ -181,7 +189,7 @@ public static class FurniRules
     {
         FurniKinds.Coffee when !f.Broken && !f.GasCut => new FurniAction($"Make yourself a coffee at {f.Name}", 0, false),
         FurniKinds.Jukebox when !IsOn(f, now) => new FurniAction($"Put a song on {f.Name}", 0, false),
-        _ when f.Do is not null => new FurniAction(f.Do, 0, false),
+        _ when f.Do is not null => new FurniAction(Features.Offered(f), 0, false),
         _ => null,
     };
 

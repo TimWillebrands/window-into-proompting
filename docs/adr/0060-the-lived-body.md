@@ -54,7 +54,9 @@ fail, so that every moment is a trade-off (Jaeger, Riedl, Djedovic, Vervaeke & W
      0062 the words are only the fallback: what a Place sells is judged once and kept on it;
    - things that feed (herring cart, ice-cream cart, vending machine), listed under `feeds` in `library.json`, for
      nothing. While a thing's Feature is fresh for them, the Feature is the one offer ("Get a herring at the cart"),
-     and doing it feeds. After that it's "Get something to eat at the herring cart";
+     and doing it feeds. After that it's "Get something to eat at the herring cart". A made thing can carry a price
+     and a name for what it sells (4 Dec: "Buy a ham croissant", 4 credits): it's on offer beside the Place's own
+     fare, paid once from the Wallet by whoever does it, Persona or Player, and paid back if nothing came of it;
    - a lie-down at Home, once per waking stretch (+0.3 rested); a coffee lifts rested 0.15 for two hours, nothing once
      they're spent, and nothing is paid back;
    - a walk costs 0.01 rested, a tram ride 0.02.
