@@ -236,6 +236,13 @@ public sealed class PersonaLifeGrain(
         var intent = voiced?["intent"]?.ToString() ?? string.Empty;
         if (LifeChoice.Declined(voiced))
         {
+            var day = now.ToLocalTime().Date;
+            var ateToday = own.Any(a => a.Action == "eat" && DateTimeOffset.FromUnixTimeMilliseconds(a.Ts).LocalDateTime.Date == day);
+            if (decided.Meets == Bio.Food && !ateToday)
+            {
+                logger.LogInformation("Food declined {Persona}: {Label} | {Reason}", self.Name, decided.Label, thought);
+                return (Activity(personaId, self.Name, "life", "rest", $"thought better of it ({decided.Label})", thought), false);
+            }
             logger.LogInformation("Life {Persona} ✗ {Label} | {Thought}", self.Name, decided.Label, thought);
             return (Activity(personaId, self.Name, "life", "rest", $"thought better of it ({decided.Label})", thought, affordance: decided.Key), false);
         }
