@@ -136,6 +136,7 @@ export * from './setAuraRequest';
 export * from './setAutoRequest';
 export * from './setCurrentWorldRequest';
 export * from './setWorldStoppedRequest';
+export * from './shelterSlot';
 export * from './shopItem';
 export * from './shopItemPicks';
 export * from './situationResponse';

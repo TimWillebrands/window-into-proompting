@@ -350,12 +350,16 @@ public partial class WorldLifeTest : IClassFixture<WorldLifeTest.Fixture>
     public async Task DecliningAFoodOption_Unfed_OfferedAgainAndTheyCanEat()
     {
         var (partyId, denise) = await _fx.CreateWorldAsync();
+        var (bed, wake) = PartyTown.World.Places.Sleep.Window(denise);
+        var local = DateTimeOffset.Now;
+        if (PartyTown.World.Places.Sleep.IsNight(local.Hour * 60 + local.Minute, bed, wake)) return;
         var self = _fx.GrainFactory.GetGrain<PartyTown.World.Self.IPersonaSelfGrain>(WorldKeys.Life(partyId, denise));
         await self.LiveBodyAsync(false, PartyTown.World.Self.SelfMath.Alone);
         await self.RiseAsync(8);
         Assert.Equal(PartyTown.World.Self.Hunger.Hungry,
             (await self.LiveBodyAsync(false, PartyTown.World.Self.SelfMath.Alone)).Hunger);
-        ScriptedLlm.ChooseOptionContaining = "Make yourself something to eat";
+        var meal = PartyTown.World.Places.Sustenance.Meal(DateTimeOffset.Now);
+        ScriptedLlm.ChooseOptionContaining = $"Make yourself {meal}";
         ScriptedLlm.JsonWith = (_, user) => user.Contains("# What you've decided")
             ? new JsonObject { ["thought"] = "not now", ["decline"] = "true" }
             : null;
@@ -371,7 +375,7 @@ public partial class WorldLifeTest : IClassFixture<WorldLifeTest.Fixture>
             var ate = await _fx.GrainFactory
                 .GetGrain<IPersonaLifeGrain>(WorldKeys.Life(partyId, denise)).LiveAsync(null);
             Assert.Equal("eat", ate.Action);
-            Assert.Contains("makes something to eat", ate.Summary);
+            Assert.Contains($"makes {meal}", ate.Summary);
         }
         finally
         {

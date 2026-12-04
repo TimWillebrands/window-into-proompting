@@ -56,4 +56,5 @@ export interface Furni {
      * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
      */
     feeds?: number | string | null;
+    gasCut?: boolean;
 }

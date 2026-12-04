@@ -7,6 +7,7 @@
 import type { Furni } from './furni';
 import type { PlaceDoorsteps } from './placeDoorsteps';
 import type { PlaceKnocks } from './placeKnocks';
+import type { ShelterSlot } from './shelterSlot';
 import type { Spot } from './spot';
 
 export interface Place {
@@ -70,4 +71,16 @@ export interface Place {
     fare?: string | null;
     /** @nullable */
     fareFor?: string | null;
+    shelterSlots?: ShelterSlot[];
+    powerLost?: boolean;
+    /** @pattern ^-?(?:0|[1-9]\d*)$ */
+    leakAt?: number | string;
+    /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)$
+     */
+    leakClearedAt?: number | string | null;
+    /** @nullable */
+    leakClearedBy?: string | null;
+    leakUnsafe?: boolean;
 }

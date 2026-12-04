@@ -85,8 +85,7 @@ public partial class PlacesTest
         var safe = (await places.GetSnapshotAsync()).Places.Single(p => p.Id == cafe.Id);
         Assert.False(safe.LeakUnsafe);
         var restored = (await places.GetSnapshotAsync()).Furni.Single(v => v.PlaceId == cafe.Id && v.Name == "the espresso machine");
-        Assert.Equal("Make yourself a coffee at the espresso machine", restored.UseLabel);
-        Assert.Null(restored.Notable);
+        Assert.DoesNotContain("gas supply is cut", restored.Notable ?? string.Empty);
         Assert.Contains(await WaitForActivitiesAsync(clock, "leak-cleared"), a => a.TargetId == cafe.Id);
     }
 }

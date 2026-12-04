@@ -44,4 +44,5 @@ export interface Desire {
      * @pattern ^-?(?:0|[1-9]\d*)$
      */
     settlesAt?: number | string | null;
+    answer?: boolean;
 }

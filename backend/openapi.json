@@ -10090,6 +10090,9 @@
               "string"
             ],
             "format": "int64"
+          },
+          "answer": {
+            "type": "boolean"
           }
         }
       },
@@ -10558,6 +10561,9 @@
               "string"
             ],
             "format": "double"
+          },
+          "gasCut": {
+            "type": "boolean"
           }
         }
       },
@@ -12217,6 +12223,42 @@
               "null",
               "string"
             ]
+          },
+          "shelterSlots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShelterSlot"
+            }
+          },
+          "powerLost": {
+            "type": "boolean"
+          },
+          "leakAt": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "leakClearedAt": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "leakClearedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "leakUnsafe": {
+            "type": "boolean"
           }
         }
       },
@@ -13166,6 +13208,65 @@
         "properties": {
           "stopped": {
             "type": "boolean"
+          }
+        }
+      },
+      "ShelterSlot": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "heldBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "heldByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "heldAt": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "freedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "freedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "freedAt": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
           }
         }
       },

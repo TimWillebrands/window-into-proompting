@@ -1,4 +1,3 @@
-using Orleans.Storage;
 using PartyTown.Grains;
 using PartyTown.Grains.Generation;
 using PartyTown.Model;
@@ -21,22 +20,8 @@ public sealed class OccupationGrain(
     private async Task WriteStateAsync()
     {
         await _writing.WaitAsync();
-        try
-        {
-            try
-            {
-                await state.WriteStateAsync();
-            }
-            catch (InconsistentStateException)
-            {
-                await state.ReadStateAsync();
-                await state.WriteStateAsync();
-            }
-        }
-        finally
-        {
-            _writing.Release();
-        }
+        try { await state.WriteStateAsync(); }
+        finally { _writing.Release(); }
     }
 
     public Task<OccupationView> GetAsync()
