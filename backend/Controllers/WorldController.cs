@@ -29,7 +29,7 @@ public sealed class WorldController(IGrainFactory grains, IEnumerable<IWorldApp>
 
     [HttpPut]
     public async Task<ActionResult<WorldStatus>> Update(Guid partyId, [FromBody] UpdateWorldRequest request)
-        => Ok(await Clock(partyId).UpdateAsync(request.Running, request.TickSeconds, request.MaxActionsPerHour, request.AmbientMinutes));
+        => Ok(await Clock(partyId).UpdateAsync(request.Running, request.TickSeconds, request.MaxActionsPerHour, request.AmbientMinutes, request.Mind));
 
     [Authorize(Policy = ClerkAuth.AdminPolicy)]
     [HttpPost("tick")]
@@ -433,7 +433,7 @@ public sealed class WorldController(IGrainFactory grains, IEnumerable<IWorldApp>
     }
 }
 
-public sealed record UpdateWorldRequest(bool? Running, int? TickSeconds, int? MaxActionsPerHour, int? AmbientMinutes = null);
+public sealed record UpdateWorldRequest(bool? Running, int? TickSeconds, int? MaxActionsPerHour, int? AmbientMinutes = null, bool? Mind = null);
 public sealed record TickRequest(Guid? PersonaId, string? Nudge);
 public sealed record TickResponse(bool Started);
 public sealed record AnnounceRequest(string Text);

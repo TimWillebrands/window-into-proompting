@@ -14047,6 +14047,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "mind": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -14551,6 +14557,9 @@
               "string"
             ],
             "format": "int32"
+          },
+          "mind": {
+            "type": "boolean"
           }
         }
       },

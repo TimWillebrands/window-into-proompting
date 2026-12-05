@@ -68,3 +68,6 @@ docs/Copy of Technokangs.json
 
 # lived-self snapshots (tools/lived-self/*.py)
 tools/lived-self/out/
+
+# Inner-life measures: saved feed snapshots (tools/mind/measure.py)
+tools/mind/data

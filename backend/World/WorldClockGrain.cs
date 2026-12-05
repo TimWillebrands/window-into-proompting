@@ -39,9 +39,10 @@ public sealed class WorldClockGrain(
 
     public Task<WorldStatus> GetStatusAsync() => Task.FromResult(Status());
 
-    public async Task<WorldStatus> UpdateAsync(bool? running, int? tickSeconds, int? maxActionsPerHour, int? ambientMinutes = null)
+    public async Task<WorldStatus> UpdateAsync(bool? running, int? tickSeconds, int? maxActionsPerHour, int? ambientMinutes = null, bool? mind = null)
     {
         if (ambientMinutes is { } am) state.State.AmbientMinutes = Math.Clamp(am, 0, 24 * 60);
+        if (mind is { } on) state.State.Mind = on;
         if (running is { } r) state.State.Running = r;
         if (tickSeconds is { } t) state.State.TickSeconds = Math.Clamp(t, 5, 3600);
         if (maxActionsPerHour is { } m) state.State.MaxActionsPerHour = Math.Clamp(m, 0, 2000);
@@ -484,6 +485,7 @@ public sealed class WorldClockGrain(
             BusyPersonaIds = _busy.Keys.ToList(),
             LastTickAt = state.State.LastTickAt,
             AmbientMinutes = state.State.AmbientMinutes,
+            Mind = state.State.Mind,
         };
     }
 
@@ -495,7 +497,7 @@ public sealed class WorldClockGrain(
 public interface IWorldClockGrain : IGrainWithGuidKey
 {
     [AlwaysInterleave, Alias("GetStatusAsync")] Task<WorldStatus> GetStatusAsync();
-    [Alias("UpdateAsync")] Task<WorldStatus> UpdateAsync(bool? running, int? tickSeconds, int? maxActionsPerHour, int? ambientMinutes = null);
+    [Alias("UpdateAsync")] Task<WorldStatus> UpdateAsync(bool? running, int? tickSeconds, int? maxActionsPerHour, int? ambientMinutes = null, bool? mind = null);
     [Alias("PulseAsync")] Task PulseAsync();
     [Alias("TickNowAsync")] Task<bool> TickNowAsync(Guid? personaId, string? nudge);
     [Alias("GetActivitiesAsync")] Task<List<WorldActivity>> GetActivitiesAsync(int limit, Guid? personaId);
@@ -534,4 +536,5 @@ public sealed class WorldClockState
     [Id(13)] public Dictionary<Guid, long> Reminders { get; set; } = new();
     [Id(14)] public Dictionary<Guid, long> OwnAt { get; set; } = new();
     [Id(15)] public long? LastOwnAt { get; set; }
+    [Id(16)] public bool Mind { get; set; } = true;
 }

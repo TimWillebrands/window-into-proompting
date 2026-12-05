@@ -59,7 +59,7 @@ public sealed class WorldMove(IGrainFactory grains, PlayerAuto auto, Desks desks
         var was = await oldClock.GetStatusAsync();
         await oldClock.UpdateAsync(false, null, null);
         await root.SetStoppedAsync(fromId, true);
-        await clock.UpdateAsync(was.Running, was.TickSeconds, was.MaxActionsPerHour, was.AmbientMinutes);
+        await clock.UpdateAsync(was.Running, was.TickSeconds, was.MaxActionsPerHour, was.AmbientMinutes, was.Mind);
         await root.SetCurrentAsync(toId);
 
         logger.LogInformation("World {From} moved to {To}: {Cast} people, {Players} players, {Relations} relations, {Places} places",

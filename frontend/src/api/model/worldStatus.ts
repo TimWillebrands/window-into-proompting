@@ -24,4 +24,5 @@ export interface WorldStatus {
     lastTickAt?: number | string | null;
     /** @pattern ^-?(?:0|[1-9]\d*)$ */
     ambientMinutes?: number | string;
+    mind?: boolean;
 }
