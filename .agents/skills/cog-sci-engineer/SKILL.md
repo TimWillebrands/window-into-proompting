@@ -11,7 +11,7 @@ Personas aren't scripted. Their behaviour comes from modelled cognitive processe
 
 Vocabulary, not knobs: name what you're building in these terms before touching a mechanism. Full definitions are in `CONTEXT.md`.
 
-**Relevance Realization (RR)**: the one faculty behind every "what matters now?" judgement, realized by balancing opposing pulls, never by a fixed rule. It runs as eight instances (drawn in `docs/cognition.md`):
+**Relevance Realization (RR)**: the one faculty behind every "what matters now?" judgement, realized by balancing opposing pulls, never by a fixed rule. It runs as eight instances (state, sequence and interface diagrams in [cognition.md](cognition.md); keep them in step when a process changes):
 
 | Instance | Timescale | Question |
 | --- | --- | --- |
