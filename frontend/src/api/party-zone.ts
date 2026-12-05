@@ -80,6 +80,7 @@ import type {
     LlmProviderEntry,
     MarkNotificationsReadRequest,
     MemoryGraphDto,
+    MindRead,
     ModelAssignment,
     MovablePlace,
     MoveBodyRequest,
@@ -9792,6 +9793,382 @@ export const usePostPartiesPartyIdMemoryParticipantsPersonaIdStancesStanceIdProm
             queryClient,
         );
     };
+
+export type getWorldsPartyIdMindsPersonaIdResponse200TextPlain = {
+    data: MindRead;
+    status: 200;
+};
+
+export type getWorldsPartyIdMindsPersonaIdResponse200ApplicationJson = {
+    data: MindRead;
+    status: 200;
+};
+
+export type getWorldsPartyIdMindsPersonaIdResponse200TextJson = {
+    data: MindRead;
+    status: 200;
+};
+
+export type getWorldsPartyIdMindsPersonaIdResponse404TextPlain = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getWorldsPartyIdMindsPersonaIdResponse404ApplicationJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getWorldsPartyIdMindsPersonaIdResponse404TextJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getWorldsPartyIdMindsPersonaIdResponseSuccess = (
+    | getWorldsPartyIdMindsPersonaIdResponse200TextPlain
+    | getWorldsPartyIdMindsPersonaIdResponse200ApplicationJson
+    | getWorldsPartyIdMindsPersonaIdResponse200TextJson
+) & {
+    headers: Headers;
+};
+export type getWorldsPartyIdMindsPersonaIdResponseError = (
+    | getWorldsPartyIdMindsPersonaIdResponse404TextPlain
+    | getWorldsPartyIdMindsPersonaIdResponse404ApplicationJson
+    | getWorldsPartyIdMindsPersonaIdResponse404TextJson
+) & {
+    headers: Headers;
+};
+
+export type getWorldsPartyIdMindsPersonaIdResponse =
+    | getWorldsPartyIdMindsPersonaIdResponseSuccess
+    | getWorldsPartyIdMindsPersonaIdResponseError;
+
+export const getGetWorldsPartyIdMindsPersonaIdUrl = (
+    partyId: string,
+    personaId: string,
+) => {
+    return `/api/worlds/${partyId}/minds/${personaId}`;
+};
+
+export const getWorldsPartyIdMindsPersonaId = async (
+    partyId: string,
+    personaId: string,
+    options?: RequestInit,
+): Promise<getWorldsPartyIdMindsPersonaIdResponse> => {
+    return customFetch<getWorldsPartyIdMindsPersonaIdResponse>(
+        getGetWorldsPartyIdMindsPersonaIdUrl(partyId, personaId),
+        {
+            ...options,
+            method: 'GET',
+        },
+    );
+};
+
+export const getGetWorldsPartyIdMindsPersonaIdQueryKey = (
+    partyId: string,
+    personaId: string,
+) => {
+    return [`/api/worlds/${partyId}/minds/${personaId}`] as const;
+};
+
+export const getGetWorldsPartyIdMindsPersonaIdQueryOptions = <
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    personaId: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+        queryOptions?.queryKey ??
+        getGetWorldsPartyIdMindsPersonaIdQueryKey(partyId, personaId);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>
+    > = ({ signal }) =>
+        getWorldsPartyIdMindsPersonaId(partyId, personaId, {
+            signal,
+            ...requestOptions,
+        });
+
+    return {
+        queryKey,
+        queryFn,
+        enabled: !!(partyId && personaId),
+        ...queryOptions,
+    } as UseQueryOptions<
+        Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetWorldsPartyIdMindsPersonaIdQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>
+>;
+export type GetWorldsPartyIdMindsPersonaIdQueryError = ProblemDetails;
+
+export function useGetWorldsPartyIdMindsPersonaId<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    personaId: string,
+    options: {
+        query: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                DefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+                    TError,
+                    Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdMindsPersonaId<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    personaId: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                UndefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+                    TError,
+                    Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdMindsPersonaId<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    personaId: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetWorldsPartyIdMindsPersonaId<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    personaId: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetWorldsPartyIdMindsPersonaIdQueryOptions(
+        partyId,
+        personaId,
+        options,
+    );
+
+    const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+        TData,
+        TError
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetWorldsPartyIdMindsPersonaIdSuspenseQueryOptions = <
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    personaId: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+        queryOptions?.queryKey ??
+        getGetWorldsPartyIdMindsPersonaIdQueryKey(partyId, personaId);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>
+    > = ({ signal }) =>
+        getWorldsPartyIdMindsPersonaId(partyId, personaId, {
+            signal,
+            ...requestOptions,
+        });
+
+    return { queryKey, queryFn, ...queryOptions } as UseSuspenseQueryOptions<
+        Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetWorldsPartyIdMindsPersonaIdSuspenseQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>
+>;
+export type GetWorldsPartyIdMindsPersonaIdSuspenseQueryError = ProblemDetails;
+
+export function useGetWorldsPartyIdMindsPersonaIdSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    personaId: string,
+    options: {
+        query: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdMindsPersonaIdSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    personaId: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdMindsPersonaIdSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    personaId: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetWorldsPartyIdMindsPersonaIdSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    personaId: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdMindsPersonaId>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetWorldsPartyIdMindsPersonaIdSuspenseQueryOptions(
+        partyId,
+        personaId,
+        options,
+    );
+
+    const query = useSuspenseQuery(
+        queryOptions,
+        queryClient,
+    ) as UseSuspenseQueryResult<TData, TError> & {
+        queryKey: DataTag<QueryKey, TData, TError>;
+    };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
 
 export type getWorldsPartyIdNotificationsResponse200TextPlain = {
     data: NotificationFeed;

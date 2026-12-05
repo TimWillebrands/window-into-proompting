@@ -86,6 +86,8 @@ export * from './markNotificationsReadRequest';
 export * from './memoryGraphDto';
 export * from './memoryGraphLink';
 export * from './memoryGraphNode';
+export * from './mindEntryRead';
+export * from './mindRead';
 export * from './modelAssignment';
 export * from './movablePlace';
 export * from './moveBodyRequest';

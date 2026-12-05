@@ -19,6 +19,7 @@ const status = {
     actionsLastHour: 14,
     lastTickAt: now - 25_000,
     ambientMinutes: 10,
+    mind: true,
 };
 
 const activities = [
@@ -41,6 +42,16 @@ const activities = [
         app: 'life',
         action: 'rest',
         summary: 'Took a nap',
+    },
+    {
+        id: 'a4',
+        ts: now - 700_000,
+        personaId: 'persona-ada',
+        personaName: 'Ada',
+        app: 'life',
+        action: 'mull',
+        summary: 'is lost in thought',
+        thought: 'Nobody borrows a kettle without meaning to bring it back.',
     },
     {
         id: 'a3',

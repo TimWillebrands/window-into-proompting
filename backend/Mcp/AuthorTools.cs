@@ -3,10 +3,12 @@ using System.Security.Claims;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
+using PartyTown.Controllers;
 using PartyTown.Grains;
 using PartyTown.Model;
 using PartyTown.Services.Auth;
 using PartyTown.World;
+using PartyTown.World.Mind;
 using PartyTown.World.Relations;
 
 namespace PartyTown.Mcp;
@@ -47,6 +49,14 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
             Bio = bio is null ? persona.Bio : bio.Trim(),
         });
         return PersonaSheet.Of(await grains.GetGrain<IPersonaGrain>(participantId).GetPersona());
+    });
+
+    [McpServerTool(Name = "get_mind", ReadOnly = true), Description("Admins: someone's Mind in this World, their train of thought: the gist of what was folded away, then what they thought, said, did and lived through, newest last. [privy] lines came from a private room and only go back there.")]
+    public Task<string> GetMindAsync(ClaimsPrincipal user, [Description(Whom)] Guid participantId) => Guard(async () =>
+    {
+        RequireAdmin(user);
+        var mind = await MindRead.ReadAsync(grains, World, participantId) ?? throw new McpException("No one by that id in this World.");
+        return MindText(mind, DateTimeOffset.UtcNow);
     });
 
     [McpServerTool(Name = "move_in"), Description("Admins: a new Persona joins the library and moves into this World, on auto, with a Home of their own. Give a job with set_job, a part of town with move_home.")]
@@ -116,6 +126,28 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
         if (!await grains.GetGrain<IRelationsGrain>(World).ForgetAsync(relationId)) throw new McpException("No Relation by that id.");
         return "Struck; it never was.";
     });
+
+    public static string MindText(MindRead mind, DateTimeOffset now)
+    {
+        var mulled = mind.MulledAt is { } at ? $"last mull {MindRules.At(at, now)} ({WorldStream.Ago(at, now)})" : "never mulled";
+        var lines = new List<string> { $"{mind.Name}'s Mind is {(mind.On ? "on" : "off")} · {mulled} · {mind.MullFruitless} fruitless in a row" };
+        if (mind.Gist is { } gist) lines.Add($"Gist: {gist}");
+        if (mind.Entries.Count == 0) lines.Add("Nothing in it yet.");
+        lines.AddRange(mind.Entries.Select(e => MindLine(e, now)));
+        return string.Join("\n", lines);
+    }
+
+    private static string MindLine(MindEntryRead e, DateTimeOffset now)
+    {
+        var marks = (e.Privy ? " [privy]" : string.Empty) + (e.Declined ? " [declined]" : string.Empty);
+        var text = e.Kind switch
+        {
+            MindKinds.Thought when !string.IsNullOrWhiteSpace(e.Intent) => $"{e.Text} → {e.Intent}",
+            MindKinds.Said when !string.IsNullOrWhiteSpace(e.Heard) => $"{e.Text} ↩ {e.Heard}",
+            _ => e.Text,
+        };
+        return $"{MindRules.At(e.Ts, now)} {e.Kind}{marks}: {text.ReplaceLineEndings(" ")}";
+    }
 
     private async Task<Persona> PersonaAsync(Guid participantId)
     {
