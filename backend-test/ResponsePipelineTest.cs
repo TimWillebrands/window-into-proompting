@@ -1274,6 +1274,44 @@ public class ResponsePipelineTest
     }
 
     [Fact]
+    public async Task HandleAsync_WithTheMind_AThoughtAndNoLine_IsAskedAgain()
+    {
+        var fx = BuildFixture(kind: ChatGroupKinds.Direct);
+        var room = Guid.NewGuid();
+        var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, HumanId });
+        var jobs = WireCapturing(fx.Router, "<thought>what do I even say to that", "I'm here.");
+        var triggering = Msg(HumanId, "you there?");
+        Hears(fx, triggering);
+
+        await mind.Pipeline.HandleAsync(MakePersona(), room, triggering, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
+        await mind.Noting.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(2, jobs.Count);
+        Assert.Equal("I'm here.", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
+        Assert.Equal("I'm here.", string.Concat(fx.Events.Where(e => e.Event == MessageStreamEvent.ContentChunk).Select(e => e.Data)));
+        Assert.Equal("I'm here.", Assert.Single(mind.Noted).Text);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WithTheMind_ALineTheRoomNeverStored_IsNotNoted()
+    {
+        var fx = BuildFixture(kind: ChatGroupKinds.Direct);
+        var room = Guid.NewGuid();
+        var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, HumanId });
+        WireRouter(fx.Router, "still here");
+        fx.ChatGroup.Setup(g => g.EndTurnAsync(It.IsAny<int>(), It.IsAny<TurnOutcome.Spoke>()))
+            .ThrowsAsync(new InvalidOperationException("the slot is gone"));
+        var triggering = Msg(HumanId, "you there?");
+        Hears(fx, triggering);
+
+        await mind.Pipeline.HandleAsync(MakePersona(), room, triggering, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
+        await Task.Delay(100);
+
+        Assert.IsType<TurnOutcome.Failed>(Assert.Single(fx.Outcomes));
+        mind.Grain.Verify(g => g.NoteAsync(It.IsAny<List<MindEntry>>()), Times.Never);
+    }
+
+    [Fact]
     public async Task InitiateAsync_TheirOwnLastThought_IsTheirTurn_NotAnInstruction()
     {
         var fx = BuildFixture(kind: ChatGroupKinds.Place);

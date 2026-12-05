@@ -131,6 +131,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
             Metadata = result.Attribution,
             Length = length,
             Aside = aside,
+            OnlyThought = !passed && thought is not null && string.IsNullOrWhiteSpace(content),
         };
     }
 
@@ -226,4 +227,5 @@ public sealed record class SpeakingResult
     public ChatMessageMetadata? Metadata { get; init; }
     public UtteranceRhythm.Length Length { get; init; }
     public string? Aside { get; init; }
+    public bool OnlyThought { get; init; }
 }

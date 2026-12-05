@@ -292,6 +292,7 @@ public sealed class ResponsePipeline(
             }, WebOptions);
             await chatGroupGrain.EndTurnAsync(messageId, new TurnOutcome.Spoke(
                 result.Message ?? string.Empty, result.Reasoning, appraisalJson, result.Metadata));
+            spoken.Remember?.Invoke();
             if (reflex is not null) await reflex.NoteSpokeAsync(partyId, persona.Id, chatGroupId, messageId, initiated: false);
             followThrough?.Consider(partyId, chatGroupId, persona.Id);
 
@@ -441,7 +442,7 @@ public sealed class ResponsePipeline(
                 memoryLimit: 0, stanceLimit: 5, logger, linkedCt);
             IReadOnlyList<string> stanceLines = beat.Stances.Select(StanceBlock.FormatLine).ToList();
 
-            var result = (await RunSpeakingPhaseAsync(
+            var spoken = await RunSpeakingPhaseAsync(
                 chatGroupGrain, chatGroupId, messageId, self, participantViews, history,
                 intent, feeling, Array.Empty<RecalledMemory>(), stanceLines, persona.Name, inFlight, linkedCt,
                 () =>
@@ -449,7 +450,8 @@ public sealed class ResponsePipeline(
                     inFlight.MarkGenerationStarted(feeling, intent);
                     return Task.CompletedTask;
                 },
-                roomCast.Kind == ChatGroupKinds.Place, roomKind: roomCast.Kind)).Result;
+                roomCast.Kind == ChatGroupKinds.Place, roomKind: roomCast.Kind);
+            var result = spoken.Result;
 
             if (string.IsNullOrWhiteSpace(result.Message))
             {
@@ -460,6 +462,7 @@ public sealed class ResponsePipeline(
 
             await chatGroupGrain.EndTurnAsync(messageId, new TurnOutcome.Spoke(
                 result.Message ?? string.Empty, result.Reasoning, appraisalJson, result.Metadata));
+            spoken.Remember?.Invoke();
             if (reflex is not null) await reflex.NoteSpokeAsync(partyId, persona.Id, chatGroupId, messageId, initiated: true);
             followThrough?.Consider(partyId, chatGroupId, persona.Id, initiated: true);
             return result.Message;
@@ -547,7 +550,7 @@ public sealed class ResponsePipeline(
         }
     }
 
-    private sealed record Spoken(SpeakingResult Result, RecalledMemory? Memory, bool AutoDeployed);
+    private sealed record Spoken(SpeakingResult Result, RecalledMemory? Memory, bool AutoDeployed, Action? Remember = null);
 
     private async Task<Spoken> RunSpeakingPhaseAsync(
         IChatGroupGrain chatGroupGrain,
@@ -674,6 +677,12 @@ public sealed class ResponsePipeline(
                         continue;
                     }
                 }
+                if (result.OnlyThought && attempt < maxRetries)
+                {
+                    logger.LogWarning("Persona {PersonaName} thought and wrote no line (attempt {Attempt})", personaName, attempt + 1);
+                    await RetryWaitAsync(chatGroupGrain, chatGroupId, messageId, attempt, ct);
+                    continue;
+                }
                 break;
             }
             catch (OperationCanceledException)
@@ -687,13 +696,18 @@ public sealed class ResponsePipeline(
             }
         }
 
+        Action? remember = null;
         if (result is { Passed: false } && !string.IsNullOrWhiteSpace(result.Message))
         {
             _ = NoteSpokeAsync(chatGroupGrain, self, fullParticipants, history);
             if (mind is not null)
-                _ = NoteMindAsync(mind, self.Id, chatGroupId, roomKind, fullParticipants, answering, memory?.Snippet, result);
+            {
+                var at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                var said = result;
+                remember = () => _ = NoteMindAsync(mind, self.Id, chatGroupId, roomKind, fullParticipants, answering, memory?.Snippet, said, at);
+            }
         }
-        return new Spoken(result!, memory, autoDeployed);
+        return new Spoken(result!, memory, autoDeployed, remember);
     }
 
     private sealed record SpeechMind(Guid PartyId, MindSnapshot? Snapshot, string? Privy);
@@ -735,11 +749,10 @@ public sealed class ResponsePipeline(
 
     private async Task NoteMindAsync(
         SpeechMind mind, Guid personaId, Guid chatGroupId, string roomKind, IReadOnlyList<ParticipantView> present,
-        ChatMessage? answering, string? recalled, SpeakingResult result)
+        ChatMessage? answering, string? recalled, SpeakingResult result, long ts)
     {
         try
         {
-            var ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var roomName = roomKind == ChatGroupKinds.Place ? await RoomNameAsync(mind.PartyId, chatGroupId) : null;
             var where = MindSpeech.Where(roomKind, personaId, present, roomName);
             await minds!.NoteAsync(mind.PartyId, personaId, MindSpeech.Left(
