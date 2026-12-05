@@ -32,7 +32,7 @@ public class MindViewTest
         Assert.Equal(new[]
         {
             new MindTurn(deed.Ts, false, $"<did at=\"{At(deed.Ts)}\">walks over to &lt;Mirjam&gt; &amp; co</did>"),
-            new MindTurn(thought.Ts, true, "<thought>she looks tired ask how she is</thought>"),
+            new MindTurn(thought.Ts, true, "<thought>she looks tired. ask how she is</thought>"),
             new MindTurn(mull.Ts, true, "<thought>the rent again</thought>"),
         }, turns);
     }
@@ -152,7 +152,7 @@ public class MindViewTest
 
         var messages = MindView.Mull(mind, Now);
 
-        Assert.Equal(new LlmChatMessage { Role = "assistant", Content = "she's late text her\nstop waiting on people" }, messages[0]);
+        Assert.Equal(new LlmChatMessage { Role = "assistant", Content = "she's late. text her\nstop waiting on people" }, messages[0]);
         Assert.Equal("user", messages[1].Role);
     }
 

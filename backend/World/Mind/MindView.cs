@@ -14,6 +14,7 @@ public static class MindView
     public const string EarlierHere = "earlier here";
 
     private static readonly JsonSerializerOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private const string Stops = ".!?…:;,";
 
     private sealed record Placed(int Index, MindTurn Turn);
 
@@ -180,7 +181,13 @@ public static class MindView
     private static string Voiced(MindEntry e)
         => $"{{\"thought\": {JsonSerializer.Serialize(e.Text, Plain)}, \"intent\": {JsonSerializer.Serialize(e.Intent ?? string.Empty, Plain)}, \"decline\": false}}";
 
-    private static string Joined(string text, string? intent) => string.IsNullOrWhiteSpace(intent) ? text : $"{text} {intent}";
+    private static string Joined(string text, string? intent)
+    {
+        var thought = text.Trim();
+        if (string.IsNullOrWhiteSpace(intent)) return thought;
+        if (thought.Length == 0) return intent.Trim();
+        return $"{thought}{(Stops.Contains(thought[^1]) ? " " : ". ")}{intent.Trim()}";
+    }
 
     private static string Escape(string? text) => SecurityElement.Escape(text ?? string.Empty) ?? string.Empty;
 

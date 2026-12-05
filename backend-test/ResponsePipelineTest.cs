@@ -1179,7 +1179,7 @@ public class ResponsePipelineTest
         Assert.Equal("Honestly? Tired.", spoke.Content);
         Assert.Equal("tired, but Sam asked properly", spoke.Reasoning);
         Assert.Equal("Honestly? Tired.", string.Concat(fx.Events.Where(e => e.Event == MessageStreamEvent.ContentChunk).Select(e => e.Data)));
-        Assert.Contains(jobs.Single().Messages, m => m.Role == "assistant" && m.Content == "<thought>Sam has been quiet all week check in on Sam</thought>");
+        Assert.Contains(jobs.Single().Messages, m => m.Role == "assistant" && m.Content == "<thought>Sam has been quiet all week. check in on Sam</thought>");
         Assert.Contains(MindSpeech.MayThinkFirst(false), Guidance(jobs.Single()));
         Assert.Equal(new[] { MindKinds.Recalled, MindKinds.Aside, MindKinds.Said }, mind.Noted.Select(e => e.Kind));
         Assert.All(mind.Noted, e => Assert.Equal(room.ToString("N"), e.Privy));
@@ -1339,7 +1339,7 @@ public class ResponsePipelineTest
         Assert.Contains("where=\"DM with Mirjam\">\nMirjam: you coming Sunday?\nyou: see you at the market\n</elsewhere>\n<did at=", messages[1].Content);
         Assert.EndsWith(">walks over to the Café</did>", messages[1].Content);
         Assert.Contains("zondag kom ik misschien even langs", messages[2].Content);
-        Assert.Equal("<thought>Sam looks like he has news Ask Sam whether Sunday still stands.</thought>", messages[3].Content);
+        Assert.Equal("<thought>Sam looks like he has news. Ask Sam whether Sunday still stands.</thought>", messages[3].Content);
         var guidance = Guidance(jobs.Single());
         Assert.StartsWith(SpeakingSession.Opening(true), guidance);
         Assert.DoesNotContain("What you mean to get across", guidance);
