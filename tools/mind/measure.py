@@ -24,7 +24,8 @@ INNER = {"mull", "stock"}
 
 
 def fetch(path):
-    with urllib.request.urlopen(f"{HOST}/api/{path}", timeout=30) as response:
+    request = urllib.request.Request(f"{HOST}/api/{path}", headers={"User-Agent": "partytown-measure/1", "Accept": "application/json"})
+    with urllib.request.urlopen(request, timeout=30) as response:
         return json.load(response)
 
 

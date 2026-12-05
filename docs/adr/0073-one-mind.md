@@ -52,8 +52,9 @@ Baseline, Wereld Twee, 2026-12-05 19:37 to 23:02 UTC, 224 Life turns of 13 Perso
     they are; what they said elsewhere is an `<elsewhere>` block.
   - *Life*: earlier voicings are the JSON the voicing call writes; mulls and asides are reported on the world side.
   - *Mull*: everything of theirs as plain thought.
-- **A state change enters once.** A deed, a Happening, a body signal goes into the Mind when it happens and is then
-  in the past. The voicing call no longer gets "What you did recently"; System One still does.
+- **A state change enters once.** A deed, a Happening near them, their own Happening, a body signal goes into the
+  Mind when it happens and is then in the past. What Reflex did (a hold, a greeting, a nod) is a deed too. The
+  voicing call no longer gets "What you did recently"; System One still does.
 - **System One keeps whether, when and what is on offer.** Urge, Reflex, Initiative and Gravity are untouched. That
   is what keeps a Persona from being always there.
 - **System One reads the Mind's tail.** The latest mull, for three hours, is a line in Initiative's state, so what
@@ -66,12 +67,14 @@ Baseline, Wereld Twee, 2026-12-05 19:37 to 23:02 UTC, 224 Life turns of 13 Perso
     a share between 0.35 and 1 set by that noul, and a third of that when nothing new reached them since.
   - *The damper is expectation*: what a mull was offered is not offered again for six hours; a mull that comes to
     nothing, or says what one of their last three said, doubles the wait, up to six hours.
-  - It is a Life turn that picks no Affordance, like Taking stock, and its thought shows in the feed.
+  - It is a Life turn that picks no Affordance, like Taking stock, recorded as `mull` ("is lost in thought") with
+    the mull as its thought. Only drawn when System One picked rest, they are awake, nobody nudged them, and
+    taking stock was not drawn first. A mull that comes to nothing is plain rest.
 - **A thought before a line, when the moment weighs.** When Gravity draws the longest line, the voice may first
   think inside `<thought>…</thought>`. Whatever the voice writes inside those tags, invited or not, is taken out of
   the line. An invited one is kept in the Mind as an Aside and stored as the message's `Reasoning`; an uninvited
-  one is dropped and counted, so that when a Persona stops to think stays System One's call and the habit can't
-  feed itself.
+  one is dropped and logged, so that when a Persona stops to think stays System One's call and the habit can't
+  feed itself. A voice that only thought and wrote no line is asked again.
 - **An intent is their own last thought, not an instruction.** The Life turn notes its thought and intent before the
   App acts. When the voice is then asked to open a conversation with that same intent, it finds it as its own
   previous turn, and "What you mean to get across" is left out.
@@ -80,7 +83,10 @@ Baseline, Wereld Twee, 2026-12-05 19:37 to 23:02 UTC, 224 Life turns of 13 Perso
   were. If the call fails nothing is lost until 90.
 - **What is private stays where it was said.** An entry formed in a DM or room with a human in it is Privy to that
   room and reaches only calls that speak in that room. It is never mulled over, never folded into the Gist, never in
-  another room's View. When it can't be told whether a room is private, it is treated as private.
+  another room's View. When it can't be told whether a room is private, it is treated as private. A thought about
+  messaging a human with whom there is no room yet is sealed: no call sees it again.
+- **A line is noted once the room has it.** What they said goes into the Mind after the room stored it, so the Mind
+  never holds a line nobody heard.
 - **A switch per World**, on by default, beside the clock's settings. Off, every call is what it was before.
 
 ## What the council said, and what became of it
@@ -119,7 +125,11 @@ build it. Their objections, taken one at a time:
 - A wrong belief can now persist for a stretch. The world's facts enter as events beside it; nothing else corrects it.
 - A mood can colour everything after it until the fold. That is what a mood does; the fold and the Day are the
   counter-pull.
-- A Persona's Mind starts empty at deploy and fills from their next turn.
+- A Persona's Mind is empty at deploy. On their first Life turn it is seeded from their last twelve activities
+  that carry a thought, Messenger left out, and fills from there.
+- A mull can be offered a memory Recall found, and a Recollection does not say where it was formed. The Life
+  thought draws on the same memories and is public in the feed today, so a mull widens that exposure; it does not
+  open a new one. Closing it needs the memory graph to carry where a Recollection came from.
 - The feed leaks today, apart from this change: a pick thought better of, a fizzle and an error are recorded under
   `life` with their thought, also when the option was a DM with a human. The Mind marks those entries Privy from the
   option itself, so it does not add to the leak; the feed is not fixed here.

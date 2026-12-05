@@ -16,6 +16,8 @@ Things in Places are models as data (ADR 0049): `backend/World/Places/library.js
 
 A Body runs on Reserves (ADR 0060): `backend/World/Self/Reserves.cs` is the math, `backend/World/Places/Sustenance.cs` what a Place gives back; which things feed is `feeds` in `tools/places/library.py`.
 
+A Persona's first-person calls (the Life voicing, a spoken line, a mull) continue one Mind (ADR 0073): `backend/World/Mind/`. A private entry is `Privy` to its room; `Minds.PrivyAsync` decides, and unknown means private. How the cognition fits together is drawn in `docs/cognition.md`; keep it in step when a process changes.
+
 Domain terminology and architecture overview: `CONTEXT.md`. Design decisions: `docs/adr/`.
 
 ## Running the app
