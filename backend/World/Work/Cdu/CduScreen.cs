@@ -100,7 +100,7 @@ You choose the mind you wake it with, and its allowance has to last the day for 
         var kinds = failed.GroupBy(a => FailureKind(a.Summary)).OrderByDescending(g => g.Count()).Take(MaxFailures)
             .Select(g => (g.Key, g.Count())).ToList();
         var uses = Forms.Select(f => (f.Form, day.Count(a => a.App == f.App && a.Action is not ("error" or "fizzle" or "hold")))).ToList();
-        return new WorldHealth(day.Count, failed.Count, day.Count(a => a.Action == "rest"), kinds) { Uses = uses, Lacks = Desires.Lack.Of(day) };
+        return new WorldHealth(day.Count, failed.Count, day.Count(a => a.Action is "rest" or PartyTown.World.Mind.Mulling.Action), kinds) { Uses = uses, Lacks = Desires.Lack.Of(day) };
     }
 
     public static string FailureKind(string summary) => WorldStream.Clip(Ids().Replace(summary.Split(" for message")[0], "#"), 70);
