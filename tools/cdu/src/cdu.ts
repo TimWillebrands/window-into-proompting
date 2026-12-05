@@ -84,12 +84,21 @@ export class Store {
 const KeptTurns = 50;
 const KeptResets = 10;
 const MaxText = 4000;
+const ToldLanded = 12;
+const ToldSubject = 80;
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 export function asks(reply: string): boolean {
     const last = reply.trim().split(/\n\s*\n/).pop() ?? '';
     return last.includes('?');
+}
+
+export function landed(commits: Commit[]): string | null {
+    if (commits.length === 0) return null;
+    const told = commits.slice(-ToldLanded).reverse().map((c) => `"${clip(c.subject, ToldSubject)}"`);
+    const more = commits.length > ToldLanded ? `; and ${commits.length - ToldLanded} more` : '';
+    return `Others landed these on master, and your trunk has them now; any of them may already do something you promised: ${told.join('; ')}${more}.`;
 }
 
 export const emailOf = (who: Speaker) => `${who.name.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '') || 'someone'}@cytheurgists.proompting.party`;
@@ -218,6 +227,7 @@ export class Cdu {
                 this.state.notes.push(`The trunk didn't rebase cleanly on master at the start of the shift, so it's as you left it. Git said: ${result.detail}`);
                 this.news.push('conflict', result.detail);
             } else {
+                await this.tell(result.landed);
                 this.news.push('rebased', `${result.ahead} commits ahead of master`, { ahead: result.ahead });
             }
             this.lines.push('status', result.kind === 'conflict' ? 'the tide came in; the trunk would not rebase' : `the tide came in: ${result.ahead} commits on the trunk`);
@@ -269,6 +279,7 @@ export class Cdu {
             : `The One closed PR #${pr.number} "${pr.title}" without merging. It's kept as ${verdict.tag}; the trunk is master again.`;
         await this.book.journal(fact).catch(() => {});
         this.state.notes.push(fact);
+        await this.tell(verdict.landed);
         this.state.seen = null;
         this.state.checked = null;
         this.state.resets.push({ pr: pr.number, state: verdict.kind === 'merged' ? 'MERGED' : 'CLOSED', at: this.now() });
@@ -276,6 +287,13 @@ export class Cdu {
         this.news.push(verdict.kind, pr.title, { number: pr.number, url: pr.url, tag: verdict.tag ?? null });
         this.store.save();
         return true;
+    }
+
+    private async tell(commits: Commit[]) {
+        const fact = landed(commits);
+        if (!fact) return;
+        await this.book.journal(fact).catch(() => {});
+        this.state.notes.push(fact);
     }
 
     private async resoul() {

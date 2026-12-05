@@ -8,6 +8,10 @@ process.env.GIT_COMMITTER_NAME = 'CDU';
 process.env.GIT_COMMITTER_EMAIL = 'cdu@proompting.party';
 
 export const git = (dir: string, ...args: string[]) => must('git', ['-C', dir, '-c', 'user.name=Tim', '-c', 'user.email=tim@example.com', ...args]);
+export const Tim = { name: 'Tim', email: 'tim@example.com' };
+export const Me = { name: 'CDU', email: 'cdu@proompting.party' };
+export const gitBy = (who: { name: string; email: string }, dir: string, ...args: string[]) =>
+    must('git', ['-C', dir, '-c', `user.name=${who.name}`, '-c', `user.email=${who.email}`, ...args], { env: { ...process.env, GIT_COMMITTER_NAME: who.name, GIT_COMMITTER_EMAIL: who.email } });
 
 export async function world() {
     const root = mkdtempSync(path.join(tmpdir(), 'cdu-'));
@@ -21,10 +25,10 @@ export async function world() {
     await git(desk, 'add', '-A');
     await git(desk, 'commit', '-q', '-m', 'the world begins');
     await git(desk, 'push', '-q', 'origin', 'HEAD:master');
-    const land = async (file: string, text: string, message = `change ${file}`) => {
+    const land = async (file: string, text: string, message = `change ${file}`, by = Tim) => {
         writeFileSync(path.join(desk, file), text);
         await git(desk, 'add', '-A');
-        await git(desk, 'commit', '-q', '-m', message);
+        await gitBy(by, desk, 'commit', '-q', '-m', message);
         await git(desk, 'push', '-q', 'origin', 'HEAD:master');
     };
     const merge = async (branch: string) => {

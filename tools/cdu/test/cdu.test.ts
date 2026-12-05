@@ -3,11 +3,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { Book } from '../src/book.ts';
-import { asks, Cdu, compose, emailOf, type Mind, Store, type Turn } from '../src/cdu.ts';
+import { asks, Cdu, compose, emailOf, landed, type Mind, Store, type Turn } from '../src/cdu.ts';
 import { must } from '../src/exec.ts';
 import { Feed } from '../src/feed.ts';
 import { Tide } from '../src/tide.ts';
-import { FakeGitHub, git, world } from './fixture.ts';
+import { FakeGitHub, git, Me, world } from './fixture.ts';
 
 class FakeMind implements Mind {
     readonly model = 'fake';
@@ -134,14 +134,50 @@ test('a verdict is news once, journaled, and the trunk is master again', async (
     await done(s.cdu, s.cdu.talk(denise, 'make a'));
     await s.cdu.tideOut();
     await s.merge('cdu/tide');
+    await s.land('a.txt', 'a, reviewed', 'fix: review of #1');
     s.github.judge(1, 'MERGED');
     await s.cdu.watch();
     await s.cdu.watch();
     const verdicts = s.cdu.news.after(0).filter((n) => n.kind === 'merged');
     assert.equal(verdicts.length, 1);
     assert.equal(verdicts[0].data?.number, 1);
-    assert.match(await git(s.book.dir, 'log', '-1', '--format=%s'), /^journal: The One merged PR #1/);
+    assert.deepEqual((await git(s.book.dir, 'log', '-2', '--format=%s')).split('\n').reverse().map((l) => l.slice(0, 30)), ['journal: The One merged PR #1 ', 'journal: Others landed these o']);
     assert.deepEqual(await s.tide.ahead(), []);
+    await done(s.cdu, s.cdu.talk(denise, 'anything new?'));
+    assert.match(s.mind.heard.at(-1) ?? '', /While you slept:\n(- .*\n)*- The One merged PR #1 "feat: a"\. The trunk is master again\.\n- Others landed these on master, .*: "fix: review of #1"\.$/);
+});
+
+test('what landed on master from others is told once, as a note and a fact in the journal', async () => {
+    const s = await setup();
+    await s.land('other.txt', 'ham', 'feat(places): the ham croissant at the Café');
+    await s.land('mine.txt', 'mine', 'feat: my own, back again', Me);
+    await s.cdu.tideIn();
+    await done(s.cdu, s.cdu.talk(denise, 'the croissant, please'));
+    const fact = 'Others landed these on master, and your trunk has them now; any of them may already do something you promised: "feat(places): the ham croissant at the Café".';
+    assert.equal(s.mind.heard[0], `Denise, a Cytheurgist, hands you work:\n\nthe croissant, please\n\nWhile you slept:\n- ${fact}`);
+    assert.match(readFileSync(path.join(s.book.dir, 'journal.md'), 'utf8'), new RegExp(`- 2\\d{3}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC: ${fact.replace(/[.()]/g, '\\$&')}\n`));
+    await s.cdu.tideIn();
+    await done(s.cdu, s.cdu.talk(denise, 'and now?'));
+    assert.equal(s.mind.heard[1], 'Denise, a Cytheurgist, hands you work:\n\nand now?');
+});
+
+test('nothing landed, nothing said', async () => {
+    const s = await setup();
+    const result = await s.cdu.tideIn();
+    assert.deepEqual(result, { kind: 'rebased', ahead: 0, landed: [] });
+    await done(s.cdu, s.cdu.talk(denise, 'hello'));
+    assert.equal(s.mind.heard[0], 'Denise, a Cytheurgist, hands you work:\n\nhello');
+    assert.doesNotMatch(readFileSync(path.join(s.book.dir, 'journal.md'), 'utf8'), /Others landed/);
+});
+
+test('what landed is told newest first, a dozen at most, each subject clipped', () => {
+    assert.equal(landed([]), null);
+    const commits = Array.from({ length: 14 }, (_, i) => ({ sha: `s${i}`, subject: `fix: ${i}`, author: 'Tim' }));
+    commits[13].subject = `feat: ${'x'.repeat(100)}`;
+    const told = landed(commits) ?? '';
+    assert.match(told, new RegExp(`: "feat: ${'x'.repeat(74)}…"; "fix: 12"; `));
+    assert.match(told, /"fix: 2"; and 2 more\.$/);
+    assert.doesNotMatch(told, /"fix: 1"/);
 });
 
 test('a reset leaves a reset-event record in state.json', async () => {
@@ -220,6 +256,11 @@ test('the tide coming in tells a conflict, and takes master\'s soul', async () =
     assert.equal(result.kind, 'conflict');
     assert.ok(s.cdu.news.after(0).some((n) => n.kind === 'conflict'));
     assert.deepEqual(s.mind.souls, ['soul two\n']);
+    await done(s.cdu, s.cdu.talk(denise, 'how did it go?'));
+    const heard = s.mind.heard.at(-1) ?? '';
+    assert.match(heard, /While you slept:\n- The trunk didn't rebase cleanly on master at the start of the shift, so it's as you left it\. Git said: .+$/s);
+    assert.doesNotMatch(heard, /Others landed/);
+    assert.doesNotMatch(readFileSync(path.join(s.book.dir, 'journal.md'), 'utf8'), /Others landed/);
 });
 
 test('state survives a restart; a turn cut off by it is failed, not lost', async () => {

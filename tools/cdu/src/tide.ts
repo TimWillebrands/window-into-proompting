@@ -27,12 +27,13 @@ export interface Commit {
     author: string;
 }
 
-export type TideIn = { kind: 'rebased'; ahead: number } | { kind: 'conflict'; detail: string };
+export type TideIn = { kind: 'rebased'; ahead: number; landed: Commit[] } | { kind: 'conflict'; detail: string };
 export type TideOut = { kind: 'calm' } | { kind: 'opened' | 'updated'; pr: Pr; commits: Commit[] };
 export interface Verdict {
     kind: 'merged' | 'closed';
     pr: Pr;
     tag?: string;
+    landed: Commit[];
 }
 
 export interface TideOptions {
@@ -120,12 +121,14 @@ export class Tide {
         return this.git('rev-parse', Trunk);
     }
 
-    private async log(range: string): Promise<Commit[]> {
-        const out = await this.git('log', '--reverse', '--format=%H%x1f%s%x1f%an', range);
-        return out ? out.split('\n').map((l) => {
-            const [sha, subject, author] = l.split('\x1f');
-            return { sha, subject, author };
-        }) : [];
+    private async log(range: string, flags: string[] = [], keep: (committer: string) => boolean = () => true): Promise<Commit[]> {
+        const out = await this.git('log', '--reverse', ...flags, '--format=%H%x1f%s%x1f%an%x1f%cn <%ce>', range);
+        return out ? out.split('\n').map((l) => l.split('\x1f')).filter(([, , , committer]) => keep(committer)).map(([sha, subject, author]) => ({ sha, subject, author })) : [];
+    }
+
+    private async landed(from: string) {
+        const me = await this.git('var', 'GIT_COMMITTER_IDENT').catch(() => '');
+        return this.log(`${from}..origin/${this.base}`, ['--no-merges'], (committer) => !me.startsWith(`${committer} `));
     }
 
     ahead() {
@@ -144,12 +147,13 @@ export class Tide {
     async in(): Promise<TideIn> {
         await this.git('fetch', 'origin');
         await this.git('checkout', Trunk);
+        const landed = await this.landed(Trunk);
         const ran = await run('git', ['-C', this.repo, 'rebase', '--autostash', `origin/${this.base}`]);
         if (ran.code !== 0) {
             await run('git', ['-C', this.repo, 'rebase', '--abort']);
             return { kind: 'conflict', detail: (ran.stderr || ran.stdout).trim().slice(-600) };
         }
-        return { kind: 'rebased', ahead: (await this.ahead()).length };
+        return { kind: 'rebased', ahead: (await this.ahead()).length, landed };
     }
 
     async out(): Promise<TideOut> {
@@ -179,9 +183,11 @@ export class Tide {
             tag = `drowned/${new Date(this.now()).toISOString().slice(0, 10)}-pr${pr.number}`;
             await this.git('tag', '-f', tag, Trunk);
         }
+        const was = await this.head();
         await this.reset();
+        const landed = await this.landed(was);
         this.set(null);
-        return { kind: pr.state === 'MERGED' ? 'merged' : 'closed', pr, tag };
+        return { kind: pr.state === 'MERGED' ? 'merged' : 'closed', pr, tag, landed };
     }
 
     private async reset() {

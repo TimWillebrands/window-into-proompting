@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { checksOf, prBody, Tide } from '../src/tide.ts';
-import { FakeGitHub, git, world } from './fixture.ts';
+import { FakeGitHub, git, gitBy, Me, Tim, world } from './fixture.ts';
 
 async function setup() {
     const w = await world();
@@ -59,9 +59,27 @@ test('the tide coming in rebases the trunk on master', async () => {
     const { tide, land, repo, commit } = await setup();
     await commit('Denise', 'a.txt', 'a');
     await land('other.txt', 'from the One');
-    assert.deepEqual(await tide.in(), { kind: 'rebased', ahead: 1 });
+    const result = await tide.in();
+    assert.equal(result.kind === 'rebased' && result.ahead, 1);
     assert.equal(readFileSync(path.join(repo, 'other.txt'), 'utf8'), 'from the One');
     assert.equal((await tide.ahead())[0].author, 'Denise');
+});
+
+test('the tide coming in says what landed on master from others, once', async () => {
+    const { tide, land, desk, commit } = await setup();
+    await commit('Denise', 'a.txt', 'a');
+    await land('other.txt', 'from the One', 'feat: the ham croissant');
+    await land('mine.txt', 'mine', 'feat: my own, back again', Me);
+    await gitBy(Tim, desk, 'checkout', '-q', '-b', 'side');
+    await land('side.txt', 'side', 'fix: on the side');
+    await gitBy(Tim, desk, 'checkout', '-q', 'master');
+    await gitBy(Tim, desk, 'merge', '-q', '--no-ff', '-m', 'Merge branch side', 'side');
+    await gitBy(Tim, desk, 'push', '-q', 'origin', 'HEAD:master');
+    const first = await tide.in();
+    assert.equal(first.kind, 'rebased');
+    assert.deepEqual(first.kind === 'rebased' && first.landed.map((c) => [c.subject, c.author]).sort(), [['feat: the ham croissant', 'Tim'], ['fix: on the side', 'Tim']]);
+    const again = await tide.in();
+    assert.deepEqual(again.kind === 'rebased' && again.landed, []);
 });
 
 test('a conflict leaves the trunk as it was', async () => {
@@ -88,6 +106,21 @@ test('a merge resets the trunk to master', async () => {
     assert.equal(tide.pr, null);
     assert.equal(await tide.head(), await git(repo, 'rev-parse', 'origin/master'));
     assert.deepEqual(await tide.ahead(), []);
+});
+
+test('a merge says what the One landed with it, not the CDU\'s own commits or the merge', async () => {
+    const { tide, github, land, desk, commit } = await setup();
+    await commit('Denise', 'a.txt', 'a');
+    await tide.out();
+    await land('other.txt', 'before', 'feat: meanwhile');
+    await tide.in();
+    await gitBy(Tim, desk, 'fetch', '-q', 'origin');
+    await gitBy(Tim, desk, 'merge', '-q', '--no-ff', '-m', 'Merge pull request #1', 'origin/cdu/tide');
+    await gitBy(Tim, desk, 'push', '-q', 'origin', 'HEAD:master');
+    await land('a.txt', 'a, reviewed', 'fix: review of #1');
+    github.judge(1, 'MERGED');
+    const verdict = await tide.verdict();
+    assert.deepEqual(verdict?.landed.map((c) => c.subject), ['fix: review of #1']);
 });
 
 test('a closed PR is drowned: kept as a tag, the trunk reset, unsaved work stashed', async () => {
