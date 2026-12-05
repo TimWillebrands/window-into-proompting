@@ -8,6 +8,8 @@ using PartyTown.Services.Memory;
 using PartyTown.Services.ResponsePipeline;
 using PartyTown.Services.Streaming;
 using PartyTown.Services.SystemOne;
+using PartyTown.World;
+using PartyTown.World.Mind;
 
 namespace BackendTest;
 
@@ -1104,6 +1106,230 @@ public class ResponsePipelineTest
         var systemPrompt = jobs.Single().Messages.First(m => m.Role == "system").Content;
         Assert.Contains("# What you know how to do\n- Playing chess (second nature): You develop knights", systemPrompt);
         Assert.DoesNotContain("espresso", systemPrompt);
+    }
+
+    private sealed record MindRig(ResponsePipeline Pipeline, Mock<IPersonaMindGrain> Grain, List<MindEntry> Noted, TaskCompletionSource Noting);
+
+    private static async Task<MindRig> WithMind(
+        Fixture fx, Guid room, string kind, IEnumerable<Guid> members, ISystemOneJudge? judge = null,
+        bool on = true, MindSnapshot? mind = null, bool throws = false)
+    {
+        var partyId = await fx.ChatGroup.Object.GetPartyIdAsync();
+        var clock = new Mock<IWorldClockGrain>();
+        clock.Setup(c => c.GetStatusAsync()).ReturnsAsync(new WorldStatus { PartyId = partyId, Mind = on });
+        clock.Setup(c => c.GetClaimedAsync()).ReturnsAsync(new List<Guid>());
+        fx.GrainFactory.Setup(f => f.GetGrain<IWorldClockGrain>(partyId, null)).Returns(clock.Object);
+        fx.GrainFactory.Setup(f => f.GetGrain<IChatGroupGrain>(room, null)).Returns(fx.ChatGroup.Object);
+        var party = Mock.Get(fx.GrainFactory.Object.GetGrain<IPartyGrain>(partyId, null));
+        var rooms = party.Setup(p => p.GetChatGroups());
+        if (throws) rooms.ThrowsAsync(new TimeoutException("party unreachable"));
+        else rooms.ReturnsAsync(new List<ChatGroupInfo> { new() { Id = room, Name = "Café", Kind = kind, MemberIds = members.ToList() } });
+        party.Setup(p => p.GetParty()).ReturnsAsync(new PartyInfo
+        {
+            Id = partyId,
+            Participants = new List<PartyParticipant>
+            {
+                new() { Id = PersonaId, Name = PersonaName, Driver = DriverKind.LLM },
+                new() { Id = HumanId, Name = HumanName, Driver = DriverKind.User },
+            },
+        });
+
+        var grain = new Mock<IPersonaMindGrain>();
+        var noted = new List<MindEntry>();
+        var noting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (throws)
+        {
+            grain.Setup(g => g.GetAsync()).ThrowsAsync(new TimeoutException("mind unreachable"));
+            grain.Setup(g => g.NoteAsync(It.IsAny<List<MindEntry>>())).Callback(() => noting.TrySetResult()).ThrowsAsync(new TimeoutException("mind unreachable"));
+        }
+        else
+        {
+            grain.Setup(g => g.GetAsync()).ReturnsAsync(mind ?? new MindSnapshot());
+            grain.Setup(g => g.NoteAsync(It.IsAny<List<MindEntry>>()))
+                .Callback<List<MindEntry>>(entries => { lock (noted) noted.AddRange(entries); noting.TrySetResult(); })
+                .Returns(Task.CompletedTask);
+        }
+        fx.GrainFactory.Setup(f => f.GetGrain<IPersonaMindGrain>(It.IsAny<string>(), null)).Returns(grain.Object);
+
+        var minds = new Minds(fx.GrainFactory.Object, Mock.Of<IWorldLlm>(), NullLogger<Minds>.Instance);
+        var pipeline = new ResponsePipeline(fx.GrainFactory.Object, fx.MemoryRepo.Object, NullLoggerFactory.Instance, NullLogger<ResponsePipeline>.Instance,
+            judge ?? new BackendTest.Infrastructure.MenuJudge(() => null), backoff: SpeakingBackoff.None, minds: minds);
+        return new MindRig(pipeline, grain, noted, noting);
+    }
+
+    private static long MinutesAgo(double minutes) => DateTimeOffset.UtcNow.AddMinutes(-minutes).ToUnixTimeMilliseconds();
+
+    [Fact]
+    public async Task HandleAsync_WithTheMind_ASpokenLineNotesRecalledAsideAndSaid_WithTheRoomsKey()
+    {
+        var remembered = new[] { Memory("Sam's mother was in hospital in May.", 0.7, RecallArm.Relevant) };
+        var fx = BuildFixture(kind: ChatGroupKinds.Direct, memories: remembered);
+        var room = Guid.NewGuid();
+        var earlier = MindEntries.Thought("Sam has been quiet all week", "check in on Sam", room.ToString("N"), false, MinutesAgo(20));
+        var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, HumanId }, new RoomJudge(gravity: 1.0, memory: "1"),
+            mind: new MindSnapshot { Entries = new List<MindEntry> { earlier } });
+        var jobs = WireCapturing(fx.Router, "<thought>tired, but Sam asked properly</thought>\n\nHonestly? Tired.");
+        var triggering = Msg(HumanId, "how are you, really?") with { SendAt = MinutesAgo(1) };
+        Hears(fx, triggering);
+
+        await mind.Pipeline.HandleAsync(MakePersona(), room, triggering, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
+        await mind.Noting.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var spoke = Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes));
+        Assert.Equal("Honestly? Tired.", spoke.Content);
+        Assert.Equal("tired, but Sam asked properly", spoke.Reasoning);
+        Assert.Equal("Honestly? Tired.", string.Concat(fx.Events.Where(e => e.Event == MessageStreamEvent.ContentChunk).Select(e => e.Data)));
+        Assert.Contains(jobs.Single().Messages, m => m.Role == "assistant" && m.Content == "<thought>Sam has been quiet all week check in on Sam</thought>");
+        Assert.Contains(MindSpeech.MayThinkFirst(false), Guidance(jobs.Single()));
+        Assert.Equal(new[] { MindKinds.Recalled, MindKinds.Aside, MindKinds.Said }, mind.Noted.Select(e => e.Kind));
+        Assert.All(mind.Noted, e => Assert.Equal(room.ToString("N"), e.Privy));
+        Assert.All(mind.Noted, e => Assert.Equal(room, e.RoomId));
+        Assert.Equal("Sam's mother was in hospital in May.", mind.Noted[0].Text);
+        Assert.Equal("tired, but Sam asked properly", mind.Noted[1].Text);
+        var said = mind.Noted[2];
+        Assert.Equal("Honestly? Tired.", said.Text);
+        Assert.Equal("Sam: how are you, really?", said.Heard);
+        Assert.Equal("DM with Sam", said.Where);
+        Assert.True(mind.Noted[0].Ts < mind.Noted[1].Ts && mind.Noted[1].Ts < said.Ts);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WithTheMind_APersonaOnlyRoomNotesWithoutAKey()
+    {
+        var bob = Guid.NewGuid();
+        var fx = BuildFixture(kind: ChatGroupKinds.Direct, also: bob);
+        var room = Guid.NewGuid();
+        var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, bob });
+        WireRouter(fx.Router, "sure, Thursday");
+        var triggering = Msg(bob, "chess on Thursday?", senderType: "assistant");
+        Hears(fx, triggering);
+
+        await mind.Pipeline.HandleAsync(MakePersona(), room, triggering, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
+        await mind.Noting.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var said = Assert.Single(mind.Noted);
+        Assert.Equal(MindKinds.Said, said.Kind);
+        Assert.Null(said.Privy);
+        Assert.Equal("Bob: chess on Thursday?", said.Heard);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WithTheMind_APassNotesNothing()
+    {
+        var fx = BuildFixture();
+        var room = Guid.NewGuid();
+        var mind = await WithMind(fx, room, ChatGroupKinds.Group, new[] { PersonaId, HumanId });
+        WireRouter(fx.Router, "<thought>not my fight</thought>\n", "(pass)");
+        var triggering = Msg(Guid.NewGuid(), "anyone up for chess", senderType: "assistant");
+        Hears(fx, triggering);
+
+        await mind.Pipeline.HandleAsync(MakePersona(), room, triggering, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
+        await Task.Delay(100);
+
+        Assert.Contains("\"passed\":true", Declared(fx));
+        Assert.DoesNotContain(fx.Events, e => e.Event == MessageStreamEvent.ContentChunk);
+        mind.Grain.Verify(g => g.NoteAsync(It.IsAny<List<MindEntry>>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task HandleAsync_TheMindSwitchedOff_NothingReadOrNoted_AndTheModelGetsTodaysMessages()
+    {
+        var fx = BuildFixture(kind: ChatGroupKinds.Direct);
+        var room = Guid.NewGuid();
+        var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, HumanId }, new RoomJudge(gravity: 1.0), on: false,
+            mind: new MindSnapshot { Entries = new List<MindEntry> { MindEntries.Mull("the rent again", MinutesAgo(5)) } });
+        var today = BuildFixture(kind: ChatGroupKinds.Direct, judge: new RoomJudge(gravity: 1.0));
+        var jobs = WireCapturing(fx.Router, "<thought>hm</thought> fine");
+        var todaysJobs = WireCapturing(today.Router, "<thought>hm</thought> fine");
+        var triggering = Msg(HumanId, "how are you?") with { SendAt = MinutesAgo(1) };
+        Hears(fx, triggering);
+        Hears(today, triggering);
+
+        await mind.Pipeline.HandleAsync(MakePersona(), room, triggering, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
+        await today.Pipeline.HandleAsync(MakePersona(), room, triggering, today.ChatGroup.Object, today.Store, CancellationToken.None);
+        await Task.Delay(100);
+
+        Assert.Equal(todaysJobs.Single().Messages, jobs.Single().Messages);
+        Assert.Equal("<thought>hm</thought> fine", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
+        Assert.Equal(
+            string.Concat(today.Events.Where(e => e.Event == MessageStreamEvent.ContentChunk).Select(e => e.Data)),
+            string.Concat(fx.Events.Where(e => e.Event == MessageStreamEvent.ContentChunk).Select(e => e.Data)));
+        fx.GrainFactory.Verify(f => f.GetGrain<IPersonaMindGrain>(It.IsAny<string>(), null), Times.Never);
+    }
+
+    [Fact]
+    public async Task HandleAsync_AMindThatThrows_DoesNotFailTheLine()
+    {
+        var fx = BuildFixture(kind: ChatGroupKinds.Direct);
+        var room = Guid.NewGuid();
+        var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, HumanId }, throws: true);
+        WireRouter(fx.Router, "still here");
+        var triggering = Msg(HumanId, "you there?");
+        Hears(fx, triggering);
+
+        await mind.Pipeline.HandleAsync(MakePersona(), room, triggering, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
+        await mind.Noting.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal("still here", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
+    }
+
+    [Fact]
+    public async Task InitiateAsync_TheirOwnLastThought_IsTheirTurn_NotAnInstruction()
+    {
+        var fx = BuildFixture(kind: ChatGroupKinds.Place);
+        var room = Guid.NewGuid();
+        var dm = Guid.NewGuid();
+        var entries = new List<MindEntry>
+        {
+            MindEntries.Said(dm, "DM with Mirjam", "see you at the market", "Mirjam: you coming Sunday?", null, MinutesAgo(40)),
+            MindEntries.Deed(new WorldActivity { Action = "walk", Summary = "walks over to the Café", Ts = MinutesAgo(15) }, null),
+            MindEntries.Thought("Sam looks like he has news", "Ask Sam whether Sunday still stands.", null, false, MinutesAgo(0.5)),
+        };
+        var mind = await WithMind(fx, room, ChatGroupKinds.Place, new[] { PersonaId, HumanId }, mind: new MindSnapshot { Entries = entries });
+        var old = Msg(HumanId, "zondag kom ik misschien even langs") with { SendAt = MinutesAgo(10) };
+        Hears(fx, old);
+        var jobs = WireCapturing(fx.Router, "Sam! Sunday, still on?");
+
+        var said = await mind.Pipeline.InitiateAsync(MakePersona(), room, fx.ChatGroup.Object, fx.Store,
+            "Ask Sam whether Sunday still stands.", "curious", CancellationToken.None);
+        await mind.Noting.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal("Sam! Sunday, still on?", said);
+        var messages = jobs.Single().Messages;
+        Assert.Equal(new[] { "system", "user", "user", "assistant", "system" }, messages.Select(m => m.Role));
+        Assert.StartsWith("<elsewhere at=", messages[1].Content);
+        Assert.Contains("where=\"DM with Mirjam\">\nMirjam: you coming Sunday?\nyou: see you at the market\n</elsewhere>\n<did at=", messages[1].Content);
+        Assert.EndsWith(">walks over to the Café</did>", messages[1].Content);
+        Assert.Contains("zondag kom ik misschien even langs", messages[2].Content);
+        Assert.Equal("<thought>Sam looks like he has news Ask Sam whether Sunday still stands.</thought>", messages[3].Content);
+        var guidance = Guidance(jobs.Single());
+        Assert.StartsWith(SpeakingSession.Opening(true), guidance);
+        Assert.DoesNotContain("What you mean to get across", guidance);
+        Assert.DoesNotContain("How this moment hits you", guidance);
+        Assert.Contains(MindSpeech.InTheirHead, guidance);
+        var line = Assert.Single(mind.Noted);
+        Assert.Equal(MindKinds.Said, line.Kind);
+        Assert.Null(line.Heard);
+        Assert.Null(line.Privy);
+        Assert.Equal("Café", line.Where);
+    }
+
+    [Fact]
+    public async Task InitiateAsync_AnIntentTheyDidNotThink_StaysTheInstruction()
+    {
+        var fx = BuildFixture(kind: ChatGroupKinds.Place);
+        var room = Guid.NewGuid();
+        var entries = new List<MindEntry> { MindEntries.Thought("bored", "Post something on the Board.", null, false, MinutesAgo(0.5)) };
+        var mind = await WithMind(fx, room, ChatGroupKinds.Place, new[] { PersonaId, HumanId }, mind: new MindSnapshot { Entries = entries });
+        Hears(fx);
+        var jobs = WireCapturing(fx.Router, "Sam! Sunday, still on?");
+
+        await mind.Pipeline.InitiateAsync(MakePersona(), room, fx.ChatGroup.Object, fx.Store,
+            "Ask Sam whether Sunday still stands.", "curious", CancellationToken.None);
+
+        var guidance = Guidance(jobs.Single());
+        Assert.Contains("What you mean to get across: Ask Sam whether Sunday still stands.", guidance);
+        Assert.Contains("How this moment hits you: curious", guidance);
     }
 
     private static async IAsyncEnumerable<LlmGenerationEvent> SignalThenHang(

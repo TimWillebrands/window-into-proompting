@@ -9,6 +9,7 @@ using PartyTown.Services.Papertrail;
 using PartyTown.Services.Streaming;
 using PartyTown.Services.SystemOne;
 using PartyTown.World;
+using PartyTown.World.Mind;
 using PartyTown.World.Self;
 
 namespace PartyTown.Services.ResponsePipeline;
@@ -22,7 +23,8 @@ public sealed class ResponsePipeline(
     World.Self.FollowThrough? followThrough = null,
     World.Work.Responsibilities? responsibilities = null,
     World.Reflex.ReflexGate? reflex = null,
-    SpeakingBackoff? backoff = null)
+    SpeakingBackoff? backoff = null,
+    World.Mind.Minds? minds = null)
 {
     private static readonly JsonSerializerOptions WebOptions = new(JsonSerializerDefaults.Web);
     private const int MaxDirectAiRounds = 6;
@@ -239,7 +241,7 @@ public sealed class ResponsePipeline(
                         false);
                     inFlight.MarkGenerationStarted(null, null, replyingTo);
                 },
-                roomCast.Kind == ChatGroupKinds.Place, triggeringMessage, answer, repairHint, mayPass);
+                roomCast.Kind == ChatGroupKinds.Place, triggeringMessage, answer, repairHint, mayPass, roomCast.Kind);
             var result = spoken.Result;
 
             var pickedIndex = spoken.Memory is null
@@ -447,7 +449,7 @@ public sealed class ResponsePipeline(
                     inFlight.MarkGenerationStarted(feeling, intent);
                     return Task.CompletedTask;
                 },
-                roomCast.Kind == ChatGroupKinds.Place)).Result;
+                roomCast.Kind == ChatGroupKinds.Place, roomKind: roomCast.Kind)).Result;
 
             if (string.IsNullOrWhiteSpace(result.Message))
             {
@@ -566,10 +568,12 @@ public sealed class ResponsePipeline(
         ChatMessage? answering = null,
         bool owed = false,
         RepairHint? repair = null,
-        bool mayPass = false)
+        bool mayPass = false,
+        string roomKind = ChatGroupKinds.Group)
     {
         var router = grainFactory.GetGrain<ILlmRouterGrain>(0);
-        var session = new SpeakingSession(router, fullParticipants);
+        var session = new SpeakingSession(router, fullParticipants, logger);
+        var minding = MindOfAsync(chatGroupGrain, self.Id, chatGroupId);
         var livedSheet = LivedSheets.Lived(self.Id, self.SystemPrompt);
         var weighing = Gravity.WeighAsync(judge.For(self.Id), self.Name,
             Gravity.State(self.Name, Gravity.Bio(self, livedSheet), self.Id, fullParticipants, history, answering, turnInstruction, owed, inPerson),
@@ -581,6 +585,8 @@ public sealed class ResponsePipeline(
         var held = ChatAttention.Window(history, await ReadFromAsync(chatGroupGrain, chatGroupId, self.Id)).Held;
         var weighed = await weighing;
         var gravity = weighed.Gravity;
+        var mind = await minding;
+        var (turns, intentIsTheirs) = Woven(mind, chatGroupId, held, turnInstruction);
 
         var (memory, autoDeployed) = recalled.Count == 0 ? (null, false) : RecallDeployment.ResolvePick(weighed, recalled);
         if (memory is not null)
@@ -603,16 +609,22 @@ public sealed class ResponsePipeline(
             inFlight.AppendChunk(chunk);
             return NotifyStreamAsync(chatGroupGrain, chatGroupId, messageId, LlmGenerationEvent.ContentChunk, chunk, false);
         });
+        var thoughts = mind is null ? null : new ThoughtGate(gate.ChunkAsync);
 
         async Task TrackingOnEvent(string eventType, string data, bool done)
         {
             if (eventType == LlmGenerationEvent.ContentChunk)
             {
-                if (!string.IsNullOrEmpty(data)) await gate.ChunkAsync(data);
+                if (string.IsNullOrEmpty(data)) return;
+                if (thoughts is not null) await thoughts.ChunkAsync(data);
+                else await gate.ChunkAsync(data);
                 return;
             }
             if (eventType == MessageStreamEvent.GenerationComplete)
+            {
+                if (thoughts is not null) await thoughts.EndAsync();
                 await gate.EndAsync();
+            }
             await NotifyStreamAsync(chatGroupGrain, chatGroupId, messageId, eventType, data, done);
         }
 
@@ -627,6 +639,7 @@ public sealed class ResponsePipeline(
                 if (attempt > 0)
                 {
                     inFlight.ResetGeneratedText();
+                    thoughts?.Reset();
                     gate.Reset();
                 }
 
@@ -645,7 +658,9 @@ public sealed class ResponsePipeline(
                     gravity,
                     opening: answering is null,
                     repair: repair,
-                    pass: mayPass ? Passing.Cue : null);
+                    pass: mayPass ? Passing.Cue : null,
+                    mind: turns,
+                    intentIsTheirs: intentIsTheirs);
                 logger.LogInformation("Persona {PersonaName} speaks with gravity {Gravity} and drew a {Length} line for message {MessageId}{Passed}",
                     personaName, gravity is { } g ? g.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "unweighed", result.Length, messageId,
                     result.Passed ? " (passed)" : string.Empty);
@@ -673,8 +688,80 @@ public sealed class ResponsePipeline(
         }
 
         if (result is { Passed: false } && !string.IsNullOrWhiteSpace(result.Message))
+        {
             _ = NoteSpokeAsync(chatGroupGrain, self, fullParticipants, history);
+            if (mind is not null)
+                _ = NoteMindAsync(mind, self.Id, chatGroupId, roomKind, fullParticipants, answering, memory?.Snippet, result);
+        }
         return new Spoken(result!, memory, autoDeployed);
+    }
+
+    private sealed record SpeechMind(Guid PartyId, MindSnapshot? Snapshot, string? Privy);
+
+    private async Task<SpeechMind?> MindOfAsync(IChatGroupGrain chatGroupGrain, Guid personaId, Guid chatGroupId)
+    {
+        if (minds is null) return null;
+        try
+        {
+            var partyId = await chatGroupGrain.GetPartyIdAsync();
+            if (!await minds.OnAsync(partyId)) return null;
+            var privy = minds.PrivyAsync(partyId, chatGroupId);
+            var snapshot = await minds.ReadAsync(partyId, personaId);
+            return new SpeechMind(partyId, snapshot, await privy);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Mind unavailable for {PersonaId}; speaking without it", personaId);
+            return null;
+        }
+    }
+
+    private (IReadOnlyList<MindTurn>? Turns, bool IntentIsTheirs) Woven(SpeechMind? mind, Guid chatGroupId, IReadOnlyList<ChatMessage> held, string? intent)
+    {
+        if (mind is null) return (null, false);
+        if (mind.Snapshot is not { } snapshot) return (Array.Empty<MindTurn>(), false);
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            var turns = MindView.Speech(snapshot, chatGroupId, mind.Privy, MindSpeech.HeldFrom(held), now);
+            return (turns, MindSpeech.IntentIsOwn(snapshot, turns, intent, now));
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Mind view failed for room {ChatGroupId}; speaking without it", chatGroupId);
+            return (Array.Empty<MindTurn>(), false);
+        }
+    }
+
+    private async Task NoteMindAsync(
+        SpeechMind mind, Guid personaId, Guid chatGroupId, string roomKind, IReadOnlyList<ParticipantView> present,
+        ChatMessage? answering, string? recalled, SpeakingResult result)
+    {
+        try
+        {
+            var ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var roomName = roomKind == ChatGroupKinds.Place ? await RoomNameAsync(mind.PartyId, chatGroupId) : null;
+            var where = MindSpeech.Where(roomKind, personaId, present, roomName);
+            await minds!.NoteAsync(mind.PartyId, personaId, MindSpeech.Left(
+                chatGroupId, where, mind.Privy, result.Message!, MindSpeech.Heard(answering, present), result.Aside, recalled, ts));
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Noting a line in the Mind of {PersonaId} failed", personaId);
+        }
+    }
+
+    private async Task<string?> RoomNameAsync(Guid partyId, Guid chatGroupId)
+    {
+        try
+        {
+            return (await grainFactory.GetGrain<IPartyGrain>(partyId).GetChatGroups()).FirstOrDefault(g => g.Id == chatGroupId)?.Name;
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Room name unknown for {ChatGroupId}", chatGroupId);
+            return null;
+        }
     }
 
     private async Task RetryWaitAsync(IChatGroupGrain chatGroupGrain, Guid chatGroupId, int messageId, int attempt, CancellationToken ct)

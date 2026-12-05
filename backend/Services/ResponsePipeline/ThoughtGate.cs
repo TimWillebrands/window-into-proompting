@@ -1,0 +1,132 @@
+using System.Net;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace PartyTown.Services.ResponsePipeline;
+
+public sealed partial class ThoughtGate(Func<string, Task> release)
+{
+    public const string Open = "<thought>";
+    public const string Close = "</thought>";
+
+    [GeneratedRegex(@"<thought(?:\s[^<>\n]{0,200})?>|</thought\s*>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Tag();
+
+    [GeneratedRegex(@"</thought\s*>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Closing();
+
+    [GeneratedRegex(@"^<(?:/(?:t(?:h(?:o(?:u(?:g(?:h(?:t\s*)?)?)?)?)?)?)?|t(?:h(?:o(?:u(?:g(?:h(?:t(?:\s[^<>\n]{0,200})?)?)?)?)?)?)?)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TagStart();
+
+    private readonly Sieve _sieve = new();
+
+    public string? Thought => _sieve.Thought;
+
+    public async Task ChunkAsync(string chunk)
+    {
+        var said = _sieve.Feed(chunk);
+        if (said.Length > 0) await release(said);
+    }
+
+    public async Task EndAsync()
+    {
+        var said = _sieve.End();
+        if (said.Length > 0) await release(said);
+    }
+
+    public void Reset() => _sieve.Reset();
+
+    public static (string Line, string? Thought) Split(string? text)
+    {
+        var sieve = new Sieve();
+        var line = sieve.Feed(text ?? string.Empty) + sieve.End();
+        return (line, sieve.Thought);
+    }
+
+    private sealed class Sieve
+    {
+        private readonly StringBuilder _held = new();
+        private readonly List<string> _thoughts = new();
+        private bool _inside;
+        private bool _spoke;
+        private bool _trim;
+
+        public string? Thought => _thoughts.Count == 0 ? null : string.Join("\n", _thoughts);
+
+        public string Feed(string chunk)
+        {
+            _held.Append(chunk);
+            var said = new StringBuilder();
+            while (true)
+            {
+                var text = _held.ToString();
+                if (_inside)
+                {
+                    var close = Closing().Match(text);
+                    if (!close.Success) return said.ToString();
+                    Think(text[..close.Index]);
+                    _held.Clear().Append(text[(close.Index + close.Length)..]);
+                    _inside = false;
+                    _trim = !_spoke;
+                    continue;
+                }
+                var tag = Tag().Match(text);
+                if (tag.Success)
+                {
+                    said.Append(Say(text[..tag.Index]));
+                    _held.Clear().Append(text[(tag.Index + tag.Length)..]);
+                    if (tag.Value[1] == '/') _trim = !_spoke;
+                    else _inside = true;
+                    continue;
+                }
+                var hold = HoldFrom(text);
+                said.Append(Say(text[..hold]));
+                _held.Clear().Append(text[hold..]);
+                return said.ToString();
+            }
+        }
+
+        public string End()
+        {
+            var text = _held.ToString();
+            _held.Clear();
+            if (!_inside) return Say(text);
+            Think(text);
+            _inside = false;
+            return string.Empty;
+        }
+
+        public void Reset()
+        {
+            _held.Clear();
+            _thoughts.Clear();
+            _inside = false;
+            _spoke = false;
+            _trim = false;
+        }
+
+        private static int HoldFrom(string text)
+        {
+            var at = text.LastIndexOf('<');
+            return at >= 0 && TagStart().IsMatch(text[at..]) ? at : text.Length;
+        }
+
+        private string Say(string text)
+        {
+            if (_trim)
+            {
+                text = text.TrimStart();
+                if (text.Length == 0) return text;
+                _trim = false;
+            }
+            if (!string.IsNullOrWhiteSpace(text)) _spoke = true;
+            return text;
+        }
+
+        private void Think(string text)
+        {
+            var thought = WebUtility.HtmlDecode(text).Trim();
+            if (thought.Length > 0) _thoughts.Add(thought);
+        }
+    }
+}
