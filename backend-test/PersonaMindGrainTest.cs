@@ -73,9 +73,9 @@ public class PersonaMindGrainTest(WorldLifeTest.Fixture fx) : IClassFixture<Worl
         var mind = Fresh();
         await mind.NoteAsync(Enumerable.Range(1, 5).Select(i => MindEntries.Mull($"m{i}", i)).ToList());
 
-        await mind.FoldAsync(3, "  It was a long morning.  ");
+        await mind.FoldAsync(3, "  It was a long morning.  ", 0);
         var folded = await mind.GetAsync();
-        await mind.FoldAsync(4, null);
+        await mind.FoldAsync(4, null, 0);
         var dropped = await mind.GetAsync();
 
         Assert.Equal(new[] { "m4", "m5" }, folded.Entries.Select(e => e.Text));
@@ -108,7 +108,7 @@ public class PersonaMindGrainTest(WorldLifeTest.Fixture fx) : IClassFixture<Worl
     {
         var mind = Fresh();
         await mind.NoteAsync(new List<MindEntry> { MindEntries.World("x", 1, "k") });
-        await mind.FoldAsync(0, "gist");
+        await mind.FoldAsync(0, "gist", 0);
 
         await mind.ClearAsync();
         await mind.NoteAsync(new List<MindEntry> { MindEntries.World("x", 1, "k") });
@@ -116,5 +116,68 @@ public class PersonaMindGrainTest(WorldLifeTest.Fixture fx) : IClassFixture<Worl
         var got = await mind.GetAsync();
         Assert.Null(got.Gist);
         Assert.Single(got.Entries);
+    }
+
+
+    [Fact]
+    public async Task Seed_HappensOnce_AndNeverAfterAClear()
+    {
+        var mind = Fresh();
+
+        Assert.True(await mind.SeedAsync(new List<MindEntry> { MindEntries.Mull("first", 1) }));
+        Assert.False(await mind.SeedAsync(new List<MindEntry> { MindEntries.Mull("again", 2) }));
+        var seeded = await mind.GetAsync();
+        await mind.ClearAsync();
+        Assert.False(await mind.SeedAsync(new List<MindEntry> { MindEntries.Mull("after the clear", 3) }));
+        var cleared = await mind.GetAsync();
+
+        Assert.Equal(new[] { "first" }, seeded.Entries.Select(e => e.Text));
+        Assert.True(seeded.Seeded);
+        Assert.Empty(cleared.Entries);
+        Assert.True(cleared.Seeded);
+    }
+
+    [Fact]
+    public async Task Fold_ReadBeforeAClear_ChangesNothingAfterIt()
+    {
+        var mind = Fresh();
+        await mind.NoteAsync(Enumerable.Range(1, 5).Select(i => MindEntries.Mull($"m{i}", i)).ToList());
+        var before = await mind.GetAsync();
+        await mind.ClearAsync();
+        await mind.NoteAsync(new List<MindEntry> { MindEntries.Mull("new", 2) });
+
+        await mind.FoldAsync(3, "what the removed player said", before.Epoch);
+
+        var after = await mind.GetAsync();
+        Assert.Null(after.Gist);
+        Assert.Equal(new[] { "new" }, after.Entries.Select(e => e.Text));
+        Assert.NotEqual(before.Epoch, after.Epoch);
+    }
+
+    [Fact]
+    public async Task Note_AKeyedEntryStillThere_IsNotNotedTwice_EvenWhenManyKeysCameSince()
+    {
+        var mind = Fresh();
+        await mind.NoteAsync(new List<MindEntry> { MindEntries.Lived("your boiler broke", 5, "lived:5") });
+        await mind.NoteAsync(Enumerable.Range(0, MindRules.SeenKept + 10).Select(i => MindEntries.World($"w{i}", 10 + i, $"k{i}")).ToList());
+
+        await mind.NoteAsync(new List<MindEntry> { MindEntries.Lived("your boiler broke", 5, "lived:5") });
+
+        Assert.Single((await mind.GetAsync()).Entries, e => e.Text == "your boiler broke");
+    }
+
+    [Fact]
+    public async Task Note_AKeyedEntryFromBeforeTheFold_DoesNotComeBack()
+    {
+        var mind = Fresh();
+        await mind.NoteAsync(new List<MindEntry> { MindEntries.Lived("your boiler broke", 5, "lived:5") });
+        await mind.NoteAsync(Enumerable.Range(0, MindRules.SeenKept + 10).Select(i => MindEntries.World($"w{i}", 10 + i, $"k{i}")).ToList());
+        await mind.FoldAsync(40, "the boiler broke", 0);
+
+        await mind.NoteAsync(new List<MindEntry> { MindEntries.Lived("your boiler broke", 5, "lived:5"), MindEntries.Mull("still cold", 6) });
+
+        var got = await mind.GetAsync();
+        Assert.DoesNotContain(got.Entries, e => e.Text == "your boiler broke");
+        Assert.Contains(got.Entries, e => e.Text == "still cold");
     }
 }

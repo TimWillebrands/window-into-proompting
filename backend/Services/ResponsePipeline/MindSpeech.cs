@@ -13,7 +13,7 @@ public static class MindSpeech
     public const string LineOnly = $"Write only the line now, with no {ThoughtGate.Open}.";
 
     public static string MayThinkFirst(bool inPerson)
-        => $"This one is worth a moment. Before you {(inPerson ? "say" : "write")} anything, you may think it through for yourself first, inside {ThoughtGate.Open}…{ThoughtGate.Close}: a sentence or two that only you see. Then write what you {(inPerson ? "say out loud" : "send")}.";
+        => $"This one is worth a moment, so don't answer straight away. First write what goes through your head, inside {ThoughtGate.Open}…{ThoughtGate.Close}: a sentence or two that only you see. Then, after the closing tag, what you {(inPerson ? "say out loud" : "send")}.";
 
     public static long? HeldFrom(IEnumerable<ChatMessage> held)
         => held.Where(m => !string.IsNullOrWhiteSpace(m.Content)).Select(m => m.SendAt).FirstOrDefault(at => at is not null);
@@ -48,7 +48,7 @@ public static class MindSpeech
     public static MindEntry[] Left(Guid roomId, string? where, string? privy, string line, string? heard, string? aside, string? recalled, long ts)
     {
         var entries = new List<MindEntry>();
-        if (!string.IsNullOrWhiteSpace(recalled)) entries.Add(MindEntries.Recalled(roomId, recalled, privy, ts - 2));
+        if (!string.IsNullOrWhiteSpace(recalled)) entries.Add(MindEntries.Recalled(roomId, recalled, privy ?? MindRules.PrivyOf(roomId), ts - 2));
         if (!string.IsNullOrWhiteSpace(aside)) entries.Add(MindEntries.Aside(roomId, where, aside, privy, ts - 1));
         entries.Add(MindEntries.Said(roomId, where, line, heard, privy, ts));
         return entries.ToArray();

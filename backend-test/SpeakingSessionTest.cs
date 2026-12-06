@@ -737,7 +737,7 @@ public class SpeakingSessionTest
         Assert.Null(result.Aside);
         Assert.Equal(string.Empty, result.Reasoning);
         Assert.Equal("Then I'm in.", result.Message);
-        Assert.Contains("Information: Aside Vlad uninvited, dropped", log.Lines);
+        Assert.Contains(log.Lines, l => l.StartsWith("Information: Aside Vlad uninvited, dropped", StringComparison.Ordinal));
     }
 
     [Fact]

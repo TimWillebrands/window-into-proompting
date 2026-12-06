@@ -1,4 +1,3 @@
-using System.Security;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using PartyTown.Grains.Generation;
@@ -20,8 +19,10 @@ public static class MindView
 
     public static IReadOnlyList<MindTurn> Speech(MindSnapshot mind, Guid roomId, string? audience, long? heldFrom, DateTimeOffset now)
     {
+        var slack = (long)MindRules.SaidSlack.TotalMilliseconds;
         var shown = MindRules.Shown(mind, audience, MindRules.SpeechShown, now)
-            .Where(e => !(e.Kind == MindKinds.Said && e.RoomId == roomId && heldFrom is { } from && e.Ts >= from))
+            .Where(e => !(e.Kind == MindKinds.Said && e.RoomId == roomId && heldFrom is { } from && e.Ts >= from - slack))
+            .Where(e => !(e.Kind == MindKinds.Thought && e.Declined))
             .ToList();
         return Assemble(mind, shown, now, e => e.RoomId == roomId ? EarlierHere : e.Where, e => e.Kind switch
         {
@@ -77,7 +78,7 @@ public static class MindView
             MindKinds.Thought => Own(e, Voiced(e)),
             MindKinds.Mull or MindKinds.Stock or MindKinds.Aside => new MindTurn(e.Ts, false, Tag("you-thought", e.Ts, now, e.Text)),
             _ => WorldSide(e, now),
-        }));
+        }), now);
     }
 
     public static List<LlmChatMessage> Mull(MindSnapshot mind, DateTimeOffset now)
@@ -88,7 +89,7 @@ public static class MindView
             MindKinds.Thought => Own(e, Joined(e.Text, e.Intent)),
             MindKinds.Mull or MindKinds.Stock or MindKinds.Aside => Own(e, e.Text),
             _ => WorldSide(e, now),
-        }));
+        }), now);
     }
 
     public static string? Tail(MindSnapshot mind, DateTimeOffset now)
@@ -160,7 +161,7 @@ public static class MindView
         var said = kept.SelectMany(l => string.IsNullOrWhiteSpace(l.Heard)
             ? new[] { $"you: {Escape(l.Text)}" }
             : new[] { Escape(l.Heard), $"you: {Escape(l.Text)}" });
-        var label = where is null ? string.Empty : $" where=\"{Escape(where)}\"";
+        var label = where is null ? string.Empty : $" where=\"{Escape(where).Replace('"', '\'')}\"";
         return $"<elsewhere at=\"{MindRules.At(kept[0].Ts, now)}\"{label}>\n{string.Join("\n", said)}\n</elsewhere>";
     }
 
@@ -189,7 +190,7 @@ public static class MindView
         return $"{thought}{(Stops.Contains(thought[^1]) ? " " : ". ")}{intent.Trim()}";
     }
 
-    private static string Escape(string? text) => SecurityElement.Escape(text ?? string.Empty) ?? string.Empty;
+    private static string Escape(string? text) => (text ?? string.Empty).Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
     private static long[] Times(IReadOnlyList<(long? At, bool Own, LlmChatMessage Message)> history)
     {
@@ -204,13 +205,15 @@ public static class MindView
         return times;
     }
 
-    private static List<LlmChatMessage> Merge(IEnumerable<MindTurn> turns)
+    private static List<LlmChatMessage> Merge(IEnumerable<MindTurn> turns, DateTimeOffset now)
     {
         var messages = new List<LlmChatMessage>();
         var pending = new List<MindTurn>();
         foreach (var turn in turns)
         {
-            if (pending.Count > 0 && pending[0].Own != turn.Own) Flush(messages, pending);
+            if (pending.Count > 0 && (turn.Own || pending[0].Own != turn.Own)) Flush(messages, pending);
+            if (turn.Own && messages.Count > 0 && messages[^1].Role == Assistant)
+                messages.Add(new LlmChatMessage { Role = User, Content = $"<later at=\"{MindRules.At(turn.Ts, now)}\"/>" });
             pending.Add(turn);
         }
         Flush(messages, pending);

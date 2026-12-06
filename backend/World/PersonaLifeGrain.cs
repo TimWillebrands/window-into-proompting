@@ -36,7 +36,6 @@ public sealed class PersonaLifeGrain(
     private Places.PlaceFit? _fit;
     private int _company = SelfMath.Alone;
     private CastMember? _self;
-    private const string IntentShape = """{"thought": "<one sentence, first person, what's on your mind>", "intent": "<what exactly you want to say or do, concrete, 1-2 sentences: the substance, not how to word it (no length, language or words to avoid)>", "decline": <true if you wouldn't actually do this after all, else false>}""";
 
     public async Task<WorldActivity> LiveAsync(string? nudge)
     {
@@ -238,8 +237,8 @@ public sealed class PersonaLifeGrain(
         var choice = int.TryParse(answers.SampleChoice("next", ChoiceTemperature), out var c) ? c : 0;
         if (choice < 1 || choice > options.Count)
         {
-            if (mayMull && mind is not null && await MullAsync(partyId, self, mind, answers, memories, mine,
-                    here is null ? null : Places.PlacesGrain.AtName(here, personaId), now) is { } mulled)
+            if (mayMull && mind is not null && await MullAsync(partyId, self, mind, answers, mine,
+                    here is null ? null : Places.PlacesGrain.AtName(here, personaId), now, ct) is { } mulled)
                 return (mulled, false);
             return (Activity(personaId, self.Name, "life", "rest", "is taking it easy"), false);
         }
@@ -251,7 +250,7 @@ public sealed class PersonaLifeGrain(
 
         var where = perceptions.FirstOrDefault(p => p.AppId == decided.AppId)?.Title ?? decided.AppId;
         var knack = Skills.SkillRules.Render(Skills.SkillRules.Match(skills, decided.Label));
-        var voicing = $"{WorldLlm.Identity(self)}\n\nYou've decided what to do next. Say what's on your mind and what exactly you'll do: only this one thing, in {where}, nothing from elsewhere.\n{LifeChoice.DeclineCue}\nOutput ONLY JSON: {IntentShape}";
+        var voicing = LifeChoice.Voicing(WorldLlm.Identity(self), where);
         var asked = $"{voicedWorld}\n{knack}# What you've decided\n{decided.Label} ({where})";
         var voiced = mind is null
             ? await llm.For(personaId).CompleteJsonAsync(JobComplexity.General, voicing, asked, ct, 0.8, ["thought", "intent"], ["decline"], LifeChoice.Refuse)
@@ -263,15 +262,16 @@ public sealed class PersonaLifeGrain(
             var day = now.ToLocalTime().Date;
             var ateToday = own.Any(a => a.Action == "eat" && DateTimeOffset.FromUnixTimeMilliseconds(a.Ts).LocalDateTime.Date == day);
             WorldActivity declined;
+            var shown = audience is null ? thought : null;
             if (decided.Meets == Bio.Food && !ateToday)
             {
-                logger.LogInformation("Food declined {Persona}: {Label} | {Reason}", self.Name, decided.Label, thought);
-                declined = Activity(personaId, self.Name, "life", "rest", $"thought better of it ({decided.Label})", thought);
+                logger.LogInformation("Food declined {Persona}: {Label} | {Reason}", self.Name, decided.Label, shown);
+                declined = Activity(personaId, self.Name, "life", "rest", $"thought better of it ({decided.Label})", shown);
             }
             else
             {
-                logger.LogInformation("Life {Persona} ✗ {Label} | {Thought}", self.Name, decided.Label, thought);
-                declined = Activity(personaId, self.Name, "life", "rest", $"thought better of it ({decided.Label})", thought, affordance: decided.Key);
+                logger.LogInformation("Life {Persona} ✗ {Label} | {Thought}", self.Name, decided.Label, shown);
+                declined = Activity(personaId, self.Name, "life", "rest", $"thought better of it ({decided.Label})", shown, affordance: decided.Key);
             }
             if (mind is not null)
                 await NoteAsync(partyId, personaId, Thought(thought, intent, audience, true, decided, threads, declined.Ts - 1), MindEntries.Deed(declined, audience));
@@ -286,6 +286,7 @@ public sealed class PersonaLifeGrain(
         Guid personaId, CastMember self, LifeContext ctx, Affordance picked, string intent, string? thought, bool minded, string? privy, CancellationToken ct)
     {
         var (activity, looked) = await ActAsync(personaId, self, ctx, picked, intent, thought, ct);
+        if (privy is not null && activity.Action is "fizzle" or "error") activity = activity with { Thought = null };
         if (minded) await NoteAsync(ctx.PartyId, personaId, MindEntries.Deed(activity, await DeedPrivyAsync(ctx, activity, privy)));
         return (activity, looked);
     }
@@ -334,12 +335,11 @@ public sealed class PersonaLifeGrain(
             if (LifeMind.Lived(mine, now) is { } lived) reached.Add(lived);
             await minds.NoteAsync(partyId, personaId, reached.ToArray());
             if (await minds.ReadAsync(partyId, personaId) is not { } mind) return null;
-            if (!LifeMind.Empty(mind)) return mind;
+            if (mind.Seeded) return mind;
             var seed = LifeMind.Seed(own);
-            if (seed.Count == 0) return mind;
-            await minds.NoteAsync(partyId, personaId, seed.ToArray());
+            if (!await minds.SeedAsync(partyId, personaId, seed)) return mind;
             logger.LogInformation("Mind of {Persona} seeded with {Count} entries", personaId, seed.Count);
-            return LifeMind.With(mind, seed);
+            return LifeMind.With(mind, seed) with { Seeded = true };
         }
         catch (Exception ex)
         {
@@ -377,7 +377,7 @@ public sealed class PersonaLifeGrain(
     }
 
     private async Task<WorldActivity?> MullAsync(Guid partyId, CastMember self, MindSnapshot mind, SystemOneAnswers answers,
-        IReadOnlyList<Services.Memory.RecalledMemory> memories, SelfState? mine, string? where, DateTimeOffset now)
+        SelfState? mine, string? where, DateTimeOffset now, CancellationToken ct)
     {
         if (minds is null) return null;
         var weighing = answers.Nouls.TryGetValue(Mulling.Key, out var w) ? w : Mulling.NoView;
@@ -391,18 +391,20 @@ public sealed class PersonaLifeGrain(
         if (!drawn) return null;
         try
         {
-            var offers = Mulling.Offers(memories, mine, mind, now);
+            var offers = Mulling.Offers(mine, mind, now);
             var offered = offers.Select(o => o.Key).ToList();
             string? text = null;
             try
             {
-                using var budget = new CancellationTokenSource(Mulling.Budget);
+                using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                budget.CancelAfter(Mulling.Budget);
                 text = Mulling.Read(await llm.For(self.Id).CompleteAsync(JobComplexity.CharacterThoughts,
                     Mulling.Brief(WorldLlm.Identity(self)), MindView.Mull(mind, now), Mulling.Ask(now, where, offers), budget.Token, Mulling.Temperature));
             }
             catch (Exception ex)
             {
                 logger.LogWarning(ex, "Mulling failed for {Persona}", self.Name);
+                if (ct.IsCancellationRequested) return null;
             }
             var at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             if (text is null || Mulling.Same(text, Mulling.Earlier(mind)))
@@ -412,7 +414,7 @@ public sealed class PersonaLifeGrain(
                 return null;
             }
             await NoteAsync(partyId, self.Id, MindEntries.Mull(text, at));
-            await minds.MulledAsync(partyId, self.Id, at, false, offered);
+            await minds.MulledAsync(partyId, self.Id, at, !fresh, offered);
             logger.LogInformation("Mull {Persona}: {Text}", self.Name, text);
             return Activity(self.Id, self.Name, "life", Mulling.Action, Mulling.Summary, text);
         }
@@ -644,6 +646,11 @@ public interface IPersonaLifeGrain : IGrainWithStringKey
 public static class LifeChoice
 {
     public const string DeclineCue = "If, being who you are right now, you wouldn't actually do this after all, set decline to true and say why in thought.";
+
+    public const string Shape = """{"thought": "<one sentence, first person, what's on your mind>", "intent": "<what exactly you want to say or do, concrete, 1-2 sentences: the substance, not how to word it (no length, language or words to avoid)>", "decline": <true if you wouldn't actually do this after all, else false>}""";
+
+    public static string Voicing(string identity, string where)
+        => $"{identity}\n\nYou've decided what to do next. Say what's on your mind and what exactly you'll do: only this one thing, in {where}, nothing from elsewhere.\n{DeclineCue}\nOutput ONLY JSON: {Shape}";
 
     public static bool Declined(System.Text.Json.Nodes.JsonObject? voiced)
         => string.Equals(voiced?["decline"]?.ToString(), "true", StringComparison.OrdinalIgnoreCase);

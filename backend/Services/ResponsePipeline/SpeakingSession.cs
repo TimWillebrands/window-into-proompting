@@ -28,7 +28,8 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
         RepairHint? repair = null,
         string? pass = null,
         IReadOnlyList<MindTurn>? mind = null,
-        bool intentIsTheirs = false)
+        bool intentIsTheirs = false,
+        bool mayThink = true)
     {
         var others = allParticipants.Where(p => p.Id != persona.Id).ToList();
         var nameById = allParticipants.ToDictionary(p => p.Id, p => p.Name);
@@ -81,7 +82,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
             guidanceParts.Add($"Leave these words out this time, they've gone stale here: {string.Join(", ", avoidWords.Take(8))}.");
         var lastOtherName = lastOther is null ? null : nameById.GetValueOrDefault(lastOther.SenderId);
         var length = UtteranceRhythm.Pick(UtteranceRhythm.Words(lastOther?.Content), Random.Shared.NextDouble(), gravity);
-        var invited = thinking && length == UtteranceRhythm.Length.Full;
+        var invited = thinking && mayThink && length == UtteranceRhythm.Length.Full;
         if (thinking)
             guidanceParts.Add(MindSpeech.InTheirHead);
         guidanceParts.Add(UtteranceRhythm.Cue(length));
@@ -115,8 +116,8 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
 
         var (content, thought) = mind is null ? (result.Content, null) : ThoughtGate.Split(result.Content);
         var aside = invited ? thought : null;
-        if (thought is not null && !invited)
-            logger?.LogInformation("Aside {Persona} uninvited, dropped", persona.Name);
+        if (thought is not null)
+            logger?.LogInformation("Aside {Persona} {Outcome} ({Length} chars)", persona.Name, invited ? "kept" : "uninvited, dropped", thought.Length);
         if (mind is not null)
             generateSpan?.SetTag("speech.aside", aside is not null);
         var passed = Passing.IsMark(content);

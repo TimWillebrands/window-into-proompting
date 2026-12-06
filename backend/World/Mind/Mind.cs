@@ -53,6 +53,9 @@ public sealed class MindState
     [Id(5)] public List<MindOffer> Offered { get; set; } = new();
     [Id(6)] public List<string> Seen { get; set; } = new();
     [Id(7)] public string? Body { get; set; }
+    [Id(8)] public bool Seeded { get; set; }
+    [Id(9)] public int Epoch { get; set; }
+    [Id(10)] public long FoldedTo { get; set; }
 }
 
 [GenerateSerializer, Alias("PartyTown.World.Mind.MindSnapshot")]
@@ -64,6 +67,8 @@ public sealed record class MindSnapshot
     [Id(3)] public long MulledAt { get; init; }
     [Id(4)] public int MullFruitless { get; init; }
     [Id(5)] public List<MindOffer> Offered { get; init; } = new();
+    [Id(6)] public bool Seeded { get; init; }
+    [Id(7)] public int Epoch { get; init; }
 
     public static MindSnapshot Of(MindState state) => new()
     {
@@ -73,6 +78,8 @@ public sealed record class MindSnapshot
         MulledAt = state.MulledAt,
         MullFruitless = state.MullFruitless,
         Offered = state.Offered.ToList(),
+        Seeded = state.Seeded,
+        Epoch = state.Epoch,
     };
 }
 
@@ -87,6 +94,8 @@ public static class MindRules
     public static readonly TimeSpan Stretch = TimeSpan.FromHours(4);
     public static readonly TimeSpan Horizon = TimeSpan.FromHours(12);
     public static readonly TimeSpan ElsewhereWithin = TimeSpan.FromMinutes(20);
+    public static readonly TimeSpan SaidSlack = TimeSpan.FromSeconds(5);
+    public const string Sealed = "sealed";
     public const int ElsewhereExchanges = 3;
     public const int SpeechShown = 24;
     public const int LifeShown = 30;
@@ -159,7 +168,7 @@ public static class MindRules
 
     public static string PrivyOf(Guid roomId) => roomId.ToString("N");
 
-    public static bool Visible(MindEntry entry, string? audience) => entry.Privy is null || entry.Privy == audience;
+    public static bool Visible(MindEntry entry, string? audience) => entry.Privy is null || (entry.Privy != Sealed && entry.Privy == audience);
 
     public static bool Recent(MindEntry entry, DateTimeOffset now) => now.ToUnixTimeMilliseconds() - entry.Ts <= (long)Horizon.TotalMilliseconds;
 

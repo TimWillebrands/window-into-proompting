@@ -1,5 +1,4 @@
 using System.Security;
-using PartyTown.Services.Memory;
 using PartyTown.Services.SystemOne;
 using PartyTown.World.Self;
 
@@ -24,7 +23,6 @@ public static class Mulling
     public const double SameAt = 0.6;
     public const int Recent = 3;
     public const int MaxOffers = 5;
-    public const int MaxMemories = 2;
     public const int MaxThreads = 2;
     public const int OfferMax = 200;
     private const int KeyMax = 80;
@@ -52,13 +50,12 @@ public static class Mulling
     public static bool May(bool lookedAlready, string? nudge, bool asleep)
         => !lookedAlready && string.IsNullOrWhiteSpace(nudge) && !asleep;
 
-    public static List<MullOffer> Offers(IEnumerable<RecalledMemory> memories, SelfState? self, MindSnapshot mind, DateTimeOffset now)
+    public static List<MullOffer> Offers(SelfState? self, MindSnapshot mind, DateTimeOffset now)
     {
         var from = (now - OfferedFor).ToUnixTimeMilliseconds();
         var lately = mind.Offered.Where(o => o.At > from).Select(o => o.Key).ToHashSet();
         bool Open(MullOffer o) => !lately.Contains(o.Key);
 
-        var remembered = memories.Select(m => new MullOffer($"memory:{m.EdgeId:N}", Line(m.Snippet))).Where(Open).Take(MaxMemories).ToList();
         var preoccupation = self?.Preoccupation is { } p && !string.IsNullOrWhiteSpace(p) ? Thread(p) : null;
         var threads = (self?.Threads ?? new List<string>()).Where(t => !string.IsNullOrWhiteSpace(t)).Select(Thread)
             .Where(t => Open(t) && t.Key != preoccupation?.Key).Take(MaxThreads).ToList();
@@ -67,11 +64,7 @@ public static class Mulling
             ? new MullOffer($"lived:{Norm(happened)}", Line($"What happened in your own life {WorldStream.Ago(self.OwnAt, now)}: {happened}"))
             : null;
 
-        var order = new[]
-        {
-            remembered.ElementAtOrDefault(0), preoccupation, own, upshot, threads.ElementAtOrDefault(0),
-            remembered.ElementAtOrDefault(1), threads.ElementAtOrDefault(1),
-        };
+        var order = new[] { preoccupation, own, upshot, threads.ElementAtOrDefault(0), threads.ElementAtOrDefault(1) };
         return order.OfType<MullOffer>().Where(Open).DistinctBy(o => o.Key).Take(MaxOffers).ToList();
     }
 
@@ -89,13 +82,14 @@ What follows is your own day as you have been living it, in order: what happened
 
     public static string Ask(DateTimeOffset now, string? where, IReadOnlyList<MullOffer> offers)
     {
-        var at = MindRules.At(now.ToUnixTimeMilliseconds(), now);
+        var at = now.ToLocalTime().ToString("dddd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
         var place = string.IsNullOrWhiteSpace(where) ? string.Empty : $" {where.Trim()}";
         var drift = $"<happened at=\"{at}\">Nothing is asking anything of you right now{SecurityElement.Escape(place)}, and your mind drifts.</happened>";
         var list = offers.Count == 0
             ? string.Empty
             : $"\n\nThings that could come up, if they are really on your mind:\n{string.Join("\n", offers.Select(o => $"- {o.Line}"))}";
-        return $"{drift}{list}\n\nLet it go where it goes: one of these, something from earlier, or something else entirely. Think it the way you would actually think it, to yourself, in a few sentences. Not a summary of the day, not a list, no plan and no times. Don't say again what you already thought above; if you come back to the same thing, get somewhere new with it. If your mind is simply quiet, write only (nothing).";
+        var among = offers.Count == 0 ? string.Empty : "one of these, ";
+        return $"{drift}{list}\n\nLet it go where it goes: {among}something from earlier, or something else entirely. Think it the way you would actually think it, to yourself: two to four sentences, no more. It is a thought, not a decision: nothing about what you will do next or tomorrow, no summary of the day, no list, no times. Stay with what is above and don't make up things that happened. Don't say again what you already thought; if you come back to the same thing, get somewhere new with it. If your mind is simply quiet, write only (nothing).";
     }
 
     public static string? Read(string? text)

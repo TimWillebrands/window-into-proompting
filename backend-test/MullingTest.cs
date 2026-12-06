@@ -12,7 +12,6 @@ public class MullingTest
 
     private static long Ago(double minutes) => Now.AddMinutes(-minutes).ToUnixTimeMilliseconds();
 
-    private static RecalledMemory Memory(string snippet) => new(Guid.NewGuid(), snippet, 1, 0, null, Now.AddDays(-1), 0.5);
 
     private static MindSnapshot Mind(params MindEntry[] entries) => new() { Entries = entries.ToList() };
 
@@ -92,26 +91,24 @@ public class MullingTest
     };
 
     [Fact]
-    public void Offers_TakeEachSourceInTurn_AtMostFive()
+    public void Offers_TakeEachSourceInTurn_AtMostFive_AndNeverAMemory()
     {
-        var memories = new[] { Memory("Pieter laughed at the harbour"), Memory("the ferry was late again"), Memory("a third memory") };
-
-        var offers = Mulling.Offers(memories, Full(), new MindSnapshot(), Now);
+        var offers = Mulling.Offers(Full(), new MindSnapshot(), Now);
 
         Assert.Equal(Mulling.MaxOffers, offers.Count);
         Assert.Equal(
             new[]
             {
-                "Pieter laughed at the harbour",
                 "whether the boat will be ready by spring",
                 "What happened in your own life 2 h ago: Your sister called: she's moving to Utrecht.",
                 "What you came to when you last stopped to think it over: I'll stop asking Dan and check the figures myself.",
                 "the ferry timetable",
+                "Pieter's birthday",
             },
             offers.Select(o => o.Line));
-        Assert.Equal($"memory:{memories[0].EdgeId:N}", offers[0].Key);
-        Assert.Equal("thread:whether the boat will be ready by spring", offers[1].Key);
+        Assert.Equal("thread:whether the boat will be ready by spring", offers[0].Key);
         Assert.Equal(offers.Count, offers.Select(o => o.Key).Distinct().Count());
+        Assert.DoesNotContain(offers, o => o.Key.StartsWith("memory:", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -124,33 +121,30 @@ public class MullingTest
             Own = "Your sister called.", OwnAt = Ago(13 * 60),
         };
 
-        var offers = Mulling.Offers(Array.Empty<RecalledMemory>(), self, new MindSnapshot(), Now);
+        var offers = Mulling.Offers(self, new MindSnapshot(), Now);
 
         Assert.Equal(new[] { "thread:the ferry timetable" }, offers.Select(o => o.Key));
-        Assert.Empty(Mulling.Offers(Array.Empty<RecalledMemory>(), null, new MindSnapshot(), Now));
+        Assert.Empty(Mulling.Offers(null, new MindSnapshot(), Now));
     }
 
     [Fact]
     public void Offers_LeaveOutWhatWasOfferedInTheLastSixHours_AndLetTheNextOneUp()
     {
-        var memories = new[] { Memory("Pieter laughed at the harbour"), Memory("the ferry was late again"), Memory("a third memory") };
         var mind = new MindSnapshot
         {
             Offered = new List<MindOffer>
             {
-                new() { Key = $"memory:{memories[0].EdgeId:N}", At = Ago(60) },
                 new() { Key = "thread:the ferry timetable", At = Ago(5 * 60) },
                 new() { Key = "thread:whether the boat will be ready by spring", At = Ago(7 * 60) },
             },
         };
 
-        var offers = Mulling.Offers(memories, Full(), mind, Now).Select(o => o.Line).ToList();
+        var offers = Mulling.Offers(Full(), mind, Now).Select(o => o.Line).ToList();
 
-        Assert.DoesNotContain("Pieter laughed at the harbour", offers);
         Assert.DoesNotContain("the ferry timetable", offers);
-        Assert.Equal("the ferry was late again", offers[0]);
-        Assert.Contains("whether the boat will be ready by spring", offers);
+        Assert.Equal("whether the boat will be ready by spring", offers[0]);
         Assert.Contains("Pieter's birthday", offers);
+        Assert.Contains("the leaking tap", offers);
     }
 
     [Theory]
@@ -194,10 +188,14 @@ public class MullingTest
     {
         var ask = Mulling.Ask(Now, "at the Café", new[] { new MullOffer("a", "the ferry timetable"), new MullOffer("b", "Pieter's birthday") });
 
-        Assert.StartsWith($"<happened at=\"{MindRules.At(Now.ToUnixTimeMilliseconds(), Now)}\">Nothing is asking anything of you right now at the Café, and your mind drifts.</happened>\n\n", ask);
+        var day = Now.ToLocalTime().ToString("dddd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.StartsWith($"<happened at=\"{day}\">Nothing is asking anything of you right now at the Café, and your mind drifts.</happened>\n\n", ask);
         Assert.Contains("\n\nThings that could come up, if they are really on your mind:\n- the ferry timetable\n- Pieter's birthday\n\n", ask);
         Assert.Contains("one of these, something from earlier, or something else entirely", ask);
-        Assert.Contains("no plan and no times", ask);
+        Assert.Contains("a thought, not a decision", ask);
+        Assert.Contains("two to four sentences", ask);
+        Assert.Contains("don't make up things that happened", ask);
+        Assert.DoesNotContain("one of these", Mulling.Ask(Now, null, Array.Empty<MullOffer>()));
         Assert.EndsWith("write only (nothing).", ask);
         Assert.DoesNotContain("Things that could come up", Mulling.Ask(Now, null, Array.Empty<MullOffer>()));
         Assert.Contains("right now, and your mind drifts", Mulling.Ask(Now, null, Array.Empty<MullOffer>()));
@@ -242,31 +240,24 @@ public class LifeMindTest
             Did("places", "walk", "walked to the Café", null, 15),
             Did("life", TakingStock.Action, TakingStock.Summary, "I'll stop asking Dan.", 20),
             Did("life", "rest", "thought better of it (Ask Pieter)", "I asked him already", 25, "messenger|open|x"),
+            Did("life", "rest", "thought better of it (Post about the ferry)", "nobody reads it anyway", 30, "board|post|"),
         };
 
         var seeded = LifeMind.Seed(own);
 
         Assert.Equal(new[] { MindKinds.Thought, MindKinds.Deed, MindKinds.Stock, MindKinds.Thought, MindKinds.Deed }, seeded.Select(e => e.Kind));
-        Assert.Equal(new[] { "I asked him already", "thought better of it (Ask Pieter)", "I'll stop asking Dan.", "someone will know", "posted about the ferry" }, seeded.Select(e => e.Text));
+        Assert.Equal(new[] { "nobody reads it anyway", "thought better of it (Post about the ferry)", "I'll stop asking Dan.", "someone will know", "posted about the ferry" }, seeded.Select(e => e.Text));
         Assert.True(seeded[0].Declined);
         Assert.False(seeded[3].Declined);
         Assert.True(seeded[3].Ts < seeded[4].Ts);
         Assert.Equal(own[0].Id.ToString("N"), seeded[4].Key);
         Assert.All(seeded, e => Assert.Null(e.Privy));
+        Assert.DoesNotContain(seeded, e => e.Text.Contains("Pieter") || e.Text.Contains("Sparky"));
     }
 
     [Fact]
     public void Seed_KeepsTheLastTwelveWithAThought()
         => Assert.Equal(LifeMind.Seeded * 2, LifeMind.Seed(Enumerable.Range(1, 20).Select(i => Did("board", "post", $"post {i}", $"thought {i}", i))).Count);
-
-    [Fact]
-    public void Empty_IsNoGistAndNothingButWhatReachedThemThisTurn()
-    {
-        Assert.True(LifeMind.Empty(new MindSnapshot()));
-        Assert.True(LifeMind.Empty(new MindSnapshot { Entries = new List<MindEntry> { MindEntries.Body("hungry", 1), MindEntries.World("x", 1, "k") } }));
-        Assert.False(LifeMind.Empty(new MindSnapshot { Gist = "a long day" }));
-        Assert.False(LifeMind.Empty(new MindSnapshot { Entries = new List<MindEntry> { MindEntries.Mull("hm", 1) } }));
-    }
 
     [Fact]
     public void World_OnlyWhatHappenedHereNearbyOrEverywhere_KeyedByTheHappening()

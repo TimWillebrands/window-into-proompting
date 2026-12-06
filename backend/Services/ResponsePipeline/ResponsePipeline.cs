@@ -634,6 +634,7 @@ public sealed class ResponsePipeline(
         await voiceStarts();
 
         const int maxRetries = 2;
+        var mayThink = true;
         SpeakingResult? result = null;
         for (var attempt = 0; attempt <= maxRetries; attempt++)
         {
@@ -663,7 +664,8 @@ public sealed class ResponsePipeline(
                     repair: repair,
                     pass: mayPass ? Passing.Cue : null,
                     mind: turns,
-                    intentIsTheirs: intentIsTheirs);
+                    intentIsTheirs: intentIsTheirs,
+                    mayThink: mayThink);
                 logger.LogInformation("Persona {PersonaName} speaks with gravity {Gravity} and drew a {Length} line for message {MessageId}{Passed}",
                     personaName, gravity is { } g ? g.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "unweighed", result.Length, messageId,
                     result.Passed ? " (passed)" : string.Empty);
@@ -680,6 +682,7 @@ public sealed class ResponsePipeline(
                 if (result.OnlyThought && attempt < maxRetries)
                 {
                     logger.LogWarning("Persona {PersonaName} thought and wrote no line (attempt {Attempt})", personaName, attempt + 1);
+                    mayThink = false;
                     await RetryWaitAsync(chatGroupGrain, chatGroupId, messageId, attempt, ct);
                     continue;
                 }
@@ -710,7 +713,7 @@ public sealed class ResponsePipeline(
         return new Spoken(result!, memory, autoDeployed, remember);
     }
 
-    private sealed record SpeechMind(Guid PartyId, MindSnapshot? Snapshot, string? Privy);
+    private sealed record SpeechMind(Guid PartyId, MindSnapshot Snapshot, string? Privy);
 
     private async Task<SpeechMind?> MindOfAsync(IChatGroupGrain chatGroupGrain, Guid personaId, Guid chatGroupId)
     {
@@ -720,8 +723,7 @@ public sealed class ResponsePipeline(
             var partyId = await chatGroupGrain.GetPartyIdAsync();
             if (!await minds.OnAsync(partyId)) return null;
             var privy = minds.PrivyAsync(partyId, chatGroupId);
-            var snapshot = await minds.ReadAsync(partyId, personaId);
-            return new SpeechMind(partyId, snapshot, await privy);
+            return await minds.ReadAsync(partyId, personaId) is { } snapshot ? new SpeechMind(partyId, snapshot, await privy) : null;
         }
         catch (Exception ex)
         {
@@ -733,12 +735,11 @@ public sealed class ResponsePipeline(
     private (IReadOnlyList<MindTurn>? Turns, bool IntentIsTheirs) Woven(SpeechMind? mind, Guid chatGroupId, IReadOnlyList<ChatMessage> held, string? intent)
     {
         if (mind is null) return (null, false);
-        if (mind.Snapshot is not { } snapshot) return (Array.Empty<MindTurn>(), false);
         try
         {
             var now = DateTimeOffset.UtcNow;
-            var turns = MindView.Speech(snapshot, chatGroupId, mind.Privy, MindSpeech.HeldFrom(held), now);
-            return (turns, MindSpeech.IntentIsOwn(snapshot, turns, intent, now));
+            var turns = MindView.Speech(mind.Snapshot, chatGroupId, mind.Privy, MindSpeech.HeldFrom(held), now);
+            return (turns, MindSpeech.IntentIsOwn(mind.Snapshot, turns, intent, now));
         }
         catch (Exception ex)
         {
@@ -755,8 +756,9 @@ public sealed class ResponsePipeline(
         {
             var roomName = roomKind == ChatGroupKinds.Place ? await RoomNameAsync(mind.PartyId, chatGroupId) : null;
             var where = MindSpeech.Where(roomKind, personaId, present, roomName);
+            var privy = mind.Privy ?? await minds!.PrivyAsync(mind.PartyId, chatGroupId);
             await minds!.NoteAsync(mind.PartyId, personaId, MindSpeech.Left(
-                chatGroupId, where, mind.Privy, result.Message!, MindSpeech.Heard(answering, present), result.Aside, recalled, ts));
+                chatGroupId, where, privy, result.Message!, MindSpeech.Heard(answering, present), result.Aside, recalled, ts));
         }
         catch (Exception ex)
         {

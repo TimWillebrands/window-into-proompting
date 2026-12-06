@@ -182,4 +182,15 @@ public class ThoughtGateTest
             Assert.Equal(split.Thought, thought);
         }
     }
+
+
+    [Fact]
+    public async Task AThoughtInsideAThought_IsAllThought_AndNothingOfItIsSaid()
+    {
+        var (released, thought) = await Stream("<thought>a <thou", "ght>b</thought> c</thought>", "hello");
+
+        Assert.Equal("hello", string.Concat(released));
+        Assert.Equal("a b c", thought);
+        Assert.Equal(("hello", "a b c"), ThoughtGate.Split("<thought>a <thought>b</thought> c</thought>hello"));
+    }
 }

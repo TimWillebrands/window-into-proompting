@@ -1258,19 +1258,20 @@ public class ResponsePipelineTest
     }
 
     [Fact]
-    public async Task HandleAsync_AMindThatThrows_DoesNotFailTheLine()
+    public async Task HandleAsync_AMindThatThrows_IsTheSameAsTheSwitchOff()
     {
         var fx = BuildFixture(kind: ChatGroupKinds.Direct);
         var room = Guid.NewGuid();
         var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, HumanId }, throws: true);
-        WireRouter(fx.Router, "still here");
+        WireRouter(fx.Router, "<thought>hm</thought> still here");
         var triggering = Msg(HumanId, "you there?");
         Hears(fx, triggering);
 
         await mind.Pipeline.HandleAsync(MakePersona(), room, triggering, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
-        await mind.Noting.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.Delay(100);
 
-        Assert.Equal("still here", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
+        Assert.Equal("<thought>hm</thought> still here", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
+        mind.Grain.Verify(g => g.NoteAsync(It.IsAny<List<MindEntry>>()), Times.Never);
     }
 
     [Fact]
@@ -1278,7 +1279,8 @@ public class ResponsePipelineTest
     {
         var fx = BuildFixture(kind: ChatGroupKinds.Direct);
         var room = Guid.NewGuid();
-        var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, HumanId });
+        var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, HumanId }, new RoomJudge(gravity: 1.0),
+            mind: new MindSnapshot { Entries = new List<MindEntry> { MindEntries.Mull("the rent again", MinutesAgo(5)) } });
         var jobs = WireCapturing(fx.Router, "<thought>what do I even say to that", "I'm here.");
         var triggering = Msg(HumanId, "you there?");
         Hears(fx, triggering);
@@ -1287,6 +1289,9 @@ public class ResponsePipelineTest
         await mind.Noting.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal(2, jobs.Count);
+        Assert.Contains(MindSpeech.MayThinkFirst(false), Guidance(jobs[0]));
+        Assert.DoesNotContain(MindSpeech.MayThinkFirst(false), Guidance(jobs[1]));
+        Assert.Contains(MindSpeech.LineOnly, Guidance(jobs[1]));
         Assert.Equal("I'm here.", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
         Assert.Equal("I'm here.", string.Concat(fx.Events.Where(e => e.Event == MessageStreamEvent.ContentChunk).Select(e => e.Data)));
         Assert.Equal("I'm here.", Assert.Single(mind.Noted).Text);
@@ -1380,5 +1385,18 @@ public class ResponsePipelineTest
         signal.TrySetResult(true);
         await Task.Delay(Timeout.Infinite, ct);
         yield break;
+    }
+
+
+    [Fact]
+    public void Left_AMemoryThatCameToMind_StaysWithItsRoom_EvenInAPublicOne()
+    {
+        var room = Guid.NewGuid();
+
+        var left = MindSpeech.Left(room, "Café", null, "you too", "Sam: take care", null, "Sam's mother was in hospital in May.", 1000);
+
+        var recalled = Assert.Single(left, e => e.Kind == MindKinds.Recalled);
+        Assert.Equal(MindRules.PrivyOf(room), recalled.Privy);
+        Assert.Null(Assert.Single(left, e => e.Kind == MindKinds.Said).Privy);
     }
 }

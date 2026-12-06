@@ -46,8 +46,9 @@ public sealed partial class ThoughtGate(Func<string, Task> release)
     private sealed class Sieve
     {
         private readonly StringBuilder _held = new();
+        private readonly StringBuilder _thinking = new();
         private readonly List<string> _thoughts = new();
-        private bool _inside;
+        private int _depth;
         private bool _spoke;
         private bool _trim;
 
@@ -60,29 +61,35 @@ public sealed partial class ThoughtGate(Func<string, Task> release)
             while (true)
             {
                 var text = _held.ToString();
-                if (_inside)
-                {
-                    var close = Closing().Match(text);
-                    if (!close.Success) return said.ToString();
-                    Think(text[..close.Index]);
-                    _held.Clear().Append(text[(close.Index + close.Length)..]);
-                    _inside = false;
-                    _trim = !_spoke;
-                    continue;
-                }
                 var tag = Tag().Match(text);
-                if (tag.Success)
+                if (!tag.Success)
                 {
-                    said.Append(Say(text[..tag.Index]));
-                    _held.Clear().Append(text[(tag.Index + tag.Length)..]);
-                    if (tag.Value[1] == '/') _trim = !_spoke;
-                    else _inside = true;
+                    if (_depth > 0) return said.ToString();
+                    var hold = HoldFrom(text);
+                    said.Append(Say(text[..hold]));
+                    _held.Clear().Append(text[hold..]);
+                    return said.ToString();
+                }
+                var before = text[..tag.Index];
+                var closing = tag.Value[1] == '/';
+                _held.Clear().Append(text[(tag.Index + tag.Length)..]);
+                if (_depth == 0)
+                {
+                    said.Append(Say(before));
+                    if (closing) _trim = !_spoke;
+                    else _depth = 1;
                     continue;
                 }
-                var hold = HoldFrom(text);
-                said.Append(Say(text[..hold]));
-                _held.Clear().Append(text[hold..]);
-                return said.ToString();
+                _thinking.Append(before);
+                if (!closing)
+                {
+                    _depth++;
+                    continue;
+                }
+                if (--_depth > 0) continue;
+                Think(_thinking.ToString());
+                _thinking.Clear();
+                _trim = !_spoke;
             }
         }
 
@@ -90,17 +97,19 @@ public sealed partial class ThoughtGate(Func<string, Task> release)
         {
             var text = _held.ToString();
             _held.Clear();
-            if (!_inside) return Say(text);
-            Think(text);
-            _inside = false;
+            if (_depth == 0) return Say(text);
+            Think(_thinking.Append(text).ToString());
+            _thinking.Clear();
+            _depth = 0;
             return string.Empty;
         }
 
         public void Reset()
         {
             _held.Clear();
+            _thinking.Clear();
             _thoughts.Clear();
-            _inside = false;
+            _depth = 0;
             _spoke = false;
             _trim = false;
         }

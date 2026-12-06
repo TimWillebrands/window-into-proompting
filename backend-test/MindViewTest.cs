@@ -51,7 +51,7 @@ public class MindViewTest
         Assert.Equal(string.Join("\n",
             $"<happened at=\"{At(Ago(40))}\">it rains</happened>",
             $"<happened at=\"{At(Ago(30))}\">your boiler broke</happened>",
-            $"<body at=\"{At(Ago(20))}\">You&apos;re hungry.</body>",
+            $"<body at=\"{At(Ago(20))}\">You're hungry.</body>",
             $"<came-to-mind at=\"{At(Ago(10))}\">Mirjam owes you a book</came-to-mind>"), text);
     }
 
@@ -92,9 +92,9 @@ public class MindViewTest
         var mind = Mind(Enumerable.Range(0, 60).Select(i => MindEntries.Mull($"m{i}", Ago(60 - i))).Append(MindEntries.Mull("stale", Ago(13 * 60))).ToArray());
 
         Assert.Equal(MindRules.SpeechShown, MindView.Speech(mind, Room, null, null, Now).Count);
-        Assert.Equal(MindRules.MullShown, MindView.Mull(mind, Now).Single().Content.Split('\n').Length);
+        Assert.Equal(MindRules.MullShown, MindView.Mull(mind, Now).Count(m => m.Role == "assistant"));
         Assert.Equal(MindRules.LifeShown, MindView.Life(mind, null, Now).Single().Content.Split('\n').Length);
-        Assert.Equal("m59", MindView.Mull(mind, Now).Single().Content.Split('\n')[^1]);
+        Assert.Equal("m59", MindView.Mull(mind, Now).Last().Content);
         Assert.DoesNotContain(MindView.Mull(Mind(MindEntries.Mull("stale", Ago(13 * 60)), MindEntries.Mull("fresh", Ago(1))), Now), m => m.Content.Contains("stale"));
     }
 
@@ -126,7 +126,7 @@ public class MindViewTest
     }
 
     [Fact]
-    public void Life_ConsecutiveSameRoleTurnsMerge()
+    public void Life_WorldTurnsMerge_OwnTurnsStayApartWithTheTimeBetween()
     {
         var mind = Mind(
             Deed("walks", Ago(30)),
@@ -137,9 +137,11 @@ public class MindViewTest
 
         var messages = MindView.Life(mind, null, Now);
 
-        Assert.Equal(new[] { "user", "assistant", "user" }, messages.Select(m => m.Role));
+        Assert.Equal(new[] { "user", "assistant", "user", "assistant", "user" }, messages.Select(m => m.Role));
         Assert.Equal(2, messages[0].Content.Split('\n').Length);
-        Assert.Equal("{\"thought\": \"a\", \"intent\": \"x\", \"decline\": false}\n{\"thought\": \"b\", \"intent\": \"y\", \"decline\": false}", messages[1].Content);
+        Assert.Equal("{\"thought\": \"a\", \"intent\": \"x\", \"decline\": false}", messages[1].Content);
+        Assert.Equal($"<later at=\"{At(Ago(27))}\"/>", messages[2].Content);
+        Assert.Equal("{\"thought\": \"b\", \"intent\": \"y\", \"decline\": false}", messages[3].Content);
     }
 
     [Fact]
@@ -152,8 +154,10 @@ public class MindViewTest
 
         var messages = MindView.Mull(mind, Now);
 
-        Assert.Equal(new LlmChatMessage { Role = "assistant", Content = "she's late. text her\nstop waiting on people" }, messages[0]);
-        Assert.Equal("user", messages[1].Role);
+        Assert.Equal(new LlmChatMessage { Role = "assistant", Content = "she's late. text her" }, messages[0]);
+        Assert.Equal(new LlmChatMessage { Role = "user", Content = $"<later at=\"{At(Ago(20))}\"/>" }, messages[1]);
+        Assert.Equal(new LlmChatMessage { Role = "assistant", Content = "stop waiting on people" }, messages[2]);
+        Assert.Equal("user", messages[3].Role);
     }
 
     [Fact]
@@ -292,5 +296,39 @@ public class MindViewTest
 
         Assert.Equal($"- {At(Ago(20))}, did: walks over to Mirjam Hoekstra\n- {At(Ago(10))}, thought: she's late (meaning to: text her)",
             MindView.Reported(entries, Now));
+    }
+
+
+    [Fact]
+    public void Speech_LeavesOutAThoughtTheyThoughtBetterOf()
+    {
+        var declined = MindEntries.Thought("no, not now", "post about it", null, true, Ago(10));
+        var kept = MindEntries.Thought("coffee first", "walk to the café", null, false, Ago(5));
+
+        var turns = MindView.Speech(Mind(declined, kept), Room, null, null, Now);
+
+        Assert.Equal("<thought>coffee first. walk to the café</thought>", Assert.Single(turns).Text);
+    }
+
+    [Fact]
+    public void Speech_AnOwnLineNotedJustBeforeTheRoomStampedIt_IsNotShownTwice()
+    {
+        var stamped = Ago(5);
+        var line = MindEntries.Said(Room, "DM with Sam", "see you Sunday", "Sam: Sunday?", null, stamped - 40);
+        var older = MindEntries.Said(Room, "DM with Sam", "hello again", null, null, Ago(60));
+
+        var turns = MindView.Speech(Mind(older, line), Room, null, stamped, Now);
+
+        var shown = Assert.Single(turns);
+        Assert.Contains("hello again", shown.Text);
+        Assert.DoesNotContain("see you Sunday", shown.Text);
+    }
+
+    [Fact]
+    public void Views_LeaveApostrophesAndQuotesAlone_AndStillEscapeTags()
+    {
+        var mind = Mind(MindEntries.Mull("I'm \"fine\" <really> & done", Ago(5)));
+
+        Assert.Equal("<thought>I'm \"fine\" &lt;really&gt; &amp; done</thought>", MindView.Speech(mind, Room, null, null, Now).Single().Text);
     }
 }

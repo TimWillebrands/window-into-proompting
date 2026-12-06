@@ -9,6 +9,20 @@ public sealed class PersonaMindGrain(
 {
     public async Task NoteAsync(List<MindEntry> entries)
     {
+        if (Note(entries)) await state.WriteStateAsync();
+    }
+
+    public async Task<bool> SeedAsync(List<MindEntry> entries)
+    {
+        if (state.State.Seeded) return false;
+        state.State.Seeded = true;
+        Note(entries);
+        await state.WriteStateAsync();
+        return true;
+    }
+
+    private bool Note(List<MindEntry> entries)
+    {
         var mind = state.State;
         var noted = false;
         foreach (var entry in entries.Select(MindRules.Clip).OrderBy(e => e.Ts))
@@ -22,7 +36,7 @@ public sealed class PersonaMindGrain(
             if (entry.Text.Length == 0) continue;
             if (entry.Key is { Length: > 0 } key)
             {
-                if (mind.Seen.Contains(key)) continue;
+                if (entry.Ts <= mind.FoldedTo || mind.Seen.Contains(key) || mind.Entries.Any(e => e.Key == key)) continue;
                 mind.Seen.Add(key);
             }
             if (entry.Kind == MindKinds.Body)
@@ -35,15 +49,22 @@ public sealed class PersonaMindGrain(
             noted = true;
         }
         if (mind.Seen.Count > MindRules.SeenKept) mind.Seen.RemoveRange(0, mind.Seen.Count - MindRules.SeenKept);
-        if (mind.Entries.Count > MindRules.MaxEntries) mind.Entries.RemoveRange(0, mind.Entries.Count - MindRules.MaxEntries);
-        if (noted) await state.WriteStateAsync();
+        if (mind.Entries.Count > MindRules.MaxEntries)
+        {
+            var over = mind.Entries.Count - MindRules.MaxEntries;
+            mind.FoldedTo = Math.Max(mind.FoldedTo, mind.Entries[over - 1].Ts);
+            mind.Entries.RemoveRange(0, over);
+        }
+        return noted;
     }
 
     public Task<MindSnapshot> GetAsync() => Task.FromResult(MindSnapshot.Of(state.State));
 
-    public async Task FoldAsync(long upTo, string? gist)
+    public async Task FoldAsync(long upTo, string? gist, int epoch)
     {
+        if (epoch != state.State.Epoch) return;
         state.State.Entries.RemoveAll(e => e.Ts <= upTo);
+        state.State.FoldedTo = Math.Max(state.State.FoldedTo, upTo);
         if (MindRules.ClipGist(gist) is { } kept)
         {
             state.State.Gist = kept;
@@ -68,7 +89,7 @@ public sealed class PersonaMindGrain(
 
     public async Task ClearAsync()
     {
-        state.State = new MindState();
+        state.State = new MindState { Seeded = true, Epoch = state.State.Epoch + 1 };
         await state.WriteStateAsync();
     }
 }
@@ -78,7 +99,8 @@ public interface IPersonaMindGrain : IGrainWithStringKey
 {
     [Alias("NoteAsync")] Task NoteAsync(List<MindEntry> entries);
     [AlwaysInterleave, Alias("GetAsync")] Task<MindSnapshot> GetAsync();
-    [Alias("FoldAsync")] Task FoldAsync(long upTo, string? gist);
+    [Alias("SeedAsync")] Task<bool> SeedAsync(List<MindEntry> entries);
+    [Alias("FoldAsync")] Task FoldAsync(long upTo, string? gist, int epoch);
     [Alias("MulledAsync")] Task MulledAsync(long at, bool fruitless, List<string> offered);
     [Alias("ClearAsync")] Task ClearAsync();
 }

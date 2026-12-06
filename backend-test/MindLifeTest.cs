@@ -288,6 +288,7 @@ public partial class WorldLifeTest
         await DidAsync(partyId, id, name, "messenger", "dm", "to Sparky: \"meet me at the pier\"", "only Sparky can know this", 40);
         await DidAsync(partyId, id, name, "places", "walk", "walked to the Café", null, 30);
         await DidAsync(partyId, id, name, "life", "rest", "thought better of it (Ask Pieter again)", "I already asked him", 20, "messenger|open|x");
+        await DidAsync(partyId, id, name, "life", "rest", "thought better of it (Post again)", "nobody reads the board", 10, "board|post|");
         try
         {
             await TurnAsync(partyId, id);
@@ -295,10 +296,11 @@ public partial class WorldLifeTest
             var mind = await MindOf(partyId, id).GetAsync();
             var seeded = mind.Entries.Where(e => e.Kind is MindKinds.Thought or MindKinds.Deed).ToList();
             Assert.Equal(
-                new[] { "someone will know the ferry times", "posted about the ferry", "I already asked him", "thought better of it (Ask Pieter again)" },
+                new[] { "someone will know the ferry times", "posted about the ferry", "nobody reads the board", "thought better of it (Post again)" },
                 seeded.Take(4).Select(e => e.Text));
             Assert.True(seeded[2].Declined);
-            Assert.DoesNotContain(mind.Entries, e => e.Text.Contains("Sparky") || e.Text.Contains("Café"));
+            Assert.True(mind.Seeded);
+            Assert.DoesNotContain(mind.Entries, e => e.Text.Contains("Sparky") || e.Text.Contains("Café") || e.Text.Contains("Pieter") || e.Text.Contains("asked him"));
         }
         finally { Unscript(); }
     }
@@ -358,6 +360,35 @@ public partial class WorldLifeTest
             var mind = await MindOf(partyId, id).GetAsync();
             Assert.Empty(mind.Entries);
             Assert.Equal(0, mind.MulledAt);
+        }
+        finally { Unscript(); }
+    }
+
+
+    [Fact]
+    public async Task Mind_AMessageToAHumanThoughtBetterOf_KeepsItsThoughtOutOfTheFeed_AndPrivyInTheMind()
+    {
+        var (partyId, id, _) = await MindWorldAsync();
+        var player = (await _fx.GrainFactory.GetGrain<IWorldClockGrain>(partyId).ClaimPlayerAsync($"user_{Guid.NewGuid():N}", "Sparky"))!.Value;
+        await _fx.GrainFactory.GetGrain<PartyTown.World.Places.IPlacesGrain>(partyId).GetSnapshotAsync();
+        var dm = await _fx.GrainFactory.GetGrain<IPartyGrain>(partyId).GetOrCreateDirectChatAsync(player, id);
+        await _fx.GrainFactory.GetGrain<IPersonaTiesGrain>(WorldKeys.Life(partyId, id)).NoteExchangeAsync(new List<Guid> { player }, direct: true);
+        ScriptedLlm.ChooseOptionContaining = "Sparky";
+        ScriptedLlm.JsonWith = (_, user) => user.Contains("# What you've decided")
+            ? new JsonObject { ["thought"] = "what Sparky said about the boat is not mine to bring up", ["intent"] = "ask about the boat", ["decline"] = "true" }
+            : null;
+        try
+        {
+            var activity = await TurnAsync(partyId, id);
+
+            Assert.Equal("rest", activity.Action);
+            Assert.StartsWith("thought better of it", activity.Summary);
+            Assert.Null(activity.Thought);
+            var mind = await MindOf(partyId, id).GetAsync();
+            var thought = Assert.Single(mind.Entries, e => e.Kind == MindKinds.Thought);
+            Assert.True(thought.Declined);
+            Assert.Equal(MindRules.PrivyOf(dm.Id), thought.Privy);
+            Assert.Contains("boat", thought.Text);
         }
         finally { Unscript(); }
     }

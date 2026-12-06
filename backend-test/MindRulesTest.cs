@@ -169,4 +169,18 @@ public class MindRulesTest
         Assert.False(MindKinds.Own(MindKinds.Deed));
         Assert.False(MindKinds.Own(MindKinds.Recalled));
     }
+
+
+    [Fact]
+    public void Visible_ASealedEntryIsSeenByNoCall_NotEvenOneThatIsSealedToo()
+    {
+        var entry = MindEntries.Thought("only for Carol", "message Carol", MindRules.Sealed, false, 1);
+        var room = MindRules.PrivyOf(Guid.NewGuid());
+
+        Assert.False(MindRules.Visible(entry, MindRules.Sealed));
+        Assert.False(MindRules.Visible(entry, null));
+        Assert.False(MindRules.Visible(entry, room));
+        Assert.True(MindRules.Visible(entry with { Privy = room }, room));
+        Assert.True(MindRules.Visible(entry with { Privy = null }, MindRules.Sealed));
+    }
 }

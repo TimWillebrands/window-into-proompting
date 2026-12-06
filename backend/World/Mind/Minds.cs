@@ -53,6 +53,17 @@ public sealed class Minds(IGrainFactory grains, IWorldLlm llm, ILogger<Minds> lo
         catch (Exception ex) { logger.LogWarning(ex, "Noting {Count} entries in the Mind of {PersonaId} failed", entries.Length, personaId); }
     }
 
+    public async Task<bool> SeedAsync(Guid partyId, Guid personaId, IEnumerable<MindEntry> entries)
+    {
+        if (!await OnAsync(partyId)) return false;
+        try { return await Grain(partyId, personaId).SeedAsync(entries.ToList()); }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Seeding the Mind of {PersonaId} failed", personaId);
+            return false;
+        }
+    }
+
     public async Task<string?> PrivyAsync(Guid partyId, Guid chatGroupId)
     {
         if (chatGroupId == Guid.Empty) return null;
@@ -65,9 +76,9 @@ public sealed class Minds(IGrainFactory grains, IWorldLlm llm, ILogger<Minds> lo
             if (group is null) return key;
             if (group.Kind is ChatGroupKinds.Direct or ChatGroupKinds.Group)
                 group = group with { MemberIds = await Conversations.MembersAsync(grains, group) };
-            var privy = AccessRules.PrivateMembers(group, await grains.HumansAsync(partyId)) is null ? null : key;
-            _rooms[chatGroupId] = (privy, now);
-            return privy;
+            if (AccessRules.PrivateMembers(group, await grains.HumansAsync(partyId)) is null) return null;
+            _rooms[chatGroupId] = (key, now);
+            return key;
         }
         catch (Exception ex)
         {
@@ -101,13 +112,13 @@ public sealed class Minds(IGrainFactory grains, IWorldLlm llm, ILogger<Minds> lo
             var foldable = folded.Where(e => e.Privy is null).ToList();
             if (foldable.Count == 0)
             {
-                await grain.FoldAsync(upTo, null);
+                await grain.FoldAsync(upTo, null, mind.Epoch);
                 logger.LogInformation("Mind fold for {Name}: {Count} entries dropped, none to keep", self.Name, folded.Count);
                 return;
             }
             var gist = await GistAsync(self, mind.Gist, foldable, now, ct);
             if (gist is null && mind.Entries.Count < MindRules.FoldAlways) return;
-            await grain.FoldAsync(upTo, gist);
+            await grain.FoldAsync(upTo, gist, mind.Epoch);
             logger.LogInformation("Mind fold for {Name}: {Count} entries folded, gist {Length} chars", self.Name, folded.Count, gist?.Length ?? 0);
         }
         catch (Exception ex)
