@@ -391,9 +391,37 @@ public partial class WorldLifeTest : IClassFixture<WorldLifeTest.Fixture>
         public static volatile string Post = "Scripted post";
         public static readonly ConcurrentQueue<string> Prompts = new();
 
+        public sealed record Call(Guid? Persona, string System, IReadOnlyList<LlmChatMessage>? Turns, string User);
+
+        public static readonly ConcurrentQueue<Call> Calls = new();
+
+        public sealed record Judged(string State, IReadOnlyCollection<string> Questions);
+
+        public static readonly ConcurrentQueue<Judged> States = new();
+
+        private readonly Guid? _persona;
+
+        public ScriptedLlm() { }
+
+        private ScriptedLlm(Guid persona) => _persona = persona;
+
+        public IWorldLlm For(Guid personaId) => new ScriptedLlm(personaId);
+
         public static volatile Func<string, string, string?>? Text;
 
         public Task<string?> CompleteAsync(JobComplexity preferred, string system, string user, CancellationToken ct, double? temperature = null)
+        {
+            Calls.Enqueue(new Call(_persona, system, null, user));
+            return Said(system, user);
+        }
+
+        public Task<string?> CompleteAsync(JobComplexity preferred, string system, IReadOnlyList<LlmChatMessage> turns, string user, CancellationToken ct, double? temperature = null)
+        {
+            Calls.Enqueue(new Call(_persona, system, turns.ToList(), user));
+            return Said(system, user);
+        }
+
+        private static Task<string?> Said(string system, string user)
         {
             if (Text?.Invoke(system, user) is not { } said) return Task.FromResult<string?>(null);
             Prompts.Enqueue(user);
@@ -404,7 +432,20 @@ public partial class WorldLifeTest : IClassFixture<WorldLifeTest.Fixture>
 
         public static Func<string, string, JsonObject?>? JsonWith;
 
+        public Task<JsonObject?> CompleteJsonAsync(JobComplexity preferred, string system, IReadOnlyList<LlmChatMessage> turns, string user, CancellationToken ct, double? temperature = null,
+            IReadOnlyList<string>? fields = null, IReadOnlyList<string>? flags = null, Func<JsonObject, string?>? refuse = null)
+        {
+            Calls.Enqueue(new Call(_persona, system, turns.ToList(), user));
+            return Answer(system, user);
+        }
+
         public Task<JsonObject?> CompleteJsonAsync(JobComplexity preferred, string system, string user, CancellationToken ct, double? temperature = null, IReadOnlyList<string>? fields = null, IReadOnlyList<string>? flags = null, Func<JsonObject, string?>? refuse = null)
+        {
+            Calls.Enqueue(new Call(_persona, system, null, user));
+            return Answer(system, user);
+        }
+
+        private static Task<JsonObject?> Answer(string system, string user)
         {
             Prompts.Enqueue(user);
             if (JsonWith?.Invoke(system, user) is { } with) return Task.FromResult<JsonObject?>(with);
@@ -431,13 +472,13 @@ public partial class WorldLifeTest : IClassFixture<WorldLifeTest.Fixture>
 
         public Task DisposeAsync() => Cluster.DisposeAsync().AsTask();
 
-        public async Task<(Guid PartyId, Guid Denise)> CreateWorldAsync(bool withRoom = false)
+        public async Task<(Guid PartyId, Guid Denise)> CreateWorldAsync(bool withRoom = false, string name = "Denise")
         {
             var partyId = Guid.NewGuid();
             var denise = Guid.NewGuid();
             await GrainFactory.GetGrain<IPersonaRootGrain>(Guid.Empty)
-                .AddPersona(new Persona(denise, "Denise", "You are Denise.", "A hacker."));
-            var participants = new List<PartyParticipant> { new() { Id = denise, Name = "Denise", Driver = DriverKind.LLM } };
+                .AddPersona(new Persona(denise, name, $"You are {name}.", "A hacker."));
+            var participants = new List<PartyParticipant> { new() { Id = denise, Name = name, Driver = DriverKind.LLM } };
             await GrainFactory.GetGrain<IPartyRootGrain>(Guid.Empty)
                 .AddParty(new PartyInfo { Id = partyId, Name = "world", Participants = participants });
             if (withRoom)
@@ -464,12 +505,14 @@ public partial class WorldLifeTest : IClassFixture<WorldLifeTest.Fixture>
                     services.AddSingleton(Mock.Of<IStanceConsolidator>());
                     services.AddSingleton<ConsolidationService>();
                     services.AddSingleton<WorldMemory>();
-                    services.AddSingleton<ISystemOneJudge>(new MenuJudge(() => ScriptedLlm.ChooseOptionContaining, key => ScriptedLlm.Nouls?.Invoke(key)));
+                    services.AddSingleton<ISystemOneJudge>(new MenuJudge(() => ScriptedLlm.ChooseOptionContaining, key => ScriptedLlm.Nouls?.Invoke(key),
+                        (state, questions) => ScriptedLlm.States.Enqueue(new ScriptedLlm.Judged(state, questions))));
                     services.AddSingleton<IWorldApp, MessengerApp>();
                     services.AddSingleton<IWorldApp, BoardApp>();
                     services.AddSingleton<IWorldApp, DiaryApp>();
                     services.AddSingleton<IWorldApp, CalendarApp>();
                     services.AddSingleton<IWorldApp, PartyTown.World.Places.PlacesApp>();
+                    services.AddSingleton<IWorldApp, MindProbe>();
                     services.AddSingleton<PartyTown.World.Work.Workplaces>();
                     services.AddSingleton<PartyTown.World.Work.Responsibilities>();
                 });

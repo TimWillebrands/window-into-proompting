@@ -13,7 +13,8 @@ public sealed class PersonaReflexGrain(
     ISystemOneJudge judge,
     WorldMemory memory,
     ILogger<PersonaReflexGrain> logger,
-    TimeProvider? time = null)
+    TimeProvider? time = null,
+    Mind.Minds? minds = null)
     : Grain, IPersonaReflexGrain
 {
     private static readonly TimeSpan JudgeBudget = TimeSpan.FromMilliseconds(1200);
@@ -414,11 +415,20 @@ public sealed class PersonaReflexGrain(
     private void Log(Percept p, CastMember self, string action, string summary)
     {
         var app = p.Kind is PerceptKind.Direct or PerceptKind.Line ? "messenger" : "places";
-        Spawn(() => Clock.RecordAsync(new WorldActivity
+        var did = new WorldActivity
         {
             PersonaId = self.Id, PersonaName = self.Name, App = app, Action = action, Summary = summary,
             TargetId = p.RoomId, WithPersonaId = p.Kind is PerceptKind.Direct or PerceptKind.Line ? p.FromId : null,
-        }), "log");
+        };
+        Spawn(() => Clock.RecordAsync(did), "log");
+        if (minds is not null) Spawn(() => NoteDeedAsync(minds, p, did), "mind");
+    }
+
+    private async Task NoteDeedAsync(Mind.Minds minds, Percept p, WorldActivity did)
+    {
+        if (!await minds.OnAsync(Keys.Party)) return;
+        var privy = p.RoomId is { } room ? await minds.PrivyAsync(Keys.Party, room) : p.FromHuman ? Mind.LifeMind.Sealed : null;
+        await minds.NoteAsync(Keys.Party, Keys.Persona, Mind.MindEntries.Deed(did, privy));
     }
 
     private void Spawn(Func<Task> work, string what)

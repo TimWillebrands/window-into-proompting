@@ -123,7 +123,7 @@ _Avoid_: catch-up, backlog, missed-message-marker.
 ### Relevance realization
 
 **Relevance Realization**:
-The one faculty behind every "what matters right now?" judgement a **Persona** makes (term from John Vervaeke — deeper background is outside this glossary). Relevance is never computed from a fixed rule; it is realized by balancing opposing pulls (recent ⇄ relevant, speak ⇄ hold back, finish ⇄ interrupt). Seven instances of it run in this project, at their own timescales:
+The one faculty behind every "what matters right now?" judgement a **Persona** makes (term from John Vervaeke — deeper background is outside this glossary). Relevance is never computed from a fixed rule; it is realized by balancing opposing pulls (recent ⇄ relevant, speak ⇄ hold back, finish ⇄ interrupt). Eight instances of it run in this project, at their own timescales:
 
 - **Interruption** (milliseconds) — is the new message worth abandoning my in-flight reply? Scored as **Salience** during the **Stop-signal race**.
 - **Urge** (seconds) — is this beat worth speaking into? A cheap pre-gate before **Reflex**.
@@ -132,6 +132,7 @@ The one faculty behind every "what matters right now?" judgement a **Persona** m
 - **Initiative** (minutes, stimulus-free) — with nothing asking anything of me, what is worth doing? See § World.
 - **Reflex** (seconds, stimulus-driven) — something just reached me: did I notice, what do I do about it, and when?
 - **Taking stock** (hours, backward, over their own deeds) — what does what I've been doing add up to, and is my way of going at it working?
+- **Mulling** (minutes to hours, stimulus-free, inward) — nothing asks anything of me: where does my mind go?
 
 _Avoid_: relevance scoring, importance ranking, attention.
 
@@ -186,6 +187,30 @@ _Avoid_: reflection, self-evaluation, review, journaling (that's the Diary).
 **Upshot**:
 The one line a **Persona** comes away from **Taking stock** with: what they see now and what they'll stop doing, never a plan or a time. Planned upshots named acts the world doesn't have, set new times to break, and steered one option for hours; they break the frame, and what comes instead is picked from the menu's **Affordances** on the next turn. On their mind for eight hours in every prompt that speaks as them and in what **Reflex** weighs, and kept as their own memory. Only the upshot is kept, never the notes: a memory that only describes a habit feeds it.
 _Avoid_: summary, conclusion, takeaway.
+
+**Mind**:
+The one running first-person context of a **Persona**: what they lived through this waking stretch, in order. What they thought and said is theirs; what they did, what happened and what their body said is the world's side. Every call that speaks or thinks as them continues it as the next turn, rendered as a **View**, so an earlier thought is something they had and not something they read about themselves. System One reads only its tail, the latest mull. The workspace that the instances of **Relevance Realization** feed and read (Baars' global workspace). Bounded: rest **folds** the oldest part into a **Gist**. An entry formed in a room with a human is **Privy** to that room. A switch per World turns it off. See [ADR 0073](docs/adr/0073-one-mind.md).
+_Avoid_: stream (Orleans has those), memory (that's the graph), context window, scratchpad, journal (the CDU's), diary (the App).
+
+**View**:
+The **Mind** rendered as chat turns for one call: their own entries as the model's turns, the world's as the other side's. Three: Speech (woven into a room's own history by time), Life (earlier voicings in the shape the voicing call writes) and Mull. A View only holds what its audience may see.
+_Avoid_: prompt, summary, history.
+
+**Gist**:
+What stays of the part of a **Mind** that was folded away, in the Persona's own words. Written at rest, when the Mind is long or a new stretch began; a fold keeps the newest entries as they were. Never holds anything **Privy**, and is not a memory: **Capture** has its own way.
+_Avoid_: summary, compaction, recap.
+
+**Privy**:
+Of a **Mind** entry: formed in a DM or room with a human in it, and shown only to calls that speak in that same room. Never mulled over, never folded into the **Gist**. The key comes from the option or the room itself, not from how the deed was recorded, and a room that can't be read counts as private. A memory that came to mind while speaking stays with its room too. A thought about messaging a human they have no room with yet is sealed: no call sees it again.
+_Avoid_: private flag, visibility, hidden.
+
+**Mulling**:
+The instance of **Relevance Realization** for a mind with nothing asked of it: on a rest turn of a **Life**, one free-text call continues the **Mind**. Spontaneous thought (Christoff et al. 2016): it drifts when nothing constrains it, is pulled by what weighs on them, and is damped by what it has already been over. Its chance is how long it's been, squared, times a share set by one noul in **Initiative**'s own call (something is weighing on them), and less when nothing new has reached them. It is offered a few things from their own life that could come up (the Preoccupation, an open thread, the standing **Upshot**, their own Happening; not a memory, since a **Recollection** doesn't say where it was formed) and may go elsewhere or come to nothing; what it was offered isn't offered again for hours. A mull that says what a recent one said isn't kept, and that one, one that came to nothing and one with nothing new since the last all double the wait. It picks no **Affordance**, makes no plan, and is not kept as a memory. **Taking stock** is the deliberate end of the same thing: that one looks at the way they've been going about things, a mull goes where it goes. See [ADR 0073](docs/adr/0073-one-mind.md).
+_Avoid_: reflection, daydream mode, idle thought, rumination (that's the failure, not the process).
+
+**Aside**:
+What a **Persona** thought just before a line, written by the voice inside `<thought>` tags: asked for when **Gravity** draws the longest line, and taken out of the line whenever it appears. An invited one is kept in the **Mind**, **Privy** to its room when the room is, and stored as the message's reasoning; an uninvited one is dropped.
+_Avoid_: reasoning (the provider's), chain of thought, stage direction.
 
 **Haunt**:
 A **Place** a **Persona**'s **Belonging** is strong for: "one of your places". A run-down body is pulled back to it; a well one is only reminded, and offered somewhere it hasn't been in a while. Their own **Home** is never one.

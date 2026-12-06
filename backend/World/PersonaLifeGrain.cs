@@ -5,6 +5,7 @@ using PartyTown.Grains.Generation;
 using PartyTown.Model;
 using PartyTown.Services.SystemOne;
 using PartyTown.World.Apps;
+using PartyTown.World.Mind;
 using PartyTown.World.Self;
 
 namespace PartyTown.World;
@@ -19,7 +20,8 @@ public sealed class PersonaLifeGrain(
     Work.Responsibilities? responsibilities = null,
     Desires.DesireReview? desireReview = null,
     Reflex.ReflexGate? reflex = null,
-    ThreadReview? threadReview = null)
+    ThreadReview? threadReview = null,
+    Minds? minds = null)
     : Grain, IPersonaLifeGrain
 {
     private const int MaxOptions = 10;
@@ -33,7 +35,7 @@ public sealed class PersonaLifeGrain(
     private readonly Dictionary<Guid, (string Signature, long ArrivedAt)> _felt = new();
     private Places.PlaceFit? _fit;
     private int _company = SelfMath.Alone;
-    private const string IntentShape = """{"thought": "<one sentence, first person, what's on your mind>", "intent": "<what exactly you want to say or do, concrete, 1-2 sentences: the substance, not how to word it (no length, language or words to avoid)>", "decline": <true if you wouldn't actually do this after all, else false>}""";
+    private CastMember? _self;
 
     public async Task<WorldActivity> LiveAsync(string? nudge)
     {
@@ -47,12 +49,13 @@ public sealed class PersonaLifeGrain(
             await GrainFactory.GetGrain<IWorldClockGrain>(partyId).RecordAsync(activity);
             (activity, _) = await LiveCoreAsync($"You just {activity.Summary}. Now that it's in front of you, what do you do?", turnCts.Token, lookedAlready: true);
         }
-        if (activity.Action is "rest" or "diary" or "nap")
+        if (activity.Action is "rest" or Mulling.Action or "diary" or "nap")
         {
             _ = ReviewAtRestAsync(partyId, personaId, wrote: activity.Action == "diary");
             try { await GrainFactory.GetGrain<IPersonaSelfGrain>(WorldKeys.Life(partyId, personaId)).RechargeAsync(SelfMath.RestRecharge(_company)); }
             catch (Exception ex) { logger.LogDebug(ex, "Recharge failed for {Persona}", personaId); }
         }
+        if (minds is not null && _self is { } me) _ = minds.TidyAsync(partyId, me, LifeMind.AtRest(activity.Action));
         return activity;
     }
 
@@ -78,6 +81,7 @@ public sealed class PersonaLifeGrain(
         var self = cast.FirstOrDefault(c => c.Id == personaId && c.DefaultDriver == DriverKind.LLM);
         if (self is null)
             return (Activity(personaId, "?", "life", "error", "is not an LLM-driven participant here"), false);
+        _self = self;
 
         var clock = GrainFactory.GetGrain<IWorldClockGrain>(partyId);
         var wants = await WantsAsync(partyId, personaId);
@@ -86,8 +90,10 @@ public sealed class PersonaLifeGrain(
         var now = DateTimeOffset.UtcNow;
         var snapshot = await SnapshotAsync(partyId);
         var me = snapshot?.Bodies.FirstOrDefault(b => b.ParticipantId == personaId);
-        var happenings = (await clock.GetActivitiesAsync(4, Narrator.PersonaId))
+        var lingering = (await clock.GetActivitiesAsync(4, Narrator.PersonaId))
             .Where(a => a.Action == "happening" && now - DateTimeOffset.FromUnixTimeMilliseconds(a.Ts) < HappeningRules.Lingers)
+            .ToList();
+        var happenings = lingering
             .Select(a => HappeningRules.Relate(a, me, snapshot?.Places ?? new List<Places.Place>(), personaId))
             .ToList();
         var own = await clock.GetActivitiesAsync(SecondThoughts.Memory, personaId);
@@ -95,6 +101,7 @@ public sealed class PersonaLifeGrain(
         var onShift = await OnShiftAsync(partyId, personaId);
         var distress = reserves is { } lived ? Bio.Distress(lived) : null;
         var mine = await SelfStateAsync(partyId, personaId);
+        var mind = await MindAsync(partyId, personaId, reserves, lingering.Zip(happenings), mine, own, now);
         var deeds = TakingStock.Since(own, mine?.StockAt ?? 0, now);
         var ripe = TakingStock.Ripeness(mine, deeds, now);
         var ctx = new LifeContext(
@@ -157,6 +164,9 @@ public sealed class PersonaLifeGrain(
         sb.AppendLine();
         sb.AppendLine("# On your mind");
         sb.AppendLine(memories.Count == 0 ? "(nothing in particular)" : string.Join("\n", memories.Take(3).Select(m => $"- {m.Snippet}")));
+        var tailAt = sb.Length;
+        if (mind is not null && MindView.Tail(mind, ctx.Now) is { } tail) sb.AppendLine($"\n{tail}");
+        var tailLength = sb.Length - tailAt;
         var notesAt = sb.Length;
         if (TakingStock.Notes(mine, own, ctx.Now) is { } notes) sb.AppendLine($"\n{notes}");
         var notesLength = sb.Length - notesAt;
@@ -166,15 +176,18 @@ public sealed class PersonaLifeGrain(
             sb.AppendLine("\n# Where you stand");
             sb.AppendLine(string.Join("\n", stances.Select(s => $"- {s}")));
         }
+        var recentAt = sb.Length;
         sb.AppendLine("\n# What you did recently");
         sb.AppendLine(ctx.RecentOwn.Count == 0
             ? "(nothing yet today)"
             : string.Join("\n", ctx.RecentOwn.Take(5).Select(a => $"- {WorldStream.Ago(a.Ts, ctx.Now)}: {a.Action} {a.Summary}")));
+        var recentLength = sb.Length - recentAt;
         sb.AppendLine("\n# The world right now");
         foreach (var p in perceptions)
             sb.AppendLine($"## {p.Title}\n{p.Block}\n");
         var world = sb.ToString();
         var lookingBack = world.Remove(notesAt, notesLength);
+        var voicedWorld = mind is null ? world : world.Remove(recentAt, recentLength).Remove(tailAt, tailLength);
         sb.AppendLine("# Options");
         string Read(Affordance a) => Skills.SkillRules.Toward(Desires.DesireRules.Toward(a.Label, ctx.WantAbout(a.TargetId)), Skills.SkillRules.Match(skills, a.Label));
         for (var i = 0; i < options.Count; i++)
@@ -191,6 +204,8 @@ public sealed class PersonaLifeGrain(
         };
         if (!lookedAlready) questions[Desires.Lack.Key] = Desires.Lack.Question(self.Name);
         if (mayStock) questions[Grip.Key] = Grip.Question(self.Name);
+        var mayMull = mind is not null && Mulling.May(lookedAlready, nudge, me?.Asleep == true);
+        if (mayMull) questions[Mulling.Key] = Mulling.Question(self.Name);
         var here = me is { IsWalking: false, Asleep: false } ? snapshot?.Places.FirstOrDefault(p => p.Id == me.PlaceId && p.Kind != Places.PlaceKinds.Locale) : null;
         var look = here is null ? null : Places.ArenaFit.Signature(here, now.ToUnixTimeMilliseconds());
         var lastTook = here is null ? default : _felt.GetValueOrDefault(here.Id);
@@ -215,42 +230,68 @@ public sealed class PersonaLifeGrain(
             var drawn = Random.Shared.NextDouble() < chance;
             if (chance >= TakingStock.Logged)
                 logger.LogInformation("Stock {Persona} grip={Grip:F2} ripe={Ripe:F2} chance={Chance:F2}{Drawn}", self.Name, grip, ripe, chance, drawn ? " → taking stock" : string.Empty);
-            if (drawn && await TakeStockAsync(partyId, self, mine, TakingStock.Material(lookingBack, deeds, options.Select(Read), rest, now), ct) is { } stocked)
+            if (drawn && await TakeStockAsync(partyId, self, mine, TakingStock.Material(lookingBack, deeds, options.Select(Read), rest, now), mind is not null, ct) is { } stocked)
                 return (stocked, false);
         }
         answers.Damp("next", key => int.TryParse(key, out var i) && i >= 1 && i <= options.Count ? Left(options[i - 1]) : 1);
         var choice = int.TryParse(answers.SampleChoice("next", ChoiceTemperature), out var c) ? c : 0;
         if (choice < 1 || choice > options.Count)
+        {
+            if (mayMull && mind is not null && await MullAsync(partyId, self, mind, answers, mine,
+                    here is null ? null : Places.PlacesGrain.AtName(here, personaId), now, ct) is { } mulled)
+                return (mulled, false);
             return (Activity(personaId, self.Name, "life", "rest", "is taking it easy"), false);
-
-        if (options[choice - 1].Look)
-            return await ActOnAsync(personaId, self, ctx, options[choice - 1], options[choice - 1].Label, null, ct);
+        }
 
         var decided = options[choice - 1];
+        var audience = mind is null ? null : await AudienceAsync(partyId, personaId, decided, threads);
+        if (decided.Look)
+            return await ActOnAsync(personaId, self, ctx, decided, decided.Label, null, mind is not null, audience, ct);
+
         var where = perceptions.FirstOrDefault(p => p.AppId == decided.AppId)?.Title ?? decided.AppId;
         var knack = Skills.SkillRules.Render(Skills.SkillRules.Match(skills, decided.Label));
-        var voiced = await llm.For(personaId).CompleteJsonAsync(JobComplexity.General,
-            $"{WorldLlm.Identity(self)}\n\nYou've decided what to do next. Say what's on your mind and what exactly you'll do: only this one thing, in {where}, nothing from elsewhere.\n{LifeChoice.DeclineCue}\nOutput ONLY JSON: {IntentShape}",
-            $"{world}\n{knack}# What you've decided\n{decided.Label} ({where})", ct, 0.8, ["thought", "intent"], ["decline"], LifeChoice.Refuse);
+        var voicing = LifeChoice.Voicing(WorldLlm.Identity(self), where);
+        var asked = $"{voicedWorld}\n{knack}# What you've decided\n{decided.Label} ({where})";
+        var voiced = mind is null
+            ? await llm.For(personaId).CompleteJsonAsync(JobComplexity.General, voicing, asked, ct, 0.8, ["thought", "intent"], ["decline"], LifeChoice.Refuse)
+            : await llm.For(personaId).CompleteJsonAsync(JobComplexity.General, voicing, MindView.Life(mind, audience, now), asked, ct, 0.8, ["thought", "intent"], ["decline"], LifeChoice.Refuse);
         var thought = voiced?["thought"]?.ToString();
         var intent = voiced?["intent"]?.ToString() ?? string.Empty;
         if (LifeChoice.Declined(voiced))
         {
             var day = now.ToLocalTime().Date;
             var ateToday = own.Any(a => a.Action == "eat" && DateTimeOffset.FromUnixTimeMilliseconds(a.Ts).LocalDateTime.Date == day);
+            WorldActivity declined;
+            var shown = audience is null ? thought : null;
             if (decided.Meets == Bio.Food && !ateToday)
             {
-                logger.LogInformation("Food declined {Persona}: {Label} | {Reason}", self.Name, decided.Label, thought);
-                return (Activity(personaId, self.Name, "life", "rest", $"thought better of it ({decided.Label})", thought), false);
+                logger.LogInformation("Food declined {Persona}: {Label} | {Reason}", self.Name, decided.Label, shown);
+                declined = Activity(personaId, self.Name, "life", "rest", $"thought better of it ({decided.Label})", shown);
             }
-            logger.LogInformation("Life {Persona} ✗ {Label} | {Thought}", self.Name, decided.Label, thought);
-            return (Activity(personaId, self.Name, "life", "rest", $"thought better of it ({decided.Label})", thought, affordance: decided.Key), false);
+            else
+            {
+                logger.LogInformation("Life {Persona} ✗ {Label} | {Thought}", self.Name, decided.Label, shown);
+                declined = Activity(personaId, self.Name, "life", "rest", $"thought better of it ({decided.Label})", shown, affordance: decided.Key);
+            }
+            if (mind is not null)
+                await NoteAsync(partyId, personaId, Thought(thought, intent, audience, true, decided, threads, declined.Ts - 1), MindEntries.Deed(declined, audience));
+            return (declined, false);
         }
 
-        return await ActOnAsync(personaId, self, ctx, decided, intent, thought, ct);
+        if (mind is not null) await NoteAsync(partyId, personaId, Thought(thought, intent, audience, false, decided, threads, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+        return await ActOnAsync(personaId, self, ctx, decided, intent, thought, mind is not null, audience, ct);
     }
 
     private async Task<(WorldActivity Activity, bool Looked)> ActOnAsync(
+        Guid personaId, CastMember self, LifeContext ctx, Affordance picked, string intent, string? thought, bool minded, string? privy, CancellationToken ct)
+    {
+        var (activity, looked) = await ActAsync(personaId, self, ctx, picked, intent, thought, ct);
+        if (privy is not null && activity.Action is "fizzle" or "error") activity = activity with { Thought = null };
+        if (minded) await NoteAsync(ctx.PartyId, personaId, MindEntries.Deed(activity, await DeedPrivyAsync(ctx, activity, privy)));
+        return (activity, looked);
+    }
+
+    private async Task<(WorldActivity Activity, bool Looked)> ActAsync(
         Guid personaId, CastMember self, LifeContext ctx, Affordance picked, string intent, string? thought, CancellationToken ct)
     {
         var app = apps.First(a => a.Id == picked.AppId);
@@ -270,7 +311,121 @@ public sealed class PersonaLifeGrain(
         }
     }
 
-    private async Task<WorldActivity?> TakeStockAsync(Guid partyId, CastMember self, SelfState? mine, string material, CancellationToken ct)
+    private static MindEntry Thought(string? thought, string intent, string? privy, bool declined, Affordance decided, IReadOnlyList<ChatGroupInfo> threads, long at)
+        => MindEntries.Thought(thought ?? string.Empty, string.IsNullOrWhiteSpace(intent) ? null : intent, privy, declined, at,
+            decided.TargetId is { } target && threads.Any(t => t.Id == target) ? target : null);
+
+    private async Task NoteAsync(Guid partyId, Guid personaId, params MindEntry[] entries)
+    {
+        if (minds is null) return;
+        try { await minds.NoteAsync(partyId, personaId, entries); }
+        catch (Exception ex) { logger.LogWarning(ex, "Mind note failed for {Persona}", personaId); }
+    }
+
+    private async Task<MindSnapshot?> MindAsync(Guid partyId, Guid personaId, Reserves? reserves, IEnumerable<(WorldActivity Raw, Happening Seen)> happenings,
+        SelfState? mine, IReadOnlyList<WorldActivity> own, DateTimeOffset now)
+    {
+        if (minds is null) return null;
+        try
+        {
+            if (!await minds.OnAsync(partyId)) return null;
+            var reached = new List<MindEntry>();
+            if (reserves is { } body) reached.Add(LifeMind.Body(Bio.Lines(body, now), now.ToUnixTimeMilliseconds()));
+            reached.AddRange(LifeMind.World(happenings));
+            if (LifeMind.Lived(mine, now) is { } lived) reached.Add(lived);
+            await minds.NoteAsync(partyId, personaId, reached.ToArray());
+            if (await minds.ReadAsync(partyId, personaId) is not { } mind) return null;
+            if (mind.Seeded) return mind;
+            var seed = LifeMind.Seed(own);
+            if (!await minds.SeedAsync(partyId, personaId, seed)) return mind;
+            logger.LogInformation("Mind of {Persona} seeded with {Count} entries", personaId, seed.Count);
+            return LifeMind.With(mind, seed) with { Seeded = true };
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Mind unavailable for {Persona} this turn", personaId);
+            return null;
+        }
+    }
+
+    private async Task<string?> AudienceAsync(Guid partyId, Guid personaId, Affordance option, IReadOnlyList<ChatGroupInfo> threads)
+    {
+        if (minds is null) return null;
+        try
+        {
+            if (option.TargetId is { } room && threads.Any(t => t.Id == room)) return await minds.PrivyAsync(partyId, room);
+            if (option.AppId != LifeMind.Messenger) return null;
+            var people = option.With is { Count: > 0 } with ? with.ToList() : option.TargetId is { } person ? new List<Guid> { person } : new List<Guid>();
+            if (people.Count == 0) return null;
+            if (people.Count == 1 && threads.FirstOrDefault(t => t.Kind == ChatGroupKinds.Direct && t.MemberIds?.Contains(personaId) == true && t.MemberIds.Contains(people[0])) is { } dm)
+                return await minds.PrivyAsync(partyId, dm.Id);
+            var humans = await GrainFactory.HumansAsync(partyId);
+            return people.Any(humans.Contains) ? LifeMind.Sealed : null;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Privacy of {Label} unknown; treating it as private", option.Label);
+            return LifeMind.Sealed;
+        }
+    }
+
+    private async Task<string?> DeedPrivyAsync(LifeContext ctx, WorldActivity activity, string? privy)
+    {
+        if (minds is null || activity.TargetId is not { } room) return privy;
+        if (activity.App != LifeMind.Messenger && ctx.Threads.All(t => t.Id != room)) return privy;
+        return await minds.PrivyAsync(ctx.PartyId, room) ?? privy;
+    }
+
+    private async Task<WorldActivity?> MullAsync(Guid partyId, CastMember self, MindSnapshot mind, SystemOneAnswers answers,
+        SelfState? mine, string? where, DateTimeOffset now, CancellationToken ct)
+    {
+        if (minds is null) return null;
+        var weighing = answers.Nouls.TryGetValue(Mulling.Key, out var w) ? w : Mulling.NoView;
+        var ripe = Mulling.Ripeness(mind, now);
+        var fresh = Mulling.Fresh(mind);
+        var chance = Mulling.Chance(ripe, weighing, fresh);
+        var drawn = Random.Shared.NextDouble() < chance;
+        if (chance >= Mulling.Logged)
+            logger.LogInformation("Mull {Persona} weighing={Weighing:F2} ripe={Ripe:F2}{Stale} chance={Chance:F2}{Drawn}", self.Name, weighing, ripe,
+                fresh ? string.Empty : " nothing new", chance, drawn ? " → mulling" : string.Empty);
+        if (!drawn) return null;
+        try
+        {
+            var offers = Mulling.Offers(mine, mind, now);
+            var offered = offers.Select(o => o.Key).ToList();
+            string? text = null;
+            try
+            {
+                using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                budget.CancelAfter(Mulling.Budget);
+                text = Mulling.Read(await llm.For(self.Id).CompleteAsync(JobComplexity.CharacterThoughts,
+                    Mulling.Brief(WorldLlm.Identity(self)), MindView.Mull(mind, now), Mulling.Ask(now, where, offers), budget.Token, Mulling.Temperature));
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Mulling failed for {Persona}", self.Name);
+                if (ct.IsCancellationRequested) return null;
+            }
+            var at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (text is null || Mulling.Same(text, Mulling.Earlier(mind)))
+            {
+                logger.LogInformation("Mull {Persona}: {Outcome}", self.Name, text is null ? "came to nothing" : $"went over the same again ({text})");
+                await minds.MulledAsync(partyId, self.Id, at, true, offered);
+                return null;
+            }
+            await NoteAsync(partyId, self.Id, MindEntries.Mull(text, at));
+            await minds.MulledAsync(partyId, self.Id, at, !fresh, offered);
+            logger.LogInformation("Mull {Persona}: {Text}", self.Name, text);
+            return Activity(self.Id, self.Name, "life", Mulling.Action, Mulling.Summary, text);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Mull lost for {Persona}", self.Name);
+            return null;
+        }
+    }
+
+    private async Task<WorldActivity?> TakeStockAsync(Guid partyId, CastMember self, SelfState? mine, string material, bool minded, CancellationToken ct)
     {
         try
         {
@@ -285,6 +440,7 @@ public sealed class PersonaLifeGrain(
             var stock = TakingStock.Against(read, mine, now, judged, like);
             await GrainFactory.GetGrain<IPersonaSelfGrain>(WorldKeys.Life(partyId, self.Id)).TakeStockAsync(stock.Notes, stock.Upshot, stock.Again);
             var activity = Activity(self.Id, self.Name, "life", TakingStock.Action, TakingStock.Summary, stock.Upshot);
+            if (minded && stock.Upshot is { } noted) await NoteAsync(partyId, self.Id, MindEntries.Stock(noted, activity.Ts));
             if (stock.Upshot is { } upshot)
                 _ = memory.CaptureAsync(new Services.Memory.Moment(partyId, Services.Memory.MomentSources.Stock, activity.Id,
                     new List<Services.Memory.MomentLine> { new(self.Id, TakingStock.Remembered(upshot), activity.Ts) }, 0,
@@ -490,6 +646,11 @@ public interface IPersonaLifeGrain : IGrainWithStringKey
 public static class LifeChoice
 {
     public const string DeclineCue = "If, being who you are right now, you wouldn't actually do this after all, set decline to true and say why in thought.";
+
+    public const string Shape = """{"thought": "<one sentence, first person, what's on your mind>", "intent": "<what exactly you want to say or do, concrete, 1-2 sentences: the substance, not how to word it (no length, language or words to avoid)>", "decline": <true if you wouldn't actually do this after all, else false>}""";
+
+    public static string Voicing(string identity, string where)
+        => $"{identity}\n\nYou've decided what to do next. Say what's on your mind and what exactly you'll do: only this one thing, in {where}, nothing from elsewhere.\n{DeclineCue}\nOutput ONLY JSON: {Shape}";
 
     public static bool Declined(System.Text.Json.Nodes.JsonObject? voiced)
         => string.Equals(voiced?["decline"]?.ToString(), "true", StringComparison.OrdinalIgnoreCase);

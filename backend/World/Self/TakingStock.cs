@@ -61,7 +61,7 @@ public static partial class TakingStock
         => !lookedAlready && string.IsNullOrWhiteSpace(nudge) && distress is null && ripe > 0 && !seated.Any(a => a.Priority >= Pressing && a.Meets is null);
 
     public static bool Counts(WorldActivity a)
-        => a.Action is not ("fizzle" or "error" or Desires.Lack.Action or OwnHappenings.Action or Action);
+        => a.Action is not ("fizzle" or "error" or Desires.Lack.Action or OwnHappenings.Action or Action or Mind.Mulling.Action);
 
     public static long From(long stockAt, DateTimeOffset now)
         => stockAt > 0 ? stockAt : (now - Day).ToUnixTimeMilliseconds();

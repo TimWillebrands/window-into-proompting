@@ -1,7 +1,9 @@
 # RFC: what a Persona thought today stays with them (was: the Stream)
 
-> Status: signed by the council (three of three seated, round 3). Awaiting the author's decision; if accepted it
-> becomes ADR 0053.
+> Status: superseded by [ADR 0073](../adr/0073-one-mind.md), 2026-12-06. The author took up the first draft, the
+> conversation this council rejected, and built it as the Mind; the slices below were not built. Kept for the
+> council's objections, which ADR 0073 answers one by one.
+> Was: signed by the council (three of three seated, round 3), awaiting the author's decision.
 > Builds on ADR 0018 (Initiative), 0019 (System One; its 2026-11 amendment lets System Two decline), 0026 and 0043
 > (Desires, Promises), 0050 (own tempo, second thoughts) and 0052 (what the World says closes a thread).
 > Vocabulary in `CONTEXT.md`.

@@ -1,9 +1,11 @@
 using System.Runtime.CompilerServices;
+using Microsoft.Extensions.Logging;
 using Moq;
 using PartyTown.Grains.Generation;
 using PartyTown.Model;
 using PartyTown.Services.ResponsePipeline;
 using PartyTown.Services.Streaming;
+using PartyTown.World.Mind;
 
 namespace BackendTest;
 
@@ -620,5 +622,218 @@ public class SpeakingSessionTest
             repair: new RepairHint(7, "Mira", "wait, it's cancelled"));
 
         Assert.Contains("Just before you spoke, Mira said: \"wait, it's cancelled\". You hadn't seen it when you wrote your last line; pick it up if that's natural.", getJob()!.Messages[^1].Content);
+    }
+
+    private static (Mock<ILlmEndpointGrain> endpoint, Func<LlmGenerationJob?> getJob) Scripted(string content)
+    {
+        LlmGenerationJob? captured = null;
+        var endpoint = new Mock<ILlmEndpointGrain>();
+        endpoint
+            .Setup(e => e.GenerateAsync(It.IsAny<LlmGenerationJob>(), It.IsAny<CancellationToken>()))
+            .Returns<LlmGenerationJob, CancellationToken>((job, ct) =>
+            {
+                captured = job;
+                return Emit(new[] { new LlmGenerationEvent(LlmGenerationEvent.ContentChunk, content) }, ct);
+            });
+        return (endpoint, () => captured);
+    }
+
+    private sealed class Heard : ILogger
+    {
+        public readonly List<string> Lines = new();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Lines.Add($"{logLevel}: {formatter(state, exception)}");
+    }
+
+    private static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
+
+    private static long Ago(double minutes) => Now.AddMinutes(-minutes).ToUnixTimeMilliseconds();
+
+    private static readonly MindTurn[] SomeMind = { new(Ago(30), true, "<thought>quiet day</thought>") };
+
+    [Fact]
+    public async Task GenerateResponseOnlyAsync_WithMindTurns_TheMessagesAreTheWovenSequence()
+    {
+        var (endpoint, getJob) = CapturingEndpoint();
+        var vlad = MakeParticipant("Vlad");
+        var sanne = new ParticipantView(Guid.NewGuid(), "Sanne", DriverKind.User);
+        var session = new SpeakingSession(RouterFor(endpoint).Object, new[] { AsView(vlad), sanne });
+        var history = new[]
+        {
+            new ChatMessage { MessageId = 1, SenderId = sanne.Id, SenderType = "user", Content = "how was the market?", SendAt = Ago(20) },
+            new ChatMessage { MessageId = 2, SenderId = vlad.Id, SenderType = "assistant", Content = "busy", SendAt = Ago(10) },
+            new ChatMessage { MessageId = 3, SenderId = sanne.Id, SenderType = "user", Content = "and the fish?", SendAt = Ago(5) },
+        };
+        var turns = new[]
+        {
+            new MindTurn(Ago(30), false, "<did at=\"x\">walks to the market</did>"),
+            new MindTurn(Ago(12), true, "<thought>don&apos;t mention the fish</thought>"),
+            new MindTurn(Ago(7), false, "<came-to-mind at=\"y\">the fish was off</came-to-mind>"),
+            new MindTurn(Ago(1), true, "<thought>she knows</thought>"),
+        };
+
+        await session.GenerateResponseOnlyAsync(vlad, history, (_, _, _) => Task.CompletedTask, CancellationToken.None, mind: turns);
+
+        var messages = getJob()!.Messages;
+        Assert.Equal(new[] { "system", "user", "user", "assistant", "user", "user", "assistant", "system" }, messages.Select(m => m.Role));
+        Assert.Equal("<did at=\"x\">walks to the market</did>", messages[1].Content);
+        Assert.Contains("how was the market?", messages[2].Content);
+        Assert.Equal("<thought>don&apos;t mention the fish</thought>\nbusy", messages[3].Content);
+        Assert.Equal(vlad.Id.ToString(), messages[3].Name);
+        Assert.Equal("<came-to-mind at=\"y\">the fish was off</came-to-mind>", messages[4].Content);
+        Assert.Contains("and the fish?", messages[5].Content);
+        Assert.Equal("<thought>she knows</thought>", messages[6].Content);
+    }
+
+    [Theory]
+    [InlineData(1.0, true, true)]
+    [InlineData(null, true, false)]
+    [InlineData(1.0, false, false)]
+    public async Task GenerateResponseOnlyAsync_TheMindsThreeGuidanceCases(double? gravity, bool withMind, bool invited)
+    {
+        var (endpoint, getJob) = CapturingEndpoint();
+        var persona = MakeParticipant("Vlad");
+        var session = new SpeakingSession(RouterFor(endpoint).Object, new ParticipantView[] { AsView(persona) });
+
+        await session.GenerateResponseOnlyAsync(persona, [], (_, _, _) => Task.CompletedTask, CancellationToken.None,
+            gravity: gravity, mind: withMind ? SomeMind : Array.Empty<MindTurn>());
+
+        var guidance = getJob()!.Messages[^1].Content;
+        Assert.Equal(withMind, guidance.Contains(MindSpeech.InTheirHead));
+        Assert.Equal(invited, guidance.Contains(MindSpeech.MayThinkFirst(false)));
+        Assert.Equal(withMind && !invited, guidance.Contains(MindSpeech.LineOnly));
+        if (withMind) Assert.EndsWith(invited ? MindSpeech.MayThinkFirst(false) : MindSpeech.LineOnly, guidance);
+    }
+
+    [Fact]
+    public async Task GenerateResponseOnlyAsync_AnInvitedThought_IsTheAside_AndNotInTheMessage()
+    {
+        var (endpoint, _) = Scripted("<thought>she means it, I think</thought>\n\nThen I'm in.");
+        var persona = MakeParticipant("Vlad");
+        var session = new SpeakingSession(RouterFor(endpoint).Object, new ParticipantView[] { AsView(persona) });
+
+        var result = await session.GenerateResponseOnlyAsync(persona, [], (_, _, _) => Task.CompletedTask, CancellationToken.None,
+            gravity: 1.0, mind: SomeMind);
+
+        Assert.Equal(UtteranceRhythm.Length.Full, result.Length);
+        Assert.Equal("she means it, I think", result.Aside);
+        Assert.Equal("she means it, I think", result.Reasoning);
+        Assert.Equal("Then I'm in.", result.Message);
+    }
+
+    [Fact]
+    public async Task GenerateResponseOnlyAsync_AnUninvitedThought_IsDroppedAndLogged()
+    {
+        var (endpoint, _) = Scripted("<thought>she means it</thought>Then I'm in.");
+        var persona = MakeParticipant("Vlad");
+        var log = new Heard();
+        var session = new SpeakingSession(RouterFor(endpoint).Object, new ParticipantView[] { AsView(persona) }, log);
+
+        var result = await session.GenerateResponseOnlyAsync(persona, [], (_, _, _) => Task.CompletedTask, CancellationToken.None,
+            mind: SomeMind);
+
+        Assert.Null(result.Aside);
+        Assert.Equal(string.Empty, result.Reasoning);
+        Assert.Equal("Then I'm in.", result.Message);
+        Assert.Contains(log.Lines, l => l.StartsWith("Information: Aside Vlad uninvited, dropped", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task GenerateResponseOnlyAsync_AThoughtThenAPass_IsAPass()
+    {
+        var (endpoint, _) = Scripted("<thought>not my fight</thought> (pass)");
+        var persona = MakeParticipant("Vlad");
+        var session = new SpeakingSession(RouterFor(endpoint).Object, new ParticipantView[] { AsView(persona) });
+
+        var result = await session.GenerateResponseOnlyAsync(persona, [], (_, _, _) => Task.CompletedTask, CancellationToken.None,
+            pass: Passing.Cue, mind: SomeMind);
+
+        Assert.True(result.Passed);
+        Assert.Null(result.Message);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task GenerateResponseOnlyAsync_AnIntentThatIsTheirOwnLastThought_IsNotSaidAgain(bool theirs, bool said)
+    {
+        var (endpoint, getJob) = CapturingEndpoint();
+        var persona = MakeParticipant("Mara");
+        var session = new SpeakingSession(RouterFor(endpoint).Object, new ParticipantView[] { AsView(persona) });
+
+        await session.GenerateResponseOnlyAsync(persona, [], (_, _, _) => Task.CompletedTask, CancellationToken.None,
+            turnInstruction: "Ask whether Sunday still stands.", feeling: "restless", opening: true,
+            mind: SomeMind, intentIsTheirs: theirs);
+
+        var guidance = getJob()!.Messages[^1].Content;
+        Assert.StartsWith(SpeakingSession.Opening(false), guidance);
+        Assert.Equal(said, guidance.Contains("What you mean to get across: Ask whether Sunday still stands."));
+        Assert.Equal(said, guidance.Contains("How this moment hits you: restless"));
+    }
+
+    [Fact]
+    public async Task GenerateResponseOnlyAsync_WithoutMindTurns_TheIntentStaysEvenIfFlagged()
+    {
+        var (endpoint, getJob) = CapturingEndpoint();
+        var persona = MakeParticipant("Mara");
+        var session = new SpeakingSession(RouterFor(endpoint).Object, new ParticipantView[] { AsView(persona) });
+
+        await session.GenerateResponseOnlyAsync(persona, [], (_, _, _) => Task.CompletedTask, CancellationToken.None,
+            turnInstruction: "Ask whether Sunday still stands.", mind: Array.Empty<MindTurn>(), intentIsTheirs: true);
+
+        Assert.Contains("What you mean to get across", getJob()!.Messages[^1].Content);
+    }
+
+    [Fact]
+    public void IntentIsOwn_OnlyTheirFreshLastThought_InTheTurnsTheyGet()
+    {
+        var thought = MindEntries.Thought("she might have forgotten", "Ask whether Sunday still stands.", null, false, Ago(1));
+        var mind = new MindSnapshot { Entries = new List<MindEntry> { thought } };
+        var room = Guid.NewGuid();
+        var turns = MindView.Speech(mind, room, null, null, Now);
+        var hidden = new MindSnapshot { Entries = new List<MindEntry> { thought with { Privy = "elsewhere" } } };
+        var stale = new MindSnapshot { Entries = new List<MindEntry> { thought with { Ts = Ago(3) } } };
+
+        Assert.True(MindSpeech.IntentIsOwn(mind, turns, "  Ask whether Sunday still stands. ", Now));
+        Assert.False(MindSpeech.IntentIsOwn(mind, turns, "Ask about the bakery.", Now));
+        Assert.False(MindSpeech.IntentIsOwn(mind, turns, null, Now));
+        Assert.False(MindSpeech.IntentIsOwn(hidden, MindView.Speech(hidden, room, null, null, Now), "Ask whether Sunday still stands.", Now));
+        Assert.False(MindSpeech.IntentIsOwn(stale, MindView.Speech(stale, room, null, null, Now), "Ask whether Sunday still stands.", Now));
+    }
+
+    [Fact]
+    public async Task GenerateResponseOnlyAsync_WithoutMindTurns_TheMessagesAreTodays()
+    {
+        var persona = MakeParticipant("Vlad");
+        var sanne = new ParticipantView(Guid.NewGuid(), "Sanne", DriverKind.User);
+        var history = new[]
+        {
+            new ChatMessage { MessageId = 1, SenderId = sanne.Id, SenderType = "user", Content = "hoi", SendAt = Ago(5) },
+            new ChatMessage { MessageId = 2, SenderId = persona.Id, SenderType = "assistant", Content = "hey", SendAt = Ago(4) },
+        };
+
+        async Task<(IReadOnlyList<LlmChatMessage> Messages, SpeakingResult Result)> Ask(IReadOnlyList<MindTurn>? mind, bool passArgument)
+        {
+            var (endpoint, getJob) = Scripted("<thought>hm</thought> fine");
+            var session = new SpeakingSession(RouterFor(endpoint).Object, new[] { AsView(persona), sanne });
+            var result = passArgument
+                ? await session.GenerateResponseOnlyAsync(persona, history, (_, _, _) => Task.CompletedTask, CancellationToken.None,
+                    turnInstruction: "Say hi.", feeling: "fine", gravity: 1.0, mind: mind, intentIsTheirs: true)
+                : await session.GenerateResponseOnlyAsync(persona, history, (_, _, _) => Task.CompletedTask, CancellationToken.None,
+                    turnInstruction: "Say hi.", feeling: "fine", gravity: 1.0);
+            return (getJob()!.Messages, result);
+        }
+
+        var today = await Ask(null, passArgument: false);
+        var off = await Ask(null, passArgument: true);
+        var empty = await Ask(Array.Empty<MindTurn>(), passArgument: true);
+
+        Assert.Equal(today.Messages, off.Messages);
+        Assert.Equal(today.Messages, empty.Messages);
+        Assert.Equal("<thought>hm</thought> fine", today.Result.Message);
+        Assert.Equal(today.Result, off.Result);
+        Assert.Equal("fine", empty.Result.Message);
     }
 }

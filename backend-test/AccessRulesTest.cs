@@ -240,6 +240,7 @@ public class AccessRulesTest
     [InlineData(typeof(PartyController), nameof(PartyController.GetPapertrail))]
     [InlineData(typeof(PartyController), nameof(PartyController.GetModels))]
     [InlineData(typeof(MemoryController), nameof(MemoryController.GetGraph))]
+    [InlineData(typeof(MindController), nameof(MindController.GetMind))]
     public void PrivateReads_StayBehindSignIn(Type controller, string action)
         => Assert.Null(controller.GetMethod(action)!.GetCustomAttribute<AllowAnonymousAttribute>());
 
@@ -248,6 +249,7 @@ public class AccessRulesTest
     [InlineData(typeof(PersonaController), nameof(PersonaController.RealtimeGeneration))]
     [InlineData(typeof(WorldController), nameof(WorldController.Update))]
     [InlineData(typeof(WorldController), nameof(WorldController.RemovePlayer))]
+    [InlineData(typeof(MindController), nameof(MindController.GetMind))]
     public void WorldControls_AreAdminOnly(Type controller, string action)
         => Assert.Equal(ClerkAuth.AdminPolicy, controller.GetMethod(action)!.GetCustomAttribute<AuthorizeAttribute>()?.Policy);
 

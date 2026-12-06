@@ -5,10 +5,11 @@ using PartyTown.Grains.Generation;
 using PartyTown.Logging;
 using PartyTown.Model;
 using PartyTown.Services.Streaming;
+using PartyTown.World.Mind;
 
 namespace PartyTown.Services.ResponsePipeline;
 
-public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<ParticipantView> allParticipants)
+public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<ParticipantView> allParticipants, ILogger? logger = null)
 {
     public async Task<SpeakingResult> GenerateResponseOnlyAsync(
         SelfView persona,
@@ -25,7 +26,10 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
         double? gravity = null,
         bool opening = false,
         RepairHint? repair = null,
-        string? pass = null)
+        string? pass = null,
+        IReadOnlyList<MindTurn>? mind = null,
+        bool intentIsTheirs = false,
+        bool mayThink = true)
     {
         var others = allParticipants.Where(p => p.Id != persona.Id).ToList();
         var nameById = allParticipants.ToDictionary(p => p.Id, p => p.Name);
@@ -39,7 +43,8 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
             }
         };
 
-        messages.AddRange(history.Where(m => !string.IsNullOrWhiteSpace(m.Content)).Select(message => new LlmChatMessage
+        var said = history.Where(m => !string.IsNullOrWhiteSpace(m.Content)).ToList();
+        var lines = said.Select(message => new LlmChatMessage
         {
             Role = message.SenderId == persona.Id ? "assistant" : "user",
             Content = message.SenderId == persona.Id
@@ -48,14 +53,19 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
                     message,
                     nameById.TryGetValue(message.SenderId, out var n) ? n : "Unknown"),
             Name = message.SenderId.ToString()
-        }));
+        }).ToList();
+        var thinking = mind is { Count: > 0 };
+        messages.AddRange(thinking
+            ? MindView.Weave(mind!, said.Select((m, i) => (m.SendAt, m.SenderId == persona.Id, lines[i])).ToList())
+            : lines);
 
+        var intentIsOwn = thinking && intentIsTheirs;
         var guidanceParts = new List<string>();
         if (opening)
             guidanceParts.Add(Opening(inPerson));
-        if (!string.IsNullOrWhiteSpace(feeling))
+        if (!intentIsOwn && !string.IsNullOrWhiteSpace(feeling))
             guidanceParts.Add($"How this moment hits you: {feeling.Trim()}");
-        if (!string.IsNullOrWhiteSpace(turnInstruction))
+        if (!intentIsOwn && !string.IsNullOrWhiteSpace(turnInstruction))
             guidanceParts.Add($"What you mean to get across: {turnInstruction.Trim()} Say it your own way, and leave out whatever you already said lately.");
         if (!string.IsNullOrWhiteSpace(memoryToReference))
         {
@@ -72,8 +82,13 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
             guidanceParts.Add($"Leave these words out this time, they've gone stale here: {string.Join(", ", avoidWords.Take(8))}.");
         var lastOtherName = lastOther is null ? null : nameById.GetValueOrDefault(lastOther.SenderId);
         var length = UtteranceRhythm.Pick(UtteranceRhythm.Words(lastOther?.Content), Random.Shared.NextDouble(), gravity);
+        var invited = thinking && mayThink && length == UtteranceRhythm.Length.Full;
+        if (thinking)
+            guidanceParts.Add(MindSpeech.InTheirHead);
         guidanceParts.Add(UtteranceRhythm.Cue(length));
         guidanceParts.Add(OnlyTheLine(persona.Name, inPerson, opening));
+        if (thinking)
+            guidanceParts.Add(invited ? MindSpeech.MayThinkFirst(inPerson) : MindSpeech.LineOnly);
         if (!string.IsNullOrWhiteSpace(pass))
             guidanceParts.Add(pass);
         if (guidanceParts.Count > 0)
@@ -99,17 +114,25 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
         generateSpan?.SetTag("output.length", result.Content.Length);
         await onEvent(MessageStreamEvent.GenerationComplete, "finished", true);
 
-        var passed = Passing.IsMark(result.Content);
+        var (content, thought) = mind is null ? (result.Content, null) : ThoughtGate.Split(result.Content);
+        var aside = invited ? thought : null;
+        if (thought is not null)
+            logger?.LogInformation("Aside {Persona} {Outcome} ({Length} chars)", persona.Name, invited ? "kept" : "uninvited, dropped", thought.Length);
+        if (mind is not null)
+            generateSpan?.SetTag("speech.aside", aside is not null);
+        var passed = Passing.IsMark(content);
         generateSpan?.SetTag("speech.passed", passed);
         return new SpeakingResult
         {
             Passed = passed,
             Message = passed ? null : SpeechCleanup.DropObviousVocative(
-                SpeechCleanup.DropEcho(SpeechCleanup.Clean(result.Content, persona.Name), lastOther?.Content),
+                SpeechCleanup.DropEcho(SpeechCleanup.Clean(content, persona.Name), lastOther?.Content),
                 lastOtherName),
-            Reasoning = result.Reasoning,
+            Reasoning = string.IsNullOrWhiteSpace(result.Reasoning) && aside is not null ? aside : result.Reasoning,
             Metadata = result.Attribution,
             Length = length,
+            Aside = aside,
+            OnlyThought = !passed && thought is not null && string.IsNullOrWhiteSpace(content),
         };
     }
 
@@ -204,4 +227,6 @@ public sealed record class SpeakingResult
     public string? Reasoning { get; init; }
     public ChatMessageMetadata? Metadata { get; init; }
     public UtteranceRhythm.Length Length { get; init; }
+    public string? Aside { get; init; }
+    public bool OnlyThought { get; init; }
 }

@@ -1,10 +1,11 @@
 using PartyTown.Grains;
 using PartyTown.Model;
+using PartyTown.World.Mind;
 using PartyTown.World.Places;
 
 namespace PartyTown.World;
 
-public sealed class PlayerRemoval(IGrainFactory grains)
+public sealed class PlayerRemoval(IGrainFactory grains, ILogger<PlayerRemoval>? logger = null)
 {
     public async Task<bool> RemoveAsync(Guid partyId, Guid playerId)
     {
@@ -23,6 +24,7 @@ public sealed class PlayerRemoval(IGrainFactory grains)
             }
         }
 
+        await ClearMindsAsync(partyId, playerId, (await party.GetParty()).Participants);
         if (await party.RemoveParticipantAsync(playerId) is null) return false;
         await grains.GetGrain<IPlacesGrain>(partyId).RemoveParticipantAsync(playerId);
         await grains.GetGrain<Relations.IRelationsGrain>(partyId).LeaveAsync(playerId);
@@ -31,6 +33,16 @@ public sealed class PlayerRemoval(IGrainFactory grains)
         await grains.GetGrain<IWorldClockGrain>(partyId).ForgetPlayerAsync(playerId);
         await grains.GetGrain<IPersonaRootGrain>(Guid.Empty).RemovePersona(playerId);
         return true;
+    }
+
+    private async Task ClearMindsAsync(Guid partyId, Guid playerId, IEnumerable<PartyParticipant> participants)
+    {
+        var holders = participants.Where(p => p.Driver == DriverKind.LLM).Select(p => p.Id).Append(playerId).Distinct();
+        foreach (var id in holders)
+        {
+            try { await grains.GetGrain<IPersonaMindGrain>(WorldKeys.Life(partyId, id)).ClearAsync(); }
+            catch (Exception ex) { logger?.LogWarning(ex, "Clearing the Mind of {PersonaId} after removing {PlayerId} failed", id, playerId); }
+        }
     }
 
     private async Task LeaveGatheringsAsync(Guid partyId, Guid playerId)

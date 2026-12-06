@@ -2530,6 +2530,75 @@
         }
       }
     },
+    "/worlds/{partyId}/minds/{personaId}": {
+      "get": {
+        "tags": [
+          "Mind"
+        ],
+        "parameters": [
+          {
+            "name": "partyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "personaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MindRead"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MindRead"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MindRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/worlds/{partyId}/notifications": {
       "get": {
         "tags": [
@@ -11572,6 +11641,133 @@
           }
         }
       },
+      "MindEntryRead": {
+        "required": [
+          "ts",
+          "kind",
+          "side",
+          "text",
+          "intent",
+          "heard",
+          "where",
+          "privy",
+          "action",
+          "declined"
+        ],
+        "type": "object",
+        "properties": {
+          "ts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "side": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "intent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "heard": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "where": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "privy": {
+            "type": "boolean"
+          },
+          "action": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "declined": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MindRead": {
+        "required": [
+          "personaId",
+          "name",
+          "on",
+          "gist",
+          "gistAt",
+          "mulledAt",
+          "mullFruitless",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "personaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "gist": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "gistAt": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "mulledAt": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "mullFruitless": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MindEntryRead"
+            }
+          }
+        }
+      },
       "ModelAssignment": {
         "required": [
           "personaId",
@@ -14047,6 +14243,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "mind": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -14551,6 +14753,9 @@
               "string"
             ],
             "format": "int32"
+          },
+          "mind": {
+            "type": "boolean"
           }
         }
       },
@@ -14622,6 +14827,9 @@
     },
     {
       "name": "Memory"
+    },
+    {
+      "name": "Mind"
     },
     {
       "name": "Notifications"

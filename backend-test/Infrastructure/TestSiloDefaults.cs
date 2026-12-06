@@ -1,8 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Moq;
 using Orleans.Hosting;
 using PartyTown.Services.Memory;
 using PartyTown.Services.ResponsePipeline;
+using PartyTown.World;
+using PartyTown.World.Mind;
 
 namespace BackendTest.Infrastructure;
 
@@ -25,6 +28,10 @@ internal static class TestSiloDefaults
             services.AddSingleton<RaceTrigger>();
             services.AddSingleton(SpeakingBackoff.None);
             services.AddSingleton<ResponsePipeline>();
+            services.AddSingleton(sp => new Minds(
+                sp.GetRequiredService<IGrainFactory>(),
+                sp.GetService<IWorldLlm>() ?? Unanswered.Instance,
+                sp.GetRequiredService<ILogger<Minds>>()));
             services.AddSingleton<IMemoryRepository>(_ =>
             {
                 var mock = new Mock<IMemoryRepository>();
@@ -44,4 +51,17 @@ internal static class TestSiloDefaults
 
         return siloBuilder;
     }
+}
+
+internal sealed class Unanswered : IWorldLlm
+{
+    public static readonly Unanswered Instance = new();
+
+    public Task<string?> CompleteAsync(PartyTown.Grains.Generation.JobComplexity preferred, string system, string user, CancellationToken ct, double? temperature = null)
+        => Task.FromResult<string?>(null);
+
+    public Task<System.Text.Json.Nodes.JsonObject?> CompleteJsonAsync(PartyTown.Grains.Generation.JobComplexity preferred, string system, string user, CancellationToken ct,
+        double? temperature = null, IReadOnlyList<string>? fields = null, IReadOnlyList<string>? flags = null,
+        Func<System.Text.Json.Nodes.JsonObject, string?>? refuse = null)
+        => Task.FromResult<System.Text.Json.Nodes.JsonObject?>(null);
 }

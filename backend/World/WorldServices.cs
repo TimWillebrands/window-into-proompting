@@ -13,6 +13,13 @@ public interface IWorldLlm
     Task<JsonObject?> CompleteJsonAsync(JobComplexity preferred, string system, string user, CancellationToken ct, double? temperature = null,
         IReadOnlyList<string>? fields = null, IReadOnlyList<string>? flags = null, Func<JsonObject, string?>? refuse = null);
 
+    Task<string?> CompleteAsync(JobComplexity preferred, string system, IReadOnlyList<LlmChatMessage> turns, string user, CancellationToken ct, double? temperature = null)
+        => CompleteAsync(preferred, system, user, ct, temperature);
+
+    Task<JsonObject?> CompleteJsonAsync(JobComplexity preferred, string system, IReadOnlyList<LlmChatMessage> turns, string user, CancellationToken ct, double? temperature = null,
+        IReadOnlyList<string>? fields = null, IReadOnlyList<string>? flags = null, Func<JsonObject, string?>? refuse = null)
+        => CompleteJsonAsync(preferred, system, user, ct, temperature, fields, flags, refuse);
+
     IWorldLlm For(Guid personaId) => this;
 }
 
@@ -24,12 +31,34 @@ public sealed class WorldLlm(IGrainFactory grains, ILogger<WorldLlm> logger) : I
 
     public Task<string?> CompleteAsync(
         JobComplexity preferred, string system, string user, CancellationToken ct, double? temperature = null)
-        => CompleteTextAsync(null, preferred, system, user, ct, temperature);
+        => CompleteTextAsync(null, preferred, Messages(system, user), ct, temperature);
 
     public Task<JsonObject?> CompleteJsonAsync(
         JobComplexity preferred, string system, string user, CancellationToken ct, double? temperature = null,
         IReadOnlyList<string>? fields = null, IReadOnlyList<string>? flags = null, Func<JsonObject, string?>? refuse = null)
-        => CompleteJsonCoreAsync(null, preferred, system, user, ct, temperature, fields, flags, refuse);
+        => CompleteJsonCoreAsync(null, preferred, Messages(system, user), ct, temperature, fields, flags, refuse);
+
+    public Task<string?> CompleteAsync(
+        JobComplexity preferred, string system, IReadOnlyList<LlmChatMessage> turns, string user, CancellationToken ct, double? temperature = null)
+        => CompleteTextAsync(null, preferred, Messages(system, turns, user), ct, temperature);
+
+    public Task<JsonObject?> CompleteJsonAsync(
+        JobComplexity preferred, string system, IReadOnlyList<LlmChatMessage> turns, string user, CancellationToken ct, double? temperature = null,
+        IReadOnlyList<string>? fields = null, IReadOnlyList<string>? flags = null, Func<JsonObject, string?>? refuse = null)
+        => CompleteJsonCoreAsync(null, preferred, Messages(system, turns, user), ct, temperature, fields, flags, refuse);
+
+    public static List<LlmChatMessage> Messages(string system, string user) => Messages(system, Array.Empty<LlmChatMessage>(), user);
+
+    public static List<LlmChatMessage> Messages(string system, IReadOnlyList<LlmChatMessage> turns, string user)
+    {
+        var messages = new List<LlmChatMessage> { new() { Role = "system", Content = system } };
+        messages.AddRange(turns);
+        if (turns.Count > 0 && turns[^1].Role == "user")
+            messages[^1] = turns[^1] with { Content = string.IsNullOrEmpty(user) ? turns[^1].Content : $"{turns[^1].Content}\n\n{user}" };
+        else
+            messages.Add(new LlmChatMessage { Role = "user", Content = user });
+        return messages;
+    }
 
     private sealed class Acting(WorldLlm llm, Guid persona) : IWorldLlm
     {
@@ -37,16 +66,25 @@ public sealed class WorldLlm(IGrainFactory grains, ILogger<WorldLlm> logger) : I
 
         public Task<string?> CompleteAsync(
             JobComplexity preferred, string system, string user, CancellationToken ct, double? temperature = null)
-            => llm.CompleteTextAsync(persona, preferred, system, user, ct, temperature);
+            => llm.CompleteTextAsync(persona, preferred, Messages(system, user), ct, temperature);
 
         public Task<JsonObject?> CompleteJsonAsync(
             JobComplexity preferred, string system, string user, CancellationToken ct, double? temperature = null,
             IReadOnlyList<string>? fields = null, IReadOnlyList<string>? flags = null, Func<JsonObject, string?>? refuse = null)
-            => llm.CompleteJsonCoreAsync(persona, preferred, system, user, ct, temperature, fields, flags, refuse);
+            => llm.CompleteJsonCoreAsync(persona, preferred, Messages(system, user), ct, temperature, fields, flags, refuse);
+
+        public Task<string?> CompleteAsync(
+            JobComplexity preferred, string system, IReadOnlyList<LlmChatMessage> turns, string user, CancellationToken ct, double? temperature = null)
+            => llm.CompleteTextAsync(persona, preferred, Messages(system, turns, user), ct, temperature);
+
+        public Task<JsonObject?> CompleteJsonAsync(
+            JobComplexity preferred, string system, IReadOnlyList<LlmChatMessage> turns, string user, CancellationToken ct, double? temperature = null,
+            IReadOnlyList<string>? fields = null, IReadOnlyList<string>? flags = null, Func<JsonObject, string?>? refuse = null)
+            => llm.CompleteJsonCoreAsync(persona, preferred, Messages(system, turns, user), ct, temperature, fields, flags, refuse);
     }
 
     private async Task<T?> AskAsync<T>(
-        Guid? persona, JobComplexity preferred, string system, string user, CancellationToken ct, double? temperature,
+        Guid? persona, JobComplexity preferred, IReadOnlyList<LlmChatMessage> messages, CancellationToken ct, double? temperature,
         string? responseFormat, Func<string, T?> accept) where T : class
     {
         var call = new LlmCall(grains.GetGrain<ILlmRouterGrain>(0), logger, persona);
@@ -70,11 +108,7 @@ public sealed class WorldLlm(IGrainFactory grains, ILogger<WorldLlm> logger) : I
 
             var job = new LlmGenerationJob
             {
-                Messages = new List<LlmChatMessage>
-                {
-                    new() { Role = "system", Content = system },
-                    new() { Role = "user", Content = user },
-                },
+                Messages = messages,
                 JobComplexity = served,
                 ModelParameters = temperature is null ? null : new LlmModelParameters { Temperature = temperature },
                 ResponseFormat = responseFormat,
@@ -98,8 +132,8 @@ public sealed class WorldLlm(IGrainFactory grains, ILogger<WorldLlm> logger) : I
     }
 
     private Task<string?> CompleteTextAsync(
-        Guid? persona, JobComplexity preferred, string system, string user, CancellationToken ct, double? temperature)
-        => AskAsync(persona, preferred, system, user, ct, temperature, null, raw =>
+        Guid? persona, JobComplexity preferred, IReadOnlyList<LlmChatMessage> messages, CancellationToken ct, double? temperature)
+        => AskAsync(persona, preferred, messages, ct, temperature, null, raw =>
         {
             if (!Services.ResponsePipeline.SpeechCleanup.IsFailureMarker(raw)) return raw;
             logger.LogWarning("World LLM answered with a failure placeholder: {Preview}", LlmJson.LogPreview(raw));
@@ -114,9 +148,9 @@ public sealed class WorldLlm(IGrainFactory grains, ILogger<WorldLlm> logger) : I
         => (fields ?? Array.Empty<string>()).Concat(flags ?? Array.Empty<string>()).FirstOrDefault(f => json[f] is null);
 
     private Task<JsonObject?> CompleteJsonCoreAsync(
-        Guid? persona, JobComplexity preferred, string system, string user, CancellationToken ct, double? temperature,
+        Guid? persona, JobComplexity preferred, IReadOnlyList<LlmChatMessage> messages, CancellationToken ct, double? temperature,
         IReadOnlyList<string>? fields, IReadOnlyList<string>? flags, Func<JsonObject, string?>? refuse)
-        => AskAsync(persona, preferred, system, user, ct, temperature,
+        => AskAsync(persona, preferred, messages, ct, temperature,
             fields is null && flags is null ? null : SchemaFor(fields ?? Array.Empty<string>(), flags), raw =>
             {
                 var json = LlmJson.TryRepairObject(raw ?? string.Empty);
