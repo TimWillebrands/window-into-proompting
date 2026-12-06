@@ -8,12 +8,18 @@ public static class MindSpeech
 {
     public static readonly TimeSpan IntentFresh = TimeSpan.FromMinutes(2);
 
-    public const string InTheirHead = $"Whatever is inside {ThoughtGate.Open}…{ThoughtGate.Close} above only went through your head: nobody heard or read it.";
+    public const string LineOnly = "Write only the line itself now.";
 
-    public const string LineOnly = $"Write only the line now, with no {ThoughtGate.Open}.";
+    public static string InTheirHead(string name)
+        => $"Whatever is inside {ThoughtGate.Open}…{ThoughtGate.Close} above is {First(name)}'s inner voice: nobody in the scene heard or read it.";
 
-    public static string MayThinkFirst(bool inPerson)
-        => $"This one is worth a moment, so don't answer straight away. First write what goes through your head, inside {ThoughtGate.Open}…{ThoughtGate.Close}: a sentence or two that only you see. Then, after the closing tag, what you {(inPerson ? "say out loud" : "send")}.";
+    public static string MayThinkFirst(string name, bool inPerson)
+    {
+        var first = First(name);
+        return $"This one is worth a moment. Before the line, write one or two sentences of {first}'s inner voice inside {ThoughtGate.Open}…{ThoughtGate.Close}: what crosses {first}'s mind right now, in the first person, the way a novel would give it. Nobody in the scene hears it. Then, after the closing tag, what {first} {(inPerson ? "says out loud" : "sends")}.";
+    }
+
+    public static string First(string name) => name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? name;
 
     public static long? HeldFrom(IEnumerable<ChatMessage> held)
         => held.Where(m => !string.IsNullOrWhiteSpace(m.Content)).Select(m => m.SendAt).FirstOrDefault(at => at is not null);
@@ -24,7 +30,7 @@ public static class MindSpeech
         var since = (now - IntentFresh).ToUnixTimeMilliseconds();
         if (MindView.LastIntent(mind, since) is not { } last || last.Trim() != intent.Trim()) return false;
         var thought = mind.Entries.Where(e => e.Kind == MindKinds.Thought && e.Ts >= since).MaxBy(e => e.Ts);
-        return thought is not null && turns.Any(t => t.Own && t.Ts == thought.Ts);
+        return thought is not null && turns.Any(t => t.Ts == thought.Ts && MindView.IsThought(t));
     }
 
     public static string? Where(string roomKind, Guid self, IReadOnlyList<ParticipantView> present, string? roomName)

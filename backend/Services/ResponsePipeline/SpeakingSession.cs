@@ -56,7 +56,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
         }).ToList();
         var thinking = mind is { Count: > 0 };
         messages.AddRange(thinking
-            ? MindView.Weave(mind!, said.Select((m, i) => (m.SendAt, m.SenderId == persona.Id, lines[i])).ToList())
+            ? MindView.Weave(mind!, said.Select((m, i) => (m.SendAt, lines[i])).ToList())
             : lines);
 
         var intentIsOwn = thinking && intentIsTheirs;
@@ -84,11 +84,11 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
         var length = UtteranceRhythm.Pick(UtteranceRhythm.Words(lastOther?.Content), Random.Shared.NextDouble(), gravity);
         var invited = thinking && mayThink && length == UtteranceRhythm.Length.Full;
         if (thinking)
-            guidanceParts.Add(MindSpeech.InTheirHead);
+            guidanceParts.Add(MindSpeech.InTheirHead(persona.Name));
         guidanceParts.Add(UtteranceRhythm.Cue(length));
         guidanceParts.Add(OnlyTheLine(persona.Name, inPerson, opening));
         if (thinking)
-            guidanceParts.Add(invited ? MindSpeech.MayThinkFirst(inPerson) : MindSpeech.LineOnly);
+            guidanceParts.Add(invited ? MindSpeech.MayThinkFirst(persona.Name, inPerson) : MindSpeech.LineOnly);
         if (!string.IsNullOrWhiteSpace(pass))
             guidanceParts.Add(pass);
         if (guidanceParts.Count > 0)
@@ -107,9 +107,17 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
         generateSpan?.SetTag("speech.gravity", gravity);
         generateSpan?.SetTag("speech.length", length.ToString());
 
+        var declined = false;
         var result = await new LlmCall(router, persona: persona.Id).StreamAsync(
             new LlmGenerationJob { Messages = messages }, LlmTiers.Voice, cancellationToken,
-            chunk => onEvent(chunk.Type, chunk.Data, false), generateSpan);
+            chunk =>
+            {
+                if (!LlmGenerationEvent.IsRefusal(chunk)) return onEvent(chunk.Type, chunk.Data, false);
+                declined = true;
+                return Task.CompletedTask;
+            }, generateSpan);
+        declined = declined && string.IsNullOrWhiteSpace(result.Content);
+        generateSpan?.SetTag("speech.declined", declined);
 
         generateSpan?.SetTag("output.length", result.Content.Length);
         await onEvent(MessageStreamEvent.GenerationComplete, "finished", true);
@@ -133,6 +141,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
             Length = length,
             Aside = aside,
             OnlyThought = !passed && thought is not null && string.IsNullOrWhiteSpace(content),
+            Declined = declined,
         };
     }
 
@@ -145,8 +154,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
 
     public static string OnlyTheLine(string name, bool inPerson, bool opening = false)
     {
-        var first = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? name;
-        return $"Now {(opening ? "write" : "reply with")} only what {first} {(inPerson ? "says out loud" : "sends")}, word for word: no plan, no notes on length, language or wording, no summary of what others said.";
+        return $"Now {(opening ? "write" : "reply with")} only what {MindSpeech.First(name)} {(inPerson ? "says out loud" : "sends")}, word for word: no plan, no notes on length, language or wording, no summary of what others said.";
     }
 
     private static string ComposeIdentity(SelfView self)
@@ -229,4 +237,5 @@ public sealed record class SpeakingResult
     public UtteranceRhythm.Length Length { get; init; }
     public string? Aside { get; init; }
     public bool OnlyThought { get; init; }
+    public bool Declined { get; init; }
 }

@@ -21,7 +21,7 @@ public class MindViewTest
         => MindEntries.Deed(new WorldActivity { Action = action, Summary = text, Ts = ts }, privy);
 
     [Fact]
-    public void Speech_OwnThoughtsAreAssistantTags_WorldIsUserWithTime_AndTextIsEscaped()
+    public void Speech_EverythingIsOnTheWorldSideWithItsTime_ThoughtsToo_AndTextIsEscaped()
     {
         var deed = Deed("walks over to <Mirjam> & co", Ago(10));
         var thought = MindEntries.Thought("she looks tired", "ask how she is", null, false, Ago(9));
@@ -32,9 +32,10 @@ public class MindViewTest
         Assert.Equal(new[]
         {
             new MindTurn(deed.Ts, false, $"<did at=\"{At(deed.Ts)}\">walks over to &lt;Mirjam&gt; &amp; co</did>"),
-            new MindTurn(thought.Ts, true, "<thought>she looks tired. ask how she is</thought>"),
-            new MindTurn(mull.Ts, true, "<thought>the rent again</thought>"),
+            new MindTurn(thought.Ts, false, $"<thought at=\"{At(thought.Ts)}\">she looks tired. ask how she is</thought>"),
+            new MindTurn(mull.Ts, false, $"<thought at=\"{At(mull.Ts)}\">the rent again</thought>"),
         }, turns);
+        Assert.Equal(new[] { false, true, true }, turns.Select(MindView.IsThought));
     }
 
     [Fact]
@@ -196,14 +197,14 @@ public class MindViewTest
         Assert.Contains(MindView.Speech(Mind(old, held), Room, null, null, Now), t => t.Text.Contains("still here"));
     }
 
-    private static (long? At, bool Own, LlmChatMessage Message) Line(long? at, bool own, string content, string? name = null)
-        => (at, own, new LlmChatMessage { Role = own ? "assistant" : "user", Content = content, Name = name });
+    private static (long? At, LlmChatMessage Message) Line(long? at, bool own, string content, string? name = null)
+        => (at, new LlmChatMessage { Role = own ? "assistant" : "user", Content = content, Name = name });
 
     [Fact]
     public void Weave_OrdersByTime_OlderMindTurnsFirst_AndLeavesMessagesAlone()
     {
         var history = new[] { Line(Ago(20), false, "<message>a</message>", "Bo"), Line(Ago(10), false, "<message>b</message>", "Bo") };
-        var turns = new[] { new MindTurn(Ago(30), false, "<did>x</did>"), new MindTurn(Ago(15), false, "<did>y</did>"), new MindTurn(Ago(5), true, "<thought>z</thought>") };
+        var turns = new[] { new MindTurn(Ago(30), false, "<did>x</did>"), new MindTurn(Ago(15), false, "<did>y</did>"), new MindTurn(Ago(5), false, "<thought>z</thought>") };
 
         var woven = MindView.Weave(turns, history);
 
@@ -213,7 +214,7 @@ public class MindViewTest
             history[0].Message,
             new LlmChatMessage { Role = "user", Content = "<did>y</did>" },
             history[1].Message,
-            new LlmChatMessage { Role = "assistant", Content = "<thought>z</thought>" },
+            new LlmChatMessage { Role = "user", Content = "<thought>z</thought>" },
         }, woven);
     }
 
@@ -238,29 +239,19 @@ public class MindViewTest
     }
 
     [Fact]
-    public void Weave_OwnMindTurnMergesIntoTheOwnMessageAfterIt()
+    public void Weave_AThoughtBeforeTheirOwnLine_StaysOnTheWorldSide_AndTheLineIsLeftAlone()
     {
         var history = new[] { Line(Ago(20), false, "how are you?", "Bo"), Line(Ago(10), true, "fine, you?", "Ann") };
-        var turns = new[] { new MindTurn(Ago(12), true, "<thought>not fine</thought>"), new MindTurn(Ago(11), true, "<thought>don't say it</thought>") };
+        var turns = new[] { new MindTurn(Ago(12), false, "<thought>not fine</thought>"), new MindTurn(Ago(11), false, "<thought>don't say it</thought>") };
 
         var woven = MindView.Weave(turns, history);
 
         Assert.Equal(new[]
         {
             history[0].Message,
-            new LlmChatMessage { Role = "assistant", Content = "<thought>not fine</thought>\n<thought>don't say it</thought>\nfine, you?", Name = "Ann" },
+            new LlmChatMessage { Role = "user", Content = "<thought>not fine</thought>\n<thought>don't say it</thought>" },
+            history[1].Message,
         }, woven);
-    }
-
-    [Fact]
-    public void Weave_OwnMindTurnBeforeSomeoneElsesMessage_StaysItsOwnTurn()
-    {
-        var history = new[] { Line(Ago(10), false, "hey", "Bo") };
-
-        var woven = MindView.Weave(new[] { new MindTurn(Ago(12), true, "<thought>Bo!</thought>") }, history);
-
-        Assert.Equal(new[] { ("assistant", "<thought>Bo!</thought>"), ("user", "hey") }, woven.Select(m => (m.Role, m.Content)));
-        Assert.Same(history[0].Message, woven[1]);
     }
 
     [Fact]
@@ -307,7 +298,7 @@ public class MindViewTest
 
         var turns = MindView.Speech(Mind(declined, kept), Room, null, null, Now);
 
-        Assert.Equal("<thought>coffee first. walk to the café</thought>", Assert.Single(turns).Text);
+        Assert.Equal($"<thought at=\"{At(kept.Ts)}\">coffee first. walk to the café</thought>", Assert.Single(turns).Text);
     }
 
     [Fact]
@@ -329,6 +320,6 @@ public class MindViewTest
     {
         var mind = Mind(MindEntries.Mull("I'm \"fine\" <really> & done", Ago(5)));
 
-        Assert.Equal("<thought>I'm \"fine\" &lt;really&gt; &amp; done</thought>", MindView.Speech(mind, Room, null, null, Now).Single().Text);
+        Assert.Equal($"<thought at=\"{At(Ago(5))}\">I'm \"fine\" &lt;really&gt; &amp; done</thought>", MindView.Speech(mind, Room, null, null, Now).Single().Text);
     }
 }

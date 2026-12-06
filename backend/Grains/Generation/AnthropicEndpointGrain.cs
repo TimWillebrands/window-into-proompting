@@ -118,6 +118,8 @@ public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiO
                     usage = (usage ?? new LlmUsage(null, null)) with { Output = delta.Usage.OutputTokens };
                     if (StopProblem(delta.Delta.StopReason?.Raw()) is { } problem)
                     {
+                        if (problem == LlmGenerationEvent.Refusal && delta.Delta.StopDetails?.Category?.Raw() is { Length: > 0 } category)
+                            problem = $"{problem} ({category})";
                         logger.LogWarning("Claude stopped early: {Reason}", problem);
                         stopProblem = problem;
                         yield return new LlmGenerationEvent(LlmGenerationEvent.GenerationError, problem);
@@ -167,7 +169,7 @@ public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiO
             var response = await Client.Beta.Messages.Create(request, cancellationToken);
             model = response.Model.Raw() ?? model;
             usage = UsageOf(response.Usage);
-            if (response.StopReason?.Raw() == "refusal")
+            if (response.StopReason?.Raw() == LlmGenerationEvent.Refusal)
                 throw new LlmRefusalException(response.StopDetails?.Category?.Raw());
             if (StopProblem(response.StopReason?.Raw()) is { } problem)
                 logger.LogWarning("Claude one-shot stopped early: {Reason}", problem);
@@ -203,7 +205,7 @@ public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiO
         }
     }
 
-    private static string? StopProblem(string? reason) => reason is "refusal" or "max_tokens" ? reason : null;
+    private static string? StopProblem(string? reason) => reason is LlmGenerationEvent.Refusal or "max_tokens" ? reason : null;
 
     private Task ReportFailureAsync(Exception ex)
         => GrainFactory.GetGrain<ILlmRouterGrain>(0).ReportFailureAsync(this.GetPrimaryKey(), Readable(ex).Message);

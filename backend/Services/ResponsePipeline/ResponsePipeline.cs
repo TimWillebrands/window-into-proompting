@@ -679,6 +679,15 @@ public sealed class ResponsePipeline(
                         continue;
                     }
                 }
+                if (result.Declined && attempt < maxRetries)
+                {
+                    logger.LogWarning("Persona {PersonaName} was declined a line{WithMind} (attempt {Attempt}); asking again without", personaName,
+                        turns is null ? string.Empty : " with their Mind in it", attempt + 1);
+                    turns = null;
+                    intentIsTheirs = false;
+                    await RetryWaitAsync(chatGroupGrain, chatGroupId, messageId, attempt, ct);
+                    continue;
+                }
                 if (result.OnlyThought && attempt < maxRetries)
                 {
                     logger.LogWarning("Persona {PersonaName} thought and wrote no line (attempt {Attempt})", personaName, attempt + 1);

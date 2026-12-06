@@ -1,6 +1,7 @@
 # One Mind: what a Persona lives through stays in front of them, in their own words
 
-> Status: accepted, unmeasured. Built to be measured in production against the baseline below.
+> Status: accepted, live since 2026-12-06. Measured in production against the baseline below; see "What production
+> showed".
 > Takes up the first draft of the RFC `docs/rfc/2026-11-12-the-stream.md`, which its council rejected, and replaces
 > that RFC's slices. Builds on ADR 0018 (Initiative), 0019 (System One weighs, the LLM voices), 0050 (second
 > thoughts), 0069 (Taking stock) and 0070 (Gravity). Vocabulary in `CONTEXT.md`.
@@ -46,14 +47,16 @@ Baseline, Wereld Twee, 2026-12-05 19:37 to 23:02 UTC, 224 Life turns of 13 Perso
   body said. Bounded: at most 120 entries, folded long before that.
 - **Every first-person call continues it.** The Mind is rendered as chat turns, a View: their own thoughts and lines
   are the model's own turns, the world is the other side. The Life voicing, a spoken line and a mull each write the
-  next turn. Nothing reads *about* the Persona where it can continue *as* them.
+  next turn. Nothing reads *about* the Persona where it can continue *as* them. Speech is the one exception, below.
 - **Three Views of the one Mind**, because an assistant turn must look like what the call is asked to write:
-  - *Speech*: woven into the room's own history by time. Thoughts are `<thought>` turns; the room's lines stay as
-    they are; what they said elsewhere is an `<elsewhere>` block.
+  - *Speech*: woven into the room's own history by time. The room's lines stay as they are, their own among them;
+    what they thought stands on the world's side as `<thought at>`, named as their inner voice; what they said
+    elsewhere is an `<elsewhere>` block. Thoughts were own turns here until production showed Claude declining
+    those calls.
   - *Life*: earlier voicings are the JSON the voicing call writes; mulls and asides are reported on the world side.
   - *Mull*: everything of theirs as plain thought.
   - Own turns are never run together: between two in a row stands the time of the second.
-  - A thought they thought better of is no own turn where the call could do it after all: not in Life, not in Speech.
+  - A thought they thought better of is not shown where the call could do it after all: not in Life, not in Speech.
 - **A state change enters once.** A deed, a Happening near them, their own Happening, a body signal goes into the
   Mind when it happens and is then in the past. What Reflex did (a hold, a greeting, a nod) is a deed too. The
   voicing call no longer gets "What you did recently"; System One still does.
@@ -74,14 +77,17 @@ Baseline, Wereld Twee, 2026-12-05 19:37 to 23:02 UTC, 224 Life turns of 13 Perso
   - It is a Life turn that picks no Affordance, like Taking stock, recorded as `mull` ("is lost in thought") with
     the mull as its thought. Only drawn when System One picked rest, they are awake, nobody nudged them, and
     taking stock was not drawn first. A mull that comes to nothing is plain rest.
-- **A thought before a line, when the moment weighs.** When Gravity draws the longest line, the voice is asked to
-  think first inside `<thought>…</thought>`. Whatever the voice writes inside those tags, invited or not, is taken out of
-  the line. An invited one is kept in the Mind as an Aside and stored as the message's `Reasoning`; an uninvited
-  one is dropped and logged, so that when a Persona stops to think stays System One's call and the habit can't
-  feed itself. A voice that only thought and wrote no line is asked again, for the line only.
+- **A thought before a line, when the moment weighs.** When Gravity draws the longest line, the voice is asked for
+  a sentence or two of their inner voice first, inside `<thought>…</thought>`, the way a novel would give it.
+  Whatever the voice writes inside those tags, invited or not, is taken out of the line. An invited one is kept in
+  the Mind as an Aside and stored as the message's `Reasoning`; an uninvited one is dropped and logged, so that
+  when a Persona stops to think stays System One's call and the habit can't feed itself. A voice that only thought
+  and wrote no line is asked again, for the line only.
+- **A line Claude declines is asked again without the Mind.** The Mind may cost a Persona a retry, never a reply.
 - **An intent is their own last thought, not an instruction.** The Life turn notes its thought and intent before the
-  App acts. When the voice is then asked to open a conversation with that same intent, it finds it as its own
-  previous turn, and "What you mean to get across" and "How this moment hits you" are left out.
+  App acts. When the voice is then asked to open a conversation with that same intent, it finds it as the last
+  thing that went through their head, and "What you mean to get across" and "How this moment hits you" are left
+  out.
 - **Rest folds.** At a rest turn with 50 or more entries, or when a gap of four hours shows a new stretch began, the
   oldest entries are replaced by a Gist: one call, their own words, what stays with them. The newest 20 stay as they
   were. If the call fails nothing is lost until 90.

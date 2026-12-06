@@ -215,10 +215,13 @@ sequenceDiagram
     S1-->>Pipe: gravity, and which memory is on their mind
     Pipe->>Voice: GenerateResponseOnlyAsync, the Mind woven into the chat
     opt Gravity drew the longest line
-        Voice->>Voice: asked to think first in thought tags, the Aside
+        Voice->>Voice: asked for their inner voice in thought tags first, the Aside
     end
     Note over Voice: no pass cue here, it is never offered on a human's DM
     Voice-->>Pipe: the line, thought tags taken out by the ThoughtGate
+    opt Claude declines the call
+        Pipe->>Voice: asked again without the Mind
+    end
     Pipe->>Room: EndTurnAsync, Spoke, the Aside as Reasoning
     Pipe-)Mind: NoteAsync recalled, aside, said, Privy to this DM
     Pipe->>Reflex: NoteSpokeAsync, settles Intentions, starts Focus
@@ -292,7 +295,7 @@ sequenceDiagram
     Pipe->>Mind: ReadAsync, the Speech View
     Pipe->>S1: Gravity.WeighAsync, the intent in its state
     Pipe->>Voice: GenerateResponseOnlyAsync
-    Note over Voice: their last own turn is that thought and intent, the What you mean to get across line is left out
+    Note over Voice: the last thing in their head is that thought and intent, the What you mean to get across line is left out
     Voice-->>Pipe: the opening line
     Pipe->>Room: EndTurnAsync, Spoke
     Pipe-)Mind: NoteAsync said

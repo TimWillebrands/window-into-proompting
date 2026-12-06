@@ -62,10 +62,11 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
 | Who acts next | `backend/World/ClockPolicy.cs`, `WorldClockGrain.cs` | weighted by Chattiness, idle time, notifications, availability |
 
 - **System One**: `backend/Services/SystemOne/SystemOne.cs` (`ISystemOneJudge`, `SampleChoice`). Always there (ADR 0044): never branch on "no judge". A missing answer means "no view", so keep the caller's fallback.
-- **The Mind** (ADR 0073): `backend/World/Mind/` (`Mind.cs` entries and `MindRules`, `MindView.cs`, `Minds.cs`, `PersonaMindGrain.cs`, `LifeMind.cs`). One log, three Views (`Speech` woven into the room's history, `Life` as voicing JSON, `Mull` as plain thought), because an own turn must look like what the call writes. Speech side in `backend/Services/ResponsePipeline/MindSpeech.cs` and `ThoughtGate.cs`.
+- **The Mind** (ADR 0073): `backend/World/Mind/` (`Mind.cs` entries and `MindRules`, `MindView.cs`, `Minds.cs`, `PersonaMindGrain.cs`, `LifeMind.cs`). One log, three Views (`Speech` woven into the room's history, `Life` as voicing JSON, `Mull` as plain thought), because an own turn must look like what the call writes. In Speech a thought is on the world's side as `<thought at>`: Claude declines (`reasoning_extraction`) a call whose own turns hold thoughts, or that asks "what goes through your head". Word it as the character's inner voice, and replay recorded prompts with the `Mind_Replay` probe before changing that wording. Speech side in `backend/Services/ResponsePipeline/MindSpeech.cs` and `ThoughtGate.cs`.
   - A state change enters once, as an event, and is then in the past: don't also restate it in the prompt.
   - `Privy`: an entry formed with a human present reaches only calls speaking in that room; never a mull, the Gist or another room. Unknown means private.
   - A thought before a line (Aside) is asked for only when Gravity draws the longest line; uninvited ones are dropped, so when a Persona stops to think stays System One's.
+  - A line Claude declines is asked again without the Mind, so the Mind can cost a Persona a retry and never a reply.
   - Own turns in a row are kept apart (`<later at>`), so a call never sees two of its own outputs run together.
   - Rest folds the oldest entries into a Gist; the per-World switch (`WorldClockState.Mind`) turns it all off.
   - Measure with `python3 tools/mind/measure.py` (feed snapshots) and read a Mind with the `get_mind` MCP tool.

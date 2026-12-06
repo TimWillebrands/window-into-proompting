@@ -210,11 +210,26 @@ public class ResponsePipelineTest
                     .Returns<LlmGenerationJob, CancellationToken>((job, ct) =>
                     {
                         lock (jobs) jobs.Add(job);
-                        return StreamChunks(new[] { content }, ct);
+                        return content == Declined
+                            ? StreamEvents(new[] { new LlmGenerationEvent(LlmGenerationEvent.GenerationError, "refusal (reasoning_extraction)") }, ct)
+                            : StreamChunks(new[] { content }, ct);
                     });
                 return ep.Object;
             });
         return jobs;
+    }
+
+    private const string Declined = "\u0000declined";
+
+    private static async IAsyncEnumerable<LlmGenerationEvent> StreamEvents(
+        IEnumerable<LlmGenerationEvent> events, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+    {
+        foreach (var update in events)
+        {
+            ct.ThrowIfCancellationRequested();
+            await Task.Yield();
+            yield return update;
+        }
     }
 
     private static string Guidance(LlmGenerationJob speaking) => speaking.Messages.Last(m => m.Role == "system").Content ?? string.Empty;
@@ -1179,8 +1194,9 @@ public class ResponsePipelineTest
         Assert.Equal("Honestly? Tired.", spoke.Content);
         Assert.Equal("tired, but Sam asked properly", spoke.Reasoning);
         Assert.Equal("Honestly? Tired.", string.Concat(fx.Events.Where(e => e.Event == MessageStreamEvent.ContentChunk).Select(e => e.Data)));
-        Assert.Contains(jobs.Single().Messages, m => m.Role == "assistant" && m.Content == "<thought>Sam has been quiet all week. check in on Sam</thought>");
-        Assert.Contains(MindSpeech.MayThinkFirst(false), Guidance(jobs.Single()));
+        Assert.Contains(jobs.Single().Messages, m => m.Role == "user" && m.Content.StartsWith("<thought at=") && m.Content.EndsWith(">Sam has been quiet all week. check in on Sam</thought>"));
+        Assert.DoesNotContain(jobs.Single().Messages, m => m.Role == "assistant" && m.Content.Contains("<thought"));
+        Assert.Contains(MindSpeech.MayThinkFirst(PersonaName, false), Guidance(jobs.Single()));
         Assert.Equal(new[] { MindKinds.Recalled, MindKinds.Aside, MindKinds.Said }, mind.Noted.Select(e => e.Kind));
         Assert.All(mind.Noted, e => Assert.Equal(room.ToString("N"), e.Privy));
         Assert.All(mind.Noted, e => Assert.Equal(room, e.RoomId));
@@ -1275,6 +1291,30 @@ public class ResponsePipelineTest
     }
 
     [Fact]
+    public async Task HandleAsync_WithTheMind_ALineClaudeDeclines_IsAskedAgainWithoutTheMind()
+    {
+        var fx = BuildFixture(kind: ChatGroupKinds.Direct);
+        var room = Guid.NewGuid();
+        var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, HumanId }, new RoomJudge(gravity: 1.0),
+            mind: new MindSnapshot { Entries = new List<MindEntry> { MindEntries.Mull("the rent again", MinutesAgo(5)) } });
+        var jobs = WireCapturing(fx.Router, Declined, "I'm here.");
+        var triggering = Msg(HumanId, "you there?");
+        Hears(fx, triggering);
+
+        await mind.Pipeline.HandleAsync(MakePersona(), room, triggering, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
+        await mind.Noting.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(2, jobs.Count);
+        Assert.Contains(jobs[0].Messages, m => m.Content.Contains(">the rent again</thought>"));
+        Assert.Contains(MindSpeech.InTheirHead(PersonaName), Guidance(jobs[0]));
+        Assert.DoesNotContain(jobs[1].Messages, m => m.Content.Contains("the rent again"));
+        Assert.DoesNotContain("<thought>", Guidance(jobs[1]));
+        Assert.Equal("I'm here.", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
+        Assert.DoesNotContain(fx.Events, e => e.Event == MessageStreamEvent.GenerationError);
+        Assert.Equal("I'm here.", Assert.Single(mind.Noted).Text);
+    }
+
+    [Fact]
     public async Task HandleAsync_WithTheMind_AThoughtAndNoLine_IsAskedAgain()
     {
         var fx = BuildFixture(kind: ChatGroupKinds.Direct);
@@ -1289,8 +1329,8 @@ public class ResponsePipelineTest
         await mind.Noting.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal(2, jobs.Count);
-        Assert.Contains(MindSpeech.MayThinkFirst(false), Guidance(jobs[0]));
-        Assert.DoesNotContain(MindSpeech.MayThinkFirst(false), Guidance(jobs[1]));
+        Assert.Contains(MindSpeech.MayThinkFirst(PersonaName, false), Guidance(jobs[0]));
+        Assert.DoesNotContain(MindSpeech.MayThinkFirst(PersonaName, false), Guidance(jobs[1]));
         Assert.Contains(MindSpeech.LineOnly, Guidance(jobs[1]));
         Assert.Equal("I'm here.", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
         Assert.Equal("I'm here.", string.Concat(fx.Events.Where(e => e.Event == MessageStreamEvent.ContentChunk).Select(e => e.Data)));
@@ -1339,17 +1379,18 @@ public class ResponsePipelineTest
 
         Assert.Equal("Sam! Sunday, still on?", said);
         var messages = jobs.Single().Messages;
-        Assert.Equal(new[] { "system", "user", "user", "assistant", "system" }, messages.Select(m => m.Role));
+        Assert.Equal(new[] { "system", "user", "user", "user", "system" }, messages.Select(m => m.Role));
         Assert.StartsWith("<elsewhere at=", messages[1].Content);
         Assert.Contains("where=\"DM with Mirjam\">\nMirjam: you coming Sunday?\nyou: see you at the market\n</elsewhere>\n<did at=", messages[1].Content);
         Assert.EndsWith(">walks over to the Café</did>", messages[1].Content);
         Assert.Contains("zondag kom ik misschien even langs", messages[2].Content);
-        Assert.Equal("<thought>Sam looks like he has news. Ask Sam whether Sunday still stands.</thought>", messages[3].Content);
+        Assert.StartsWith("<thought at=", messages[3].Content);
+        Assert.EndsWith(">Sam looks like he has news. Ask Sam whether Sunday still stands.</thought>", messages[3].Content);
         var guidance = Guidance(jobs.Single());
         Assert.StartsWith(SpeakingSession.Opening(true), guidance);
         Assert.DoesNotContain("What you mean to get across", guidance);
         Assert.DoesNotContain("How this moment hits you", guidance);
-        Assert.Contains(MindSpeech.InTheirHead, guidance);
+        Assert.Contains(MindSpeech.InTheirHead(PersonaName), guidance);
         var line = Assert.Single(mind.Noted);
         Assert.Equal(MindKinds.Said, line.Kind);
         Assert.Null(line.Heard);

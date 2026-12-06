@@ -11,6 +11,7 @@ public static class MindView
     public const string Assistant = "assistant";
     public const string User = "user";
     public const string EarlierHere = "earlier here";
+    public const string Thought = "thought";
 
     private static readonly JsonSerializerOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private const string Stops = ".!?…:;,";
@@ -26,44 +27,28 @@ public static class MindView
             .ToList();
         return Assemble(mind, shown, now, e => e.RoomId == roomId ? EarlierHere : e.Where, e => e.Kind switch
         {
-            MindKinds.Thought => Own(e, $"<thought>{Escape(Joined(e.Text, e.Intent))}</thought>"),
-            MindKinds.Mull or MindKinds.Stock or MindKinds.Aside => Own(e, $"<thought>{Escape(e.Text)}</thought>"),
+            MindKinds.Thought => Inner(e, Joined(e.Text, e.Intent), now),
+            MindKinds.Mull or MindKinds.Stock or MindKinds.Aside => Inner(e, e.Text, now),
             _ => WorldSide(e, now),
         });
     }
 
-    public static List<LlmChatMessage> Weave(IReadOnlyList<MindTurn> turns, IReadOnlyList<(long? At, bool Own, LlmChatMessage Message)> history)
+    public static bool IsThought(MindTurn turn) => !turn.Own && turn.Text.StartsWith($"<{Thought} ", StringComparison.Ordinal);
+
+    public static List<LlmChatMessage> Weave(IReadOnlyList<MindTurn> turns, IReadOnlyList<(long? At, LlmChatMessage Message)> history)
     {
         var times = Times(history);
         var mind = turns.OrderBy(t => t.Ts).ToList();
-        var woven = new List<(MindTurn? Turn, bool Own, LlmChatMessage? Message)>();
+        var messages = new List<LlmChatMessage>();
+        var pending = new List<MindTurn>();
         var next = 0;
         for (var i = 0; i < history.Count; i++)
         {
-            while (next < mind.Count && mind[next].Ts <= times[i]) woven.Add((mind[next], mind[next++].Own, null));
-            woven.Add((null, history[i].Own, history[i].Message));
-        }
-        while (next < mind.Count) woven.Add((mind[next], mind[next++].Own, null));
-
-        var messages = new List<LlmChatMessage>();
-        var pending = new List<MindTurn>();
-        foreach (var (turn, own, message) in woven)
-        {
-            if (turn is not null)
-            {
-                if (pending.Count > 0 && pending[0].Own != turn.Own) Flush(messages, pending);
-                pending.Add(turn);
-                continue;
-            }
-            if (pending.Count > 0 && pending[0].Own && own)
-            {
-                messages.Add(message! with { Content = $"{string.Join("\n", pending.Select(p => p.Text))}\n{message!.Content}" });
-                pending.Clear();
-                continue;
-            }
+            while (next < mind.Count && mind[next].Ts <= times[i]) pending.Add(mind[next++]);
             Flush(messages, pending);
-            messages.Add(message!);
+            messages.Add(history[i].Message);
         }
+        while (next < mind.Count) pending.Add(mind[next++]);
         Flush(messages, pending);
         return messages;
     }
@@ -179,6 +164,8 @@ public static class MindView
 
     private static MindTurn Own(MindEntry e, string text) => new(e.Ts, true, text);
 
+    private static MindTurn Inner(MindEntry e, string text, DateTimeOffset now) => new(e.Ts, false, Tag(Thought, e.Ts, now, text));
+
     private static string Voiced(MindEntry e)
         => $"{{\"thought\": {JsonSerializer.Serialize(e.Text, Plain)}, \"intent\": {JsonSerializer.Serialize(e.Intent ?? string.Empty, Plain)}, \"decline\": false}}";
 
@@ -192,7 +179,7 @@ public static class MindView
 
     private static string Escape(string? text) => (text ?? string.Empty).Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
-    private static long[] Times(IReadOnlyList<(long? At, bool Own, LlmChatMessage Message)> history)
+    private static long[] Times(IReadOnlyList<(long? At, LlmChatMessage Message)> history)
     {
         var first = history.Select(h => h.At).FirstOrDefault(a => a is not null) ?? long.MaxValue;
         var times = new long[history.Count];

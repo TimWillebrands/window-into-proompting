@@ -126,6 +126,10 @@ public readonly record struct LlmGenerationEvent(
     public const string ContentChunk = "message";
     public const string ReasoningChunk = "reasoning";
     public const string GenerationError = "error";
+    public const string Refusal = "refusal";
+
+    public static bool IsRefusal(LlmGenerationEvent update)
+        => update.Type == GenerationError && update.Data is { } data && data.StartsWith(Refusal, StringComparison.Ordinal);
 }
 
 [GenerateSerializer]

@@ -193,7 +193,7 @@ The one running first-person context of a **Persona**: what they lived through t
 _Avoid_: stream (Orleans has those), memory (that's the graph), context window, scratchpad, journal (the CDU's), diary (the App).
 
 **View**:
-The **Mind** rendered as chat turns for one call: their own entries as the model's turns, the world's as the other side's. Three: Speech (woven into a room's own history by time), Life (earlier voicings in the shape the voicing call writes) and Mull. A View only holds what its audience may see.
+The **Mind** rendered as chat turns for one call: their own entries as the model's turns, the world's as the other side's. Three: Speech (woven into a room's own history by time), Life (earlier voicings in the shape the voicing call writes) and Mull. In Speech only their lines are the model's turns: what they thought stands on the world's side, named as their inner voice, because Claude declines a call whose own turns hold thoughts. A View only holds what its audience may see.
 _Avoid_: prompt, summary, history.
 
 **Gist**:
@@ -209,7 +209,7 @@ The instance of **Relevance Realization** for a mind with nothing asked of it: o
 _Avoid_: reflection, daydream mode, idle thought, rumination (that's the failure, not the process).
 
 **Aside**:
-What a **Persona** thought just before a line, written by the voice inside `<thought>` tags: asked for when **Gravity** draws the longest line, and taken out of the line whenever it appears. An invited one is kept in the **Mind**, **Privy** to its room when the room is, and stored as the message's reasoning; an uninvited one is dropped.
+What a **Persona** thought just before a line, written by the voice inside `<thought>` tags: asked for, as their inner voice the way a novel would give it, when **Gravity** draws the longest line, and taken out of the line whenever it appears. An invited one is kept in the **Mind**, **Privy** to its room when the room is, and stored as the message's reasoning; an uninvited one is dropped.
 _Avoid_: reasoning (the provider's), chain of thought, stage direction.
 
 **Haunt**:
