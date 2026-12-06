@@ -127,7 +127,7 @@ public static partial class MindProbes
         var tally = new Tally();
         var llm = new WorldLlm(bench.Grains, bench.LoggerFactory.CreateLogger<WorldLlm>()).For(e.Self.Id);
         var snapshot = Snapshot(e.Entries);
-        var voicing = LifeChoice.Voicing(WorldLlm.Identity(e.Self), BoardWhere);
+        var voicing = LifeChoice.Voicing(WorldLlm.Identity(e.Self), BoardWhere, e.Self.Name);
         string Asked(bool mind) => $"{LifeWorld(e, recent: !mind)}\n# What you've decided\n{BoardLabel} ({BoardWhere})";
         var view = MindView.Life(snapshot, null, e.Now);
         var earlier = snapshot.Entries.Where(x => x.Kind == MindKinds.Thought).Select(x => x.Text).ToList();
@@ -148,10 +148,10 @@ public static partial class MindProbes
             for (var i = 0; i < n; i++)
             {
                 var voiced = await Within(bench, tally, arm, c => mind
-                    ? llm.CompleteJsonAsync(JobComplexity.General, voicing, view, Asked(true), c, 0.8, new[] { "thought", "intent" }, new[] { "decline" }, LifeChoice.Refuse)
-                    : llm.CompleteJsonAsync(JobComplexity.General, voicing, Asked(false), c, 0.8, new[] { "thought", "intent" }, new[] { "decline" }, LifeChoice.Refuse));
-                var thought = voiced?["thought"]?.ToString();
-                var valid = voiced is not null && voiced["thought"] is JsonValue && voiced["intent"] is JsonValue && voiced["decline"] is JsonValue d && d.TryGetValue<bool>(out _);
+                    ? llm.CompleteJsonAsync(JobComplexity.General, voicing, view, Asked(true), c, 0.8, new[] { LifeChoice.Aside, "intent" }, new[] { "decline" }, LifeChoice.Refuse)
+                    : llm.CompleteJsonAsync(JobComplexity.General, voicing, Asked(false), c, 0.8, new[] { LifeChoice.Aside, "intent" }, new[] { "decline" }, LifeChoice.Refuse));
+                var thought = voiced?[LifeChoice.Aside]?.ToString();
+                var valid = voiced is not null && voiced[LifeChoice.Aside] is JsonValue && voiced["intent"] is JsonValue && voiced["decline"] is JsonValue d && d.TryGetValue<bool>(out _);
                 runs.Add(new Voiced(arm, valid, LifeChoice.Declined(voiced), thought, voiced?["intent"]?.ToString(),
                     SharedRuns(thought, earlier), Mentions(thought), Mentions(thought, only)));
             }

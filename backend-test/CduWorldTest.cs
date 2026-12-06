@@ -486,7 +486,7 @@ public partial class CduWorldTest : IClassFixture<CduWorldTest.Fixture>
                 return Task.FromResult<JsonObject?>(new JsonObject { ["memory"] = Memory });
             }
             if (user.Contains("# What you've decided"))
-                return Task.FromResult<JsonObject?>(new JsonObject { ["thought"] = "scripted", ["intent"] = "get on with it" });
+                return Task.FromResult<JsonObject?>(new JsonObject { [PartyTown.World.LifeChoice.Aside] = "scripted", ["intent"] = "get on with it" });
             return Task.FromResult<JsonObject?>(new JsonObject { ["message"] = Message, ["mind"] = Mind });
         }
 
