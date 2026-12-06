@@ -58,14 +58,15 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
 | Recall | `backend/World/Self/PersonaRecall.cs` (every beat), `backend/Services/Memory/SalienceMath.cs`, `RecallRanking.cs`, `Gravity.Recall` | weight × decay + use bonus × refractory, two arms, 3-day horizon, then the recall dampers; for a reply System One samples which one is on their mind (or none) in the Gravity call |
 | Capture | `backend/Services/Memory/MemoryExtractor.cs`, `backend/World/LullCaptureGrain.cs` | System One gate, then LLM extraction |
 | Taking stock | `backend/World/Self/TakingStock.cs` (`Grip`, `TakingStock`), `PersonaLifeGrain` | (1 − Grip)² × ripe², Grip asked as its loss in Initiative's call, nothing waiting on the menu; free-text look back over deeds and what is on offer; its Upshot (what they see, what they stop, no plan) kept |
-| Mulling | `backend/World/Mind/Mulling.cs`, `PersonaLifeGrain.MullAsync` | on a rest pick: ripe² × (0.35 + 0.65 × "something is weighing on them", asked in Initiative's call) × ⅓ when nothing new reached them; free text that continues the Mind; offers not repeated for 6 h; a mull that comes to nothing or repeats doubles the wait |
+| Mulling | `backend/World/Mind/Mulling.cs`, `PersonaLifeGrain.MullAsync` | on a rest pick: ripe² × (0.35 + 0.65 × "something is weighing on them", asked in Initiative's call) × ⅓ when nothing new reached them; free text that continues the Mind; offered only what is their own (no memories), not repeated for 6 h; a mull that comes to nothing, repeats or had nothing new doubles the wait |
 | Who acts next | `backend/World/ClockPolicy.cs`, `WorldClockGrain.cs` | weighted by Chattiness, idle time, notifications, availability |
 
 - **System One**: `backend/Services/SystemOne/SystemOne.cs` (`ISystemOneJudge`, `SampleChoice`). Always there (ADR 0044): never branch on "no judge". A missing answer means "no view", so keep the caller's fallback.
 - **The Mind** (ADR 0073): `backend/World/Mind/` (`Mind.cs` entries and `MindRules`, `MindView.cs`, `Minds.cs`, `PersonaMindGrain.cs`, `LifeMind.cs`). One log, three Views (`Speech` woven into the room's history, `Life` as voicing JSON, `Mull` as plain thought), because an own turn must look like what the call writes. Speech side in `backend/Services/ResponsePipeline/MindSpeech.cs` and `ThoughtGate.cs`.
   - A state change enters once, as an event, and is then in the past: don't also restate it in the prompt.
   - `Privy`: an entry formed with a human present reaches only calls speaking in that room; never a mull, the Gist or another room. Unknown means private.
-  - A thought before a line (Aside) is invited only when Gravity draws the longest line; uninvited ones are dropped, so when a Persona stops to think stays System One's.
+  - A thought before a line (Aside) is asked for only when Gravity draws the longest line; uninvited ones are dropped, so when a Persona stops to think stays System One's.
+  - Own turns in a row are kept apart (`<later at>`), so a call never sees two of its own outputs run together.
   - Rest folds the oldest entries into a Gist; the per-World switch (`WorldClockState.Mind`) turns it all off.
   - Measure with `python3 tools/mind/measure.py` (feed snapshots) and read a Mind with the `get_mind` MCP tool.
 - **Dampers**:

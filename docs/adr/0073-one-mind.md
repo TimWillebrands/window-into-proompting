@@ -52,6 +52,8 @@ Baseline, Wereld Twee, 2026-12-05 19:37 to 23:02 UTC, 224 Life turns of 13 Perso
     they are; what they said elsewhere is an `<elsewhere>` block.
   - *Life*: earlier voicings are the JSON the voicing call writes; mulls and asides are reported on the world side.
   - *Mull*: everything of theirs as plain thought.
+  - Own turns are never run together: between two in a row stands the time of the second.
+  - A thought they thought better of is no own turn where the call could do it after all: not in Life, not in Speech.
 - **A state change enters once.** A deed, a Happening near them, their own Happening, a body signal goes into the
   Mind when it happens and is then in the past. What Reflex did (a hold, a greeting, a nod) is a deed too. The
   voicing call no longer gets "What you did recently"; System One still does.
@@ -60,31 +62,37 @@ Baseline, Wereld Twee, 2026-12-05 19:37 to 23:02 UTC, 224 Life turns of 13 Perso
 - **System One reads the Mind's tail.** The latest mull, for three hours, is a line in Initiative's state, so what
   they were turning over can move the pick. ADR 0069 showed this route works for an upshot; here it is unmeasured.
 - **Mulling: on a rest turn, their mind goes its own way.** One free-text call on the CharacterThoughts tier that
-  continues the Mind. It is offered a few things that could come up (a memory Recall already found, an open thread,
-  the Preoccupation, the standing upshot, their own Happening) and told it may go elsewhere, or come to nothing.
+  continues the Mind. It is offered a few things from their own life that could come up (the Preoccupation, an open
+  thread, the standing upshot, their own Happening) and told it may go elsewhere, or come to nothing. Two to four
+  sentences, a thought and not a decision, nothing made up.
   - *Weighed in the call Initiative already makes*: one noul, "something is weighing on {name}'s mind right now".
   - *An opponent process, sampled*: the chance is ripeness squared (time since the last mull over 40 minutes) times
     a share between 0.35 and 1 set by that noul, and a third of that when nothing new reached them since.
   - *The damper is expectation*: what a mull was offered is not offered again for six hours; a mull that comes to
-    nothing, or says what one of their last three said, doubles the wait, up to six hours.
+    nothing, says what one of their last three said, or had nothing new to go on since the last one doubles the
+    wait, up to six hours. Something new and a mull that goes somewhere sets it back.
   - It is a Life turn that picks no Affordance, like Taking stock, recorded as `mull` ("is lost in thought") with
     the mull as its thought. Only drawn when System One picked rest, they are awake, nobody nudged them, and
     taking stock was not drawn first. A mull that comes to nothing is plain rest.
-- **A thought before a line, when the moment weighs.** When Gravity draws the longest line, the voice may first
-  think inside `<thought>…</thought>`. Whatever the voice writes inside those tags, invited or not, is taken out of
+- **A thought before a line, when the moment weighs.** When Gravity draws the longest line, the voice is asked to
+  think first inside `<thought>…</thought>`. Whatever the voice writes inside those tags, invited or not, is taken out of
   the line. An invited one is kept in the Mind as an Aside and stored as the message's `Reasoning`; an uninvited
   one is dropped and logged, so that when a Persona stops to think stays System One's call and the habit can't
-  feed itself. A voice that only thought and wrote no line is asked again.
+  feed itself. A voice that only thought and wrote no line is asked again, for the line only.
 - **An intent is their own last thought, not an instruction.** The Life turn notes its thought and intent before the
   App acts. When the voice is then asked to open a conversation with that same intent, it finds it as its own
-  previous turn, and "What you mean to get across" is left out.
+  previous turn, and "What you mean to get across" and "How this moment hits you" are left out.
 - **Rest folds.** At a rest turn with 50 or more entries, or when a gap of four hours shows a new stretch began, the
   oldest entries are replaced by a Gist: one call, their own words, what stays with them. The newest 20 stay as they
   were. If the call fails nothing is lost until 90.
 - **What is private stays where it was said.** An entry formed in a DM or room with a human in it is Privy to that
   room and reaches only calls that speak in that room. It is never mulled over, never folded into the Gist, never in
   another room's View. When it can't be told whether a room is private, it is treated as private. A thought about
-  messaging a human with whom there is no room yet is sealed: no call sees it again.
+  messaging a human with whom there is no room yet is sealed: no call sees it again. A memory that came to mind
+  while speaking stays with its room, also a public one. That a room is private is remembered for half a minute;
+  that it is public is asked every time, and once more when the line is noted, so a human who just joined counts.
+- **A private pick keeps its thought out of the feed.** With the Mind on, a pick thought better of, a fizzle and an
+  error whose option was private are recorded without their thought. The thought is in the Mind, Privy.
 - **A line is noted once the room has it.** What they said goes into the Mind after the room stored it, so the Mind
   never holds a line nobody heard.
 - **A switch per World**, on by default, beside the clock's settings. Off, every call is what it was before.
@@ -114,6 +122,8 @@ build it. Their objections, taken one at a time:
 - **Mulling over what a human said in private.** A mull would then be private too, and so would whatever it moved.
   Left out until there is a reason.
 - **A mull kept as a memory.** Self-talk in Recall retells itself until it fills it. The Gist is not captured either.
+- **A mull offered what Recall found.** Built, then taken out in review: a mull's text is public, and a
+  Recollection does not say whether it was formed in a DM. It comes back when the graph can tell.
 - **Dropping the length cue, the stale words or the Day from speech.** Unmeasured; one change at a time.
 - **One model per Persona across tiers.** Tiers are the admin's choice.
 
@@ -125,14 +135,15 @@ build it. Their objections, taken one at a time:
 - A wrong belief can now persist for a stretch. The world's facts enter as events beside it; nothing else corrects it.
 - A mood can colour everything after it until the fold. That is what a mood does; the fold and the Day are the
   counter-pull.
-- A Persona's Mind is empty at deploy. On their first Life turn it is seeded from their last twelve activities
-  that carry a thought, Messenger left out, and fills from there.
-- A mull can be offered a memory Recall found, and a Recollection does not say where it was formed. The Life
-  thought draws on the same memories and is public in the feed today, so a mull widens that exposure; it does not
-  open a new one. Closing it needs the memory graph to carry where a Recollection came from.
-- The feed leaks today, apart from this change: a pick thought better of, a fizzle and an error are recorded under
-  `life` with their thought, also when the option was a DM with a human. The Mind marks those entries Privy from the
-  option itself, so it does not add to the leak; the feed is not fixed here.
+- A Persona's Mind is empty at deploy. On their first Life turn it is seeded, once, from their last twelve
+  activities that carry a thought, Messenger and Messenger picks left out, and fills from there. A Mind emptied
+  because a Player was removed is not seeded again.
+- Recall does not know where a memory was formed. The Life voicing still gets "On your mind" as before, so a Life
+  thought can still carry what was learnt in a DM into the feed and, now, into the Mind. That is the memory
+  graph's gap, older than this change, and closing it means a Recollection carrying where it came from.
+- Before this change a pick thought better of, a fizzle and an error were recorded under `life` with their
+  thought, also when the option was a DM with a human. With the Mind on that is closed; with it off the feed is as
+  it was.
 
 ## How it is measured
 
@@ -140,5 +151,27 @@ build it. Their objections, taken one at a time:
 table above. To watch: repeated thoughts must not rise; picks thought better of and fizzles must not rise; the
 three-word-run share is the early sign of self-imitation. Mulls an hour, asides and folds are in the log (`Mull`,
 `Aside`, `Mind`). An admin can read any Persona's Mind (`get_mind`). Token cost and latency per call are in PostHog's
-`$ai_generation`, before and after the deploy. The Bench has `Mind_*` probes that run a call with and without the
-Mind.
+`$ai_generation`, before and after the deploy.
+
+## What the Bench showed
+
+`Mind_Reply`, `Mind_Voicing`, `Mind_Mull` and `Mind_Fold` (`tools/bench/Probes/MindProbes.cs`) run one evening of
+one Persona with and without the Mind. Small samples, so direction only; replies on claude-haiku-5.5, the rest on
+deepseek-v4.1-flash, 2026-12-06.
+
+| Probe | Without | With the Mind |
+| --- | --- | --- |
+| Voicing: thoughts naming what only the Mind holds | 0 of 8 | 6 of 8 |
+| Voicing: valid JSON, declines, three-word run shared with an earlier thought | 8 of 8, 0, 4 of 8 | 8 of 8, 0, 0 of 8 |
+| Reply: lines naming what only the Mind holds | 0 of 6 | 3 of 6 |
+| Reply, longest line: the same | 0 of 6 | 3 of 6 |
+| Reply, longest line: thought first, and thought reaching the room | | 4 of 6, 0 |
+| Mull, something new each time: noted, mean length, shared words with the one before | | 5 of 5, 249 chars, 0.22 to 0.32 |
+| Mull, nothing new: noted, and what the wait did | | 5 of 5, doubled each time |
+| Fold of 60 entries: private marker in the gist or the prompt | | no, no |
+
+Two things the first run showed were changed before deploy. The thought before a line was offered ("you may") and
+never taken, 0 of 6: it is now asked for. A mull ran to three paragraphs with plans in it and was cut mid-sentence:
+it is now told two to four sentences and no decisions, and came back at about 250 characters. A mull with nothing
+new never comes to nothing on its own, so it now doubles the wait. Still open: a longest line with the Mind can
+turn into a tour of the evening, and a voicing once put a line in the wrong mouth.

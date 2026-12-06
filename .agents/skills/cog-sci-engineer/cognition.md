@@ -136,7 +136,7 @@ stateDiagram-v2
     Interrupted --> [*]
     Moves --> [*]
     note right of Reflex : DM or named line now, brief, soon, leave. Group line speak, listen. In person speak, listen, move
-    note left of Speaking : when Gravity draws the longest line the voice may think first, kept as an Aside
+    note left of Speaking : when Gravity draws the longest line the voice thinks first, kept as an Aside
 ```
 
 Code: `backend/Services/ResponsePipeline/ResponsePipeline.cs` (`HandleAsync`, `AnswerAsync`, `TurnAsync`), `backend/World/Reflex/PersonaReflexGrain.cs` with `ReflexWeighing.cs`, `backend/Services/ResponsePipeline/RaceTrigger.cs`
@@ -215,7 +215,7 @@ sequenceDiagram
     S1-->>Pipe: gravity, and which memory is on their mind
     Pipe->>Voice: GenerateResponseOnlyAsync, the Mind woven into the chat
     opt Gravity drew the longest line
-        Voice->>Voice: thinks first in thought tags, the Aside
+        Voice->>Voice: asked to think first in thought tags, the Aside
     end
     Note over Voice: no pass cue here, it is never offered on a human's DM
     Voice-->>Pipe: the line, thought tags taken out by the ThoughtGate
@@ -245,7 +245,7 @@ sequenceDiagram
     Clock->>Clock: PulseAsync, PickPersonaAsync
     Clock-)Life: RunLifeAsync, LiveAsync
     Life->>Mind: NoteAsync body, Happenings near them, their own Happening
-    Life->>Mind: ReadAsync, an empty Mind is seeded from their recent activities
+    Life->>Mind: ReadAsync, a new Mind is seeded once from their recent activities
     Life->>Apps: PerceiveAsync
     Apps-->>Life: what is in view, and Affordances
     Life->>Recall: RecallAsync
@@ -324,11 +324,11 @@ sequenceDiagram
     Life->>S1: AskAsync next, and what weighs on them
     S1-->>Life: option 0 rest, and p weighing
     Life->>Life: Mulling.Chance from ripeness squared, that p, anything new, drawn
-    Life->>LLM: CompleteAsync, the Mull View and a few things that could come up
+    Life->>LLM: CompleteAsync, the Mull View and a few things of their own that could come up
     LLM-->>Life: a mull, or nothing
-    alt something new
+    alt a mull that goes somewhere
         Life->>Minds: NoteAsync mull
-        Life->>Minds: MulledAsync, fruitless false, what was offered
+        Life->>Minds: MulledAsync, what was offered, the wait doubles only if nothing new reached them
         Life-->>Clock: WorldActivity mull, is lost in thought, the mull as its thought
     else nothing, or what one of their last three mulls said
         Life->>Minds: MulledAsync, fruitless true, the wait doubles
