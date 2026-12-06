@@ -227,7 +227,8 @@ classifier takes a Persona's thoughts for the model's own reasoning. The nine de
 So two things set it off: a thought on the model's own side of the chat, and "write what goes through your head".
 Sixty prompts production had accepted that morning were declined 26 times when sent again in the afternoon, so the
 classifier moves; in the new rendering none of them was, nor with the thought asked for on every one, nor the nine
-(0 of 138). The reply probe on the new wording: a thought first 6 of 6, none past the gate, none declined.
+(0 of 138). The reply probe on the new wording: a thought first 6 of 6, none past the gate, none declined. In
+production the half hour before the fix had 10 of 24 voice calls declined, the quarter of an hour after it 0 of 21.
 
 What follows for this design: on Claude an own turn can hold what the Persona said or the JSON a voicing writes, not
 a thought in tags; words about thinking are about the character, by name, never about "you"; and wording near that
