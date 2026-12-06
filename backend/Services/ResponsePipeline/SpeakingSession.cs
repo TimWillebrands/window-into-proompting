@@ -116,31 +116,30 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
                 declined = true;
                 return Task.CompletedTask;
             }, generateSpan);
-        declined = declined && string.IsNullOrWhiteSpace(result.Content);
         generateSpan?.SetTag("speech.declined", declined);
 
         generateSpan?.SetTag("output.length", result.Content.Length);
         await onEvent(MessageStreamEvent.GenerationComplete, "finished", true);
 
         var (content, thought) = mind is null ? (result.Content, null) : ThoughtGate.Split(result.Content);
-        var aside = invited ? thought : null;
+        var aside = invited && !declined ? thought : null;
         if (thought is not null)
             logger?.LogInformation("Aside {Persona} {Outcome} ({Length} chars)", persona.Name, invited ? "kept" : "uninvited, dropped", thought.Length);
         if (mind is not null)
             generateSpan?.SetTag("speech.aside", aside is not null);
-        var passed = Passing.IsMark(content);
+        var passed = !declined && Passing.IsMark(content);
         generateSpan?.SetTag("speech.passed", passed);
         return new SpeakingResult
         {
             Passed = passed,
-            Message = passed ? null : SpeechCleanup.DropObviousVocative(
+            Message = passed || declined ? null : SpeechCleanup.DropObviousVocative(
                 SpeechCleanup.DropEcho(SpeechCleanup.Clean(content, persona.Name), lastOther?.Content),
                 lastOtherName),
             Reasoning = string.IsNullOrWhiteSpace(result.Reasoning) && aside is not null ? aside : result.Reasoning,
             Metadata = result.Attribution,
             Length = length,
             Aside = aside,
-            OnlyThought = !passed && thought is not null && string.IsNullOrWhiteSpace(content),
+            OnlyThought = !passed && !declined && thought is not null && string.IsNullOrWhiteSpace(content),
             Declined = declined,
         };
     }

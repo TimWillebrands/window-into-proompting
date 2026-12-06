@@ -730,6 +730,29 @@ public class SpeakingSessionTest
     }
 
     [Fact]
+    public async Task GenerateResponseOnlyAsync_ALineClaudeDeclinesHalfway_IsDeclined_AndTheHalfIsNotTheLine()
+    {
+        var endpoint = new Mock<ILlmEndpointGrain>();
+        endpoint
+            .Setup(e => e.GenerateAsync(It.IsAny<LlmGenerationJob>(), It.IsAny<CancellationToken>()))
+            .Returns<LlmGenerationJob, CancellationToken>((_, ct) => Emit(new[]
+            {
+                new LlmGenerationEvent(LlmGenerationEvent.ContentChunk, "<thought>careful now</thought>Well, the thing is"),
+                new LlmGenerationEvent(LlmGenerationEvent.GenerationError, "refusal"),
+            }, ct));
+        var persona = MakeParticipant("Vlad");
+        var session = new SpeakingSession(RouterFor(endpoint).Object, new ParticipantView[] { AsView(persona) });
+
+        var result = await session.GenerateResponseOnlyAsync(persona, [], (_, _, _) => Task.CompletedTask, CancellationToken.None,
+            gravity: 1.0, mind: SomeMind);
+
+        Assert.True(result.Declined);
+        Assert.Null(result.Message);
+        Assert.Null(result.Aside);
+        Assert.False(result.OnlyThought);
+    }
+
+    [Fact]
     public async Task GenerateResponseOnlyAsync_AnotherStreamError_IsNotDeclined_AndIsPassedOn()
     {
         var endpoint = new Mock<ILlmEndpointGrain>();
