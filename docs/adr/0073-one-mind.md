@@ -157,7 +157,8 @@ build it. Their objections, taken one at a time:
 table above. To watch: repeated thoughts must not rise; picks thought better of and fizzles must not rise; the
 three-word-run share is the early sign of self-imitation. Mulls an hour, asides and folds are in the log (`Mull`,
 `Aside`, `Mind`). An admin can read any Persona's Mind (`get_mind`). Token cost and latency per call are in PostHog's
-`$ai_generation`, before and after the deploy.
+`$ai_generation`, before and after the deploy. A call Claude declined is an `$ai_generation` error, `stop reason:
+refusal` with its category, and a warning in the log.
 
 ## What the Bench showed
 
@@ -181,3 +182,53 @@ never taken, 0 of 6: it is now asked for. A mull ran to three paragraphs with pl
 it is now told two to four sentences and no decisions, and came back at about 250 characters. A mull with nothing
 new never comes to nothing on its own, so it now doubles the wait. Still open: a longest line with the Mind can
 turn into a tour of the evening, and a voicing once put a line in the wrong mouth.
+
+## What production showed
+
+Wereld Twee, the first day, 2026-12-06. The feed from 11:40 to 14:00 UTC, 191 Life turns of 13 Personas, beside the
+baseline. Another time of day, so direction only.
+
+| Measure | Before | With the Mind |
+| --- | --- | --- |
+| Life turns with a thought | 60% | 71% |
+| Idle rest with no thought | 23% of Life turns | 15% |
+| Mulling or taking stock | 2% (1.2 an hour) | 20% (16.7 an hour) |
+| Picks thought better of | 15% (26 of 168) | 10% (13 of 124) |
+| Fizzles and errors | 0% | 0% |
+| Thought length | 180 chars | 214 chars |
+| Near-repeat of one of their last five thoughts | 0% | 1% (1 of 122) |
+| Shares a three-word run with one of their last five thoughts | 51% | 50% |
+
+- **Mulls**: 30 in 2.3 hours, about one a Persona an hour, every Persona at least once. 306 characters on average,
+  18 to 84 minutes apart, at most 0.38 of their words shared with the one before. Still open: a mull can come back
+  to the same matter in other words, or in their other language, and the word check does not see that.
+- **Cost**, the same hours the day before and after (`$ai_generation`): a voice call went from 4,600 to 6,200 input
+  tokens and from 1.2 to 1.6 seconds; a CharacterThoughts call from 1,900 to 2,800 tokens, and there were 479 where
+  there had been 373.
+
+**Claude declined speech.** Of the first 537 voice calls on claude-haiku-5-5, 9 came back with stop reason `refusal`,
+where the two weeks before had none in ten thousand; in the hour after that it was 7 of 21. A declined call ended
+the turn with nothing said. No Life voicing or mull was declined (0 of 486). Sent again from the Bench
+(`Mind_Replay`, `tools/bench/Probes/MindProbes.Replay.cs`), the declined prompts are `reasoning_extraction`: the
+classifier takes a Persona's thoughts for the model's own reasoning. The nine declined prompts, each sent twice:
+
+| The prompt | Declined |
+| --- | --- |
+| As sent | 18 of 18 |
+| Asked for the line only | 14 of 18 |
+| At most four, or two, thoughts as own turns | 16 and 14 of 18 |
+| The tag renamed | 14 of 18 |
+| No thoughts as own turns, the wording as it was | 4 of 18 |
+| Thoughts on the world's side, the wording as it was | 4 of 18; with the thought asked for, 18 of 18 |
+| Thoughts as own turns, named as the character's inner voice | 12 to 18 of 18 |
+| Thoughts on the world's side, named as the character's inner voice | 0 of 18 |
+| The same, and the thought asked for the way a novel would give it | 0 of 18 |
+
+So two things set it off: a thought on the model's own side of the chat, and "write what goes through your head".
+Sixty prompts production had accepted that morning were declined 26 times when sent again in the afternoon, so the
+classifier moves; in the new rendering none of them was, nor with the thought asked for on every one, nor the nine
+(0 of 138). The reply probe on the new wording: a thought first 6 of 6, none past the gate, none declined.
+
+What follows for this design: on Claude an own turn can hold what the Persona said or the JSON a voicing writes, not
+a thought in tags; words about thinking are about the character, by name, never about "you"; and wording near that
+line is replayed against recorded prompts before it ships.
