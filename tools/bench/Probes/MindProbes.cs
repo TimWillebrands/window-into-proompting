@@ -86,7 +86,7 @@ public static partial class MindProbes
             bench.Observe($"{scene.Key} · evening markers absent from the no-Mind prompt (Mind-only)", MindOnly(baseline ?? string.Empty));
         }
 
-        static bool Leaked(string? text) => text is not null && text.Contains("thought>", StringComparison.OrdinalIgnoreCase);
+        static bool Leaked(string? text) => text is not null && (text.Contains($"{ThoughtGate.Name}>", StringComparison.OrdinalIgnoreCase) || text.Contains("thought>", StringComparison.OrdinalIgnoreCase));
         object Totals(IEnumerable<ReplyRun> set)
         {
             var list = set.ToList();
@@ -97,7 +97,8 @@ public static partial class MindProbes
                 lines = said.Count,
                 evening = said.Count(r => r.Evening.Count > 0),
                 mindOnly = said.Count(r => r.MindOnly.Count > 0),
-                thoughtInRaw = list.Count(r => r.Raw is not null && r.Raw.Contains("<thought", StringComparison.OrdinalIgnoreCase)),
+                thoughtInRaw = list.Count(r => r.Raw is not null && r.Raw.Contains(ThoughtGate.Open, StringComparison.OrdinalIgnoreCase)),
+                thoughtUnderOldName = list.Count(r => r.Raw is not null && r.Raw.Contains("<thought", StringComparison.OrdinalIgnoreCase)),
                 thoughtPastGate = list.Count(r => Leaked(r.Message) || Leaked(r.Streamed)),
                 xmlEntityInLine = list.Count(r => r.Message is not null && Entity().IsMatch(r.Message)),
                 asides = list.Count(r => r.Aside is not null),

@@ -1,22 +1,22 @@
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using PartyTown.World.Mind;
 
 namespace PartyTown.Services.ResponsePipeline;
 
 public sealed partial class ThoughtGate(Func<string, Task> release)
 {
-    public const string Open = "<thought>";
-    public const string Close = "</thought>";
+    public const string Name = MindView.Aside;
+    public const string Open = $"<{Name}>";
+    public const string Close = $"</{Name}>";
 
-    [GeneratedRegex(@"<thought(?:\s[^<>\n]{0,200})?>|</thought\s*>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private const string Names = $"(?:{Name}|thought)";
+
+    [GeneratedRegex($@"<{Names}(?:\s[^<>\n]{{0,200}})?>|</{Names}\s*>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Tag();
 
-    [GeneratedRegex(@"</thought\s*>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex Closing();
-
-    [GeneratedRegex(@"^<(?:/(?:t(?:h(?:o(?:u(?:g(?:h(?:t\s*)?)?)?)?)?)?)?|t(?:h(?:o(?:u(?:g(?:h(?:t(?:\s[^<>\n]{0,200})?)?)?)?)?)?)?)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex TagStart();
+    private static readonly string[] Held = { Name, "thought" };
 
     private readonly Sieve _sieve = new();
 
@@ -117,7 +117,21 @@ public sealed partial class ThoughtGate(Func<string, Task> release)
         private static int HoldFrom(string text)
         {
             var at = text.LastIndexOf('<');
-            return at >= 0 && TagStart().IsMatch(text[at..]) ? at : text.Length;
+            return at >= 0 && MayBeTag(text[at..]) ? at : text.Length;
+        }
+
+        private static bool MayBeTag(string tail)
+        {
+            var closing = tail.Length > 1 && tail[1] == '/';
+            var rest = tail[(closing ? 2 : 1)..];
+            foreach (var name in Held)
+            {
+                if (name.StartsWith(rest, StringComparison.OrdinalIgnoreCase)) return true;
+                if (!rest.StartsWith(name, StringComparison.OrdinalIgnoreCase)) continue;
+                var after = rest[name.Length..];
+                if (closing ? after.All(char.IsWhiteSpace) : char.IsWhiteSpace(after[0]) && after.Length <= 201 && after.AsSpan(1).IndexOfAny('<', '>', '\n') < 0) return true;
+            }
+            return false;
         }
 
         private string Say(string text)

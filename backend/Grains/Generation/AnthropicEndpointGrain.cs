@@ -10,7 +10,10 @@ using PartyTown.Observability;
 
 namespace PartyTown.Grains.Generation;
 
-public sealed class LlmRefusalException(string? category) : Exception($"Claude declined this request ({category ?? "no category"})");
+public sealed class LlmRefusalException(string? category, string? messageId = null) : Exception($"Claude declined this request ({category ?? "no category"})")
+{
+    public string? MessageId { get; } = messageId;
+}
 
 public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiObservabilityCapture aiObservability)
     : Grain, IAnthropicEndpointGrain
@@ -83,6 +86,7 @@ public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiO
         LlmUsage? usage = null;
         Exception? failure = null;
         string? stopProblem = null;
+        string? messageId = null;
         var completed = false;
         try
         {
@@ -102,6 +106,7 @@ public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiO
                 if (streamEvent.TryPickStart(out var start))
                 {
                     model = start.Message.Model.Raw() ?? model;
+                    messageId = start.Message.ID;
                     usage = UsageOf(start.Message.Usage);
                 }
                 else if (streamEvent.TryPickContentBlockDelta(out var block) && block.Delta.TryPickText(out var text))
@@ -120,7 +125,7 @@ public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiO
                     {
                         if (problem == LlmGenerationEvent.Refusal && delta.Delta.StopDetails?.Category?.Raw() is { Length: > 0 } category)
                             problem = $"{problem} ({category})";
-                        logger.LogWarning("Claude stopped early: {Reason}", problem);
+                        logger.LogWarning("Claude stopped early: {Reason} (message {MessageId})", problem, messageId);
                         stopProblem = problem;
                         yield return new LlmGenerationEvent(LlmGenerationEvent.GenerationError, problem);
                         yield break;
@@ -141,7 +146,7 @@ public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiO
                 Usage = usage,
             };
             generation = stopProblem is not null
-                ? generation with { Error = $"stop reason: {stopProblem}" }
+                ? generation with { Error = $"stop reason: {stopProblem}, message {messageId}" }
                 : generation.Ended(failure, completed, cancellationToken);
             await aiObservability.CaptureGenerationAsync(generation, CancellationToken.None);
         }
@@ -170,7 +175,10 @@ public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiO
             model = response.Model.Raw() ?? model;
             usage = UsageOf(response.Usage);
             if (response.StopReason?.Raw() == LlmGenerationEvent.Refusal)
-                throw new LlmRefusalException(response.StopDetails?.Category?.Raw());
+            {
+                logger.LogWarning("Claude declined a one-shot: {Category} (message {MessageId})", response.StopDetails?.Category?.Raw(), response.ID);
+                throw new LlmRefusalException(response.StopDetails?.Category?.Raw(), response.ID);
+            }
             if (StopProblem(response.StopReason?.Raw()) is { } problem)
                 logger.LogWarning("Claude one-shot stopped early: {Reason}", problem);
 

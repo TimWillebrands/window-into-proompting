@@ -651,7 +651,7 @@ public class SpeakingSessionTest
 
     private static long Ago(double minutes) => Now.AddMinutes(-minutes).ToUnixTimeMilliseconds();
 
-    private static readonly MindTurn[] SomeMind = { new(Ago(30), false, "<thought at=\"x\">quiet day</thought>") };
+    private static readonly MindTurn[] SomeMind = { new(Ago(30), false, "<aside at=\"x\">quiet day</aside>") };
 
     [Fact]
     public async Task GenerateResponseOnlyAsync_WithMindTurns_TheMessagesAreTheWovenSequence()
@@ -669,9 +669,9 @@ public class SpeakingSessionTest
         var turns = new[]
         {
             new MindTurn(Ago(30), false, "<did at=\"x\">walks to the market</did>"),
-            new MindTurn(Ago(12), false, "<thought at=\"y\">don't mention the fish</thought>"),
+            new MindTurn(Ago(12), false, "<aside at=\"y\">don't mention the fish</aside>"),
             new MindTurn(Ago(7), false, "<came-to-mind at=\"y\">the fish was off</came-to-mind>"),
-            new MindTurn(Ago(1), false, "<thought at=\"z\">she knows</thought>"),
+            new MindTurn(Ago(1), false, "<aside at=\"z\">she knows</aside>"),
         };
 
         await session.GenerateResponseOnlyAsync(vlad, history, (_, _, _) => Task.CompletedTask, CancellationToken.None, mind: turns);
@@ -680,13 +680,13 @@ public class SpeakingSessionTest
         Assert.Equal(new[] { "system", "user", "user", "user", "assistant", "user", "user", "user", "system" }, messages.Select(m => m.Role));
         Assert.Equal("<did at=\"x\">walks to the market</did>", messages[1].Content);
         Assert.Contains("how was the market?", messages[2].Content);
-        Assert.Equal("<thought at=\"y\">don't mention the fish</thought>", messages[3].Content);
+        Assert.Equal("<aside at=\"y\">don't mention the fish</aside>", messages[3].Content);
         Assert.Equal("busy", messages[4].Content);
         Assert.Equal(vlad.Id.ToString(), messages[4].Name);
         Assert.Equal("<came-to-mind at=\"y\">the fish was off</came-to-mind>", messages[5].Content);
         Assert.Contains("and the fish?", messages[6].Content);
-        Assert.Equal("<thought at=\"z\">she knows</thought>", messages[7].Content);
-        Assert.DoesNotContain(messages, m => m.Role == "assistant" && m.Content.Contains("<thought"));
+        Assert.Equal("<aside at=\"z\">she knows</aside>", messages[7].Content);
+        Assert.DoesNotContain(messages, m => m.Role == "assistant" && m.Content.Contains("<aside"));
     }
 
     [Theory]
@@ -737,7 +737,7 @@ public class SpeakingSessionTest
             .Setup(e => e.GenerateAsync(It.IsAny<LlmGenerationJob>(), It.IsAny<CancellationToken>()))
             .Returns<LlmGenerationJob, CancellationToken>((_, ct) => Emit(new[]
             {
-                new LlmGenerationEvent(LlmGenerationEvent.ContentChunk, "<thought>careful now</thought>Well, the thing is"),
+                new LlmGenerationEvent(LlmGenerationEvent.ContentChunk, "<aside>careful now</aside>Well, the thing is"),
                 new LlmGenerationEvent(LlmGenerationEvent.GenerationError, "refusal"),
             }, ct));
         var persona = MakeParticipant("Vlad");
@@ -774,7 +774,7 @@ public class SpeakingSessionTest
     [Fact]
     public async Task GenerateResponseOnlyAsync_AnInvitedThought_IsTheAside_AndNotInTheMessage()
     {
-        var (endpoint, _) = Scripted("<thought>she means it, I think</thought>\n\nThen I'm in.");
+        var (endpoint, _) = Scripted("<aside>she means it, I think</aside>\n\nThen I'm in.");
         var persona = MakeParticipant("Vlad");
         var session = new SpeakingSession(RouterFor(endpoint).Object, new ParticipantView[] { AsView(persona) });
 
@@ -790,7 +790,7 @@ public class SpeakingSessionTest
     [Fact]
     public async Task GenerateResponseOnlyAsync_AnUninvitedThought_IsDroppedAndLogged()
     {
-        var (endpoint, _) = Scripted("<thought>she means it</thought>Then I'm in.");
+        var (endpoint, _) = Scripted("<aside>she means it</aside>Then I'm in.");
         var persona = MakeParticipant("Vlad");
         var log = new Heard();
         var session = new SpeakingSession(RouterFor(endpoint).Object, new ParticipantView[] { AsView(persona) }, log);
@@ -807,7 +807,7 @@ public class SpeakingSessionTest
     [Fact]
     public async Task GenerateResponseOnlyAsync_AThoughtThenAPass_IsAPass()
     {
-        var (endpoint, _) = Scripted("<thought>not my fight</thought> (pass)");
+        var (endpoint, _) = Scripted("<aside>not my fight</aside> (pass)");
         var persona = MakeParticipant("Vlad");
         var session = new SpeakingSession(RouterFor(endpoint).Object, new ParticipantView[] { AsView(persona) });
 
@@ -880,7 +880,7 @@ public class SpeakingSessionTest
 
         async Task<(IReadOnlyList<LlmChatMessage> Messages, SpeakingResult Result)> Ask(IReadOnlyList<MindTurn>? mind, bool passArgument)
         {
-            var (endpoint, getJob) = Scripted("<thought>hm</thought> fine");
+            var (endpoint, getJob) = Scripted("<aside>hm</aside> fine");
             var session = new SpeakingSession(RouterFor(endpoint).Object, new[] { AsView(persona), sanne });
             var result = passArgument
                 ? await session.GenerateResponseOnlyAsync(persona, history, (_, _, _) => Task.CompletedTask, CancellationToken.None,
@@ -896,7 +896,7 @@ public class SpeakingSessionTest
 
         Assert.Equal(today.Messages, off.Messages);
         Assert.Equal(today.Messages, empty.Messages);
-        Assert.Equal("<thought>hm</thought> fine", today.Result.Message);
+        Assert.Equal("<aside>hm</aside> fine", today.Result.Message);
         Assert.Equal(today.Result, off.Result);
         Assert.Equal("fine", empty.Result.Message);
     }

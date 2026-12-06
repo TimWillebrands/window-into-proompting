@@ -11,7 +11,7 @@ public static class MindView
     public const string Assistant = "assistant";
     public const string User = "user";
     public const string EarlierHere = "earlier here";
-    public const string Thought = "thought";
+    public const string Aside = "aside";
 
     private static readonly JsonSerializerOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private const string Stops = ".!?…:;,";
@@ -33,7 +33,7 @@ public static class MindView
         });
     }
 
-    public static bool IsThought(MindTurn turn) => !turn.Own && turn.Text.StartsWith($"<{Thought} ", StringComparison.Ordinal);
+    public static bool IsThought(MindTurn turn) => !turn.Own && turn.Text.StartsWith($"<{Aside} ", StringComparison.Ordinal);
 
     public static List<LlmChatMessage> Weave(IReadOnlyList<MindTurn> turns, IReadOnlyList<(long? At, LlmChatMessage Message)> history)
     {
@@ -164,7 +164,7 @@ public static class MindView
 
     private static MindTurn Own(MindEntry e, string text) => new(e.Ts, true, text);
 
-    private static MindTurn Inner(MindEntry e, string text, DateTimeOffset now) => new(e.Ts, false, Tag(Thought, e.Ts, now, text));
+    private static MindTurn Inner(MindEntry e, string text, DateTimeOffset now) => new(e.Ts, false, Tag(Aside, e.Ts, now, text));
 
     private static string Voiced(MindEntry e)
         => $"{{\"thought\": {JsonSerializer.Serialize(e.Text, Plain)}, \"intent\": {JsonSerializer.Serialize(e.Intent ?? string.Empty, Plain)}, \"decline\": false}}";

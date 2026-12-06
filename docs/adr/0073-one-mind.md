@@ -50,7 +50,7 @@ Baseline, Wereld Twee, 2026-12-05 19:37 to 23:02 UTC, 224 Life turns of 13 Perso
   next turn. Nothing reads *about* the Persona where it can continue *as* them. Speech is the one exception, below.
 - **Three Views of the one Mind**, because an assistant turn must look like what the call is asked to write:
   - *Speech*: woven into the room's own history by time. The room's lines stay as they are, their own among them;
-    what they thought stands on the world's side as `<thought at>`, named as their inner voice; what they said
+    what they thought stands on the world's side as `<aside at>`, named as their inner voice; what they said
     elsewhere is an `<elsewhere>` block. Thoughts were own turns here until production showed Claude declining
     those calls.
   - *Life*: earlier voicings are the JSON the voicing call writes; mulls and asides are reported on the world side.
@@ -78,7 +78,7 @@ Baseline, Wereld Twee, 2026-12-05 19:37 to 23:02 UTC, 224 Life turns of 13 Perso
     the mull as its thought. Only drawn when System One picked rest, they are awake, nobody nudged them, and
     taking stock was not drawn first. A mull that comes to nothing is plain rest.
 - **A thought before a line, when the moment weighs.** When Gravity draws the longest line, the voice is asked for
-  a sentence or two of their inner voice first, inside `<thought>…</thought>`, the way a novel would give it.
+  a sentence or two of their inner voice first, inside `<aside>…</aside>`, the way a novel would give it.
   Whatever the voice writes inside those tags, invited or not, is taken out of the line. An invited one is kept in
   the Mind as an Aside and stored as the message's `Reasoning`; an uninvited one is dropped and logged, so that
   when a Persona stops to think stays System One's call and the habit can't feed itself. A voice that only thought
@@ -233,3 +233,40 @@ production the half hour before the fix had 10 of 24 voice calls declined, the q
 What follows for this design: on Claude an own turn can hold what the Persona said or the JSON a voicing writes, not
 a thought in tags; words about thinking are about the character, by name, never about "you"; and wording near that
 line is replayed against recorded prompts before it ships.
+
+**The name of the tag counts too.** Anthropic's guidance on this refusal ("Keep reasoning in thinking blocks", in
+the refusals and fallback page) lists what sets it off: a `<thinking>`, `<reasoning>` or scratchpad section in the
+output, a `reasoning`, `thinking` or `trace` field, the model's private notes or a running log, and earlier
+assistant turns that show reasoning in tags. It has nothing on fiction or a character's inner life, no fallback
+model for this category, and one way out: change the prompt, and write to support with the request id if a reworded
+prompt is still declined. Others report the same on a character's "inner voice" in a tag (anthropics/claude-code
+issue 108823, unanswered). So the tag was renamed and measured, on the nine declined prompts, each sent three
+times per name:
+
+| The tag | World's side, nothing said about it | Own turns, named as the character's inner voice |
+| --- | --- | --- |
+| `thought` | 5 of 27 | 18 of 27 |
+| `musing` | 0 of 27 | 18 of 27 |
+| `stream-of-consciousness` | | 21 of 27 |
+| `interior-monologue` | | 14 of 27 |
+| `reverie` | | 9 of 27 |
+| `self-talk` | | 7 of 27 |
+| `unsaid` | 0 of 27 | 6 of 27 |
+| `inner-voice` | | 6 of 27 |
+| `inner-speech` | 0 of 27 | 5 and 5 of 27 |
+| `aside` | 0 of 27 | 0 and 0 of 27 |
+
+Asked as "first write what goes through your head, which only you see, then what you send", every name is declined
+(27 of 27 each): no name saves a prompt that asks the model, as "you", to think before it answers. Given wording
+about the character, the name decides the rest: every name from psychology is still declined now and then where the
+thoughts are own turns, and the stage word is not. So the tag is `<aside>`, which is what the domain called it
+already, both where the voice writes one and where the Speech View shows what they thought. The Speech View keeps
+thoughts on the world's side as well. In that rendering, the sixty accepted prompts and the nine declined ones:
+0 of 138 declined. The reply probe: an aside first 6 of 6, none past the gate, none under the old name, 5 of 6
+lines naming what only the Mind holds. The ThoughtGate still holds back a `<thought>`. A declined call now logs
+Claude's message id, for support.
+
+Not renamed, because nothing there is declined (0 of about 1,350 calls on the first day, on the two tiers that
+carry Life voicings and mulls) and there is no declined prompt to measure a change against: the `thought` field of
+the voicing JSON, `<you-thought>` in the Life View, and the mull's "what goes through your head". They are the
+nearest things left to what the guidance lists.

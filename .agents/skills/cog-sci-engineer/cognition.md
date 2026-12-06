@@ -215,10 +215,10 @@ sequenceDiagram
     S1-->>Pipe: gravity, and which memory is on their mind
     Pipe->>Voice: GenerateResponseOnlyAsync, the Mind woven into the chat
     opt Gravity drew the longest line
-        Voice->>Voice: asked for their inner voice in thought tags first, the Aside
+        Voice->>Voice: asked for their inner voice in aside tags first, the Aside
     end
     Note over Voice: no pass cue here, it is never offered on a human's DM
-    Voice-->>Pipe: the line, thought tags taken out by the ThoughtGate
+    Voice-->>Pipe: the line, aside tags taken out by the ThoughtGate
     opt Claude declines the call
         Pipe->>Voice: asked again without the Mind
     end

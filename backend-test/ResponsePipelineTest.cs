@@ -1183,7 +1183,7 @@ public class ResponsePipelineTest
         var earlier = MindEntries.Thought("Sam has been quiet all week", "check in on Sam", room.ToString("N"), false, MinutesAgo(20));
         var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, HumanId }, new RoomJudge(gravity: 1.0, memory: "1"),
             mind: new MindSnapshot { Entries = new List<MindEntry> { earlier } });
-        var jobs = WireCapturing(fx.Router, "<thought>tired, but Sam asked properly</thought>\n\nHonestly? Tired.");
+        var jobs = WireCapturing(fx.Router, "<aside>tired, but Sam asked properly</aside>\n\nHonestly? Tired.");
         var triggering = Msg(HumanId, "how are you, really?") with { SendAt = MinutesAgo(1) };
         Hears(fx, triggering);
 
@@ -1194,8 +1194,8 @@ public class ResponsePipelineTest
         Assert.Equal("Honestly? Tired.", spoke.Content);
         Assert.Equal("tired, but Sam asked properly", spoke.Reasoning);
         Assert.Equal("Honestly? Tired.", string.Concat(fx.Events.Where(e => e.Event == MessageStreamEvent.ContentChunk).Select(e => e.Data)));
-        Assert.Contains(jobs.Single().Messages, m => m.Role == "user" && m.Content.StartsWith("<thought at=") && m.Content.EndsWith(">Sam has been quiet all week. check in on Sam</thought>"));
-        Assert.DoesNotContain(jobs.Single().Messages, m => m.Role == "assistant" && m.Content.Contains("<thought"));
+        Assert.Contains(jobs.Single().Messages, m => m.Role == "user" && m.Content.StartsWith("<aside at=") && m.Content.EndsWith(">Sam has been quiet all week. check in on Sam</aside>"));
+        Assert.DoesNotContain(jobs.Single().Messages, m => m.Role == "assistant" && m.Content.Contains("<aside"));
         Assert.Contains(MindSpeech.MayThinkFirst(PersonaName, false), Guidance(jobs.Single()));
         Assert.Equal(new[] { MindKinds.Recalled, MindKinds.Aside, MindKinds.Said }, mind.Noted.Select(e => e.Kind));
         Assert.All(mind.Noted, e => Assert.Equal(room.ToString("N"), e.Privy));
@@ -1235,7 +1235,7 @@ public class ResponsePipelineTest
         var fx = BuildFixture();
         var room = Guid.NewGuid();
         var mind = await WithMind(fx, room, ChatGroupKinds.Group, new[] { PersonaId, HumanId });
-        WireRouter(fx.Router, "<thought>not my fight</thought>\n", "(pass)");
+        WireRouter(fx.Router, "<aside>not my fight</aside>\n", "(pass)");
         var triggering = Msg(Guid.NewGuid(), "anyone up for chess", senderType: "assistant");
         Hears(fx, triggering);
 
@@ -1255,8 +1255,8 @@ public class ResponsePipelineTest
         var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, HumanId }, new RoomJudge(gravity: 1.0), on: false,
             mind: new MindSnapshot { Entries = new List<MindEntry> { MindEntries.Mull("the rent again", MinutesAgo(5)) } });
         var today = BuildFixture(kind: ChatGroupKinds.Direct, judge: new RoomJudge(gravity: 1.0));
-        var jobs = WireCapturing(fx.Router, "<thought>hm</thought> fine");
-        var todaysJobs = WireCapturing(today.Router, "<thought>hm</thought> fine");
+        var jobs = WireCapturing(fx.Router, "<aside>hm</aside> fine");
+        var todaysJobs = WireCapturing(today.Router, "<aside>hm</aside> fine");
         var triggering = Msg(HumanId, "how are you?") with { SendAt = MinutesAgo(1) };
         Hears(fx, triggering);
         Hears(today, triggering);
@@ -1266,7 +1266,7 @@ public class ResponsePipelineTest
         await Task.Delay(100);
 
         Assert.Equal(todaysJobs.Single().Messages, jobs.Single().Messages);
-        Assert.Equal("<thought>hm</thought> fine", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
+        Assert.Equal("<aside>hm</aside> fine", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
         Assert.Equal(
             string.Concat(today.Events.Where(e => e.Event == MessageStreamEvent.ContentChunk).Select(e => e.Data)),
             string.Concat(fx.Events.Where(e => e.Event == MessageStreamEvent.ContentChunk).Select(e => e.Data)));
@@ -1279,14 +1279,14 @@ public class ResponsePipelineTest
         var fx = BuildFixture(kind: ChatGroupKinds.Direct);
         var room = Guid.NewGuid();
         var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, HumanId }, throws: true);
-        WireRouter(fx.Router, "<thought>hm</thought> still here");
+        WireRouter(fx.Router, "<aside>hm</aside> still here");
         var triggering = Msg(HumanId, "you there?");
         Hears(fx, triggering);
 
         await mind.Pipeline.HandleAsync(MakePersona(), room, triggering, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
         await Task.Delay(100);
 
-        Assert.Equal("<thought>hm</thought> still here", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
+        Assert.Equal("<aside>hm</aside> still here", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
         mind.Grain.Verify(g => g.NoteAsync(It.IsAny<List<MindEntry>>()), Times.Never);
     }
 
@@ -1305,10 +1305,10 @@ public class ResponsePipelineTest
         await mind.Noting.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal(2, jobs.Count);
-        Assert.Contains(jobs[0].Messages, m => m.Content.Contains(">the rent again</thought>"));
+        Assert.Contains(jobs[0].Messages, m => m.Content.Contains(">the rent again</aside>"));
         Assert.Contains(MindSpeech.InTheirHead(PersonaName), Guidance(jobs[0]));
         Assert.DoesNotContain(jobs[1].Messages, m => m.Content.Contains("the rent again"));
-        Assert.DoesNotContain("<thought>", Guidance(jobs[1]));
+        Assert.DoesNotContain("<aside>", Guidance(jobs[1]));
         Assert.Equal("I'm here.", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
         Assert.DoesNotContain(fx.Events, e => e.Event == MessageStreamEvent.GenerationError);
         Assert.Equal("I'm here.", Assert.Single(mind.Noted).Text);
@@ -1321,7 +1321,7 @@ public class ResponsePipelineTest
         var room = Guid.NewGuid();
         var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, HumanId }, new RoomJudge(gravity: 1.0),
             mind: new MindSnapshot { Entries = new List<MindEntry> { MindEntries.Mull("the rent again", MinutesAgo(5)) } });
-        var jobs = WireCapturing(fx.Router, "<thought>what do I even say to that", "I'm here.");
+        var jobs = WireCapturing(fx.Router, "<aside>what do I even say to that", "I'm here.");
         var triggering = Msg(HumanId, "you there?");
         Hears(fx, triggering);
 
@@ -1384,8 +1384,8 @@ public class ResponsePipelineTest
         Assert.Contains("where=\"DM with Mirjam\">\nMirjam: you coming Sunday?\nyou: see you at the market\n</elsewhere>\n<did at=", messages[1].Content);
         Assert.EndsWith(">walks over to the Café</did>", messages[1].Content);
         Assert.Contains("zondag kom ik misschien even langs", messages[2].Content);
-        Assert.StartsWith("<thought at=", messages[3].Content);
-        Assert.EndsWith(">Sam looks like he has news. Ask Sam whether Sunday still stands.</thought>", messages[3].Content);
+        Assert.StartsWith("<aside at=", messages[3].Content);
+        Assert.EndsWith(">Sam looks like he has news. Ask Sam whether Sunday still stands.</aside>", messages[3].Content);
         var guidance = Guidance(jobs.Single());
         Assert.StartsWith(SpeakingSession.Opening(true), guidance);
         Assert.DoesNotContain("What you mean to get across", guidance);
