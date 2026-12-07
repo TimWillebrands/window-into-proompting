@@ -16,7 +16,7 @@ import { compiled, svgsOf } from './runtime';
 const SHOWN = 72;
 const GRID = SHOWN * PIXEL_DPR;
 const SIZE = GRID * 4;
-const VERSION = 2;
+const VERSION = 3;
 const SHELF = 'portraits';
 const KEEP = 256;
 const INK = 1.1;
@@ -99,7 +99,15 @@ const pngOf = (canvas: HTMLCanvasElement) =>
         ),
     );
 
-async function draw(doc: FigureDoc): Promise<Blob> {
+let turn: Promise<unknown> = Promise.resolve();
+
+function draw(doc: FigureDoc): Promise<Blob> {
+    const mine = turn.then(() => drawNow(doc));
+    turn = mine.catch(() => {});
+    return mine;
+}
+
+async function drawNow(doc: FigureDoc): Promise<Blob> {
     const [c, images, { renderer, scene, camera, picture, pen }] =
         await Promise.all([
             compiled(doc, SCENE_DETAIL),
