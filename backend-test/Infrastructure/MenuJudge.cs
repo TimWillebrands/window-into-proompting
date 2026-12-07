@@ -2,10 +2,11 @@ using PartyTown.Services.SystemOne;
 
 namespace BackendTest.Infrastructure;
 
-public sealed class MenuJudge(Func<string?> wanted, Func<string, double?>? nouls = null) : ISystemOneJudge
+public sealed class MenuJudge(Func<string?> wanted, Func<string, double?>? nouls = null, Action<string, IReadOnlyCollection<string>>? asked = null) : ISystemOneJudge
 {
     public Task<SystemOneAnswers> AskAsync(string state, IReadOnlyDictionary<string, SystemOneQuestion> questions, CancellationToken ct)
     {
+        asked?.Invoke(state, questions.Keys.ToList());
         var answers = new SystemOneAnswers();
         if (questions.TryGetValue("next", out var question) && question is ChoiceQuestion menu)
         {

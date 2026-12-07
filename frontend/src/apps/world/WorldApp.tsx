@@ -63,6 +63,7 @@ const APPS: Record<string, Meta> = {
 
 const ACTIONS: Record<string, Meta> = {
     rest: { icon: 'sleep', label: 'Rest' },
+    mull: { icon: 'think', label: 'Mulling' },
     offstage: { icon: 'film', label: 'Off-screen' },
     lived: { icon: 'home', label: 'Own life' },
 };
@@ -437,6 +438,7 @@ function ClockBar({ status }: { status: WorldStatus }) {
         tickSeconds?: number;
         maxActionsPerHour?: number;
         ambientMinutes?: number;
+        mind?: boolean;
     }) =>
         update.mutate({
             partyId: WORLD_ID,
@@ -445,6 +447,7 @@ function ClockBar({ status }: { status: WorldStatus }) {
                 tickSeconds: data.tickSeconds ?? null,
                 maxActionsPerHour: data.maxActionsPerHour ?? null,
                 ambientMinutes: data.ambientMinutes ?? null,
+                mind: data.mind ?? null,
             },
         });
 
@@ -460,6 +463,7 @@ function ClockBar({ status }: { status: WorldStatus }) {
         if (n !== Number(current)) put({ [key]: n });
     };
 
+    const mind = status.mind ?? true;
     const used = Number(status.actionsLastHour ?? 0);
     const budget = Math.max(1, Number(status.maxActionsPerHour ?? 1));
 
@@ -483,6 +487,20 @@ function ClockBar({ status }: { status: WorldStatus }) {
                     onClick={() => put({ running: !status.running })}
                 >
                     {status.running ? 'Pause' : 'Run'}
+                </CommandButton>
+                <CommandButton
+                    disabled={update.isPending}
+                    tone={mind ? 'neutral' : 'go'}
+                    icon={<Icon name="think" />}
+                    className="min-w-[88px]"
+                    title={
+                        mind
+                            ? 'Turn the Mind off — personas stop keeping their train of thought'
+                            : 'Turn the Mind on — personas keep their train of thought (costs tokens)'
+                    }
+                    onClick={() => put({ mind: !mind })}
+                >
+                    {mind ? 'Mind: on' : 'Mind: off'}
                 </CommandButton>
                 <NumberField
                     label="Happening every"

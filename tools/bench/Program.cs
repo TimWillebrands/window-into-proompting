@@ -87,6 +87,8 @@ builder.Services.AddLlmProviderOptions();
 builder.Services.AddHttpClient();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<PartyTown.Observability.IAiObservabilityCapture, NoCapture>();
+builder.Services.AddSingleton<PartyTown.World.IWorldLlm, PartyTown.World.WorldLlm>();
+builder.Services.AddSingleton<PartyTown.World.Mind.Minds>();
 
 if (memoryConnectionString is not null)
 {

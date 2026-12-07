@@ -11,7 +11,7 @@ Personas aren't scripted. Their behaviour comes from modelled cognitive processe
 
 Vocabulary, not knobs: name what you're building in these terms before touching a mechanism. Full definitions are in `CONTEXT.md`.
 
-**Relevance Realization (RR)**: the one faculty behind every "what matters now?" judgement, realized by balancing opposing pulls, never by a fixed rule. It runs as seven instances:
+**Relevance Realization (RR)**: the one faculty behind every "what matters now?" judgement, realized by balancing opposing pulls, never by a fixed rule. It runs as eight instances (state, sequence and interface diagrams in [cognition.md](cognition.md); keep them in step when a process changes):
 
 | Instance | Timescale | Question |
 | --- | --- | --- |
@@ -22,8 +22,10 @@ Vocabulary, not knobs: name what you're building in these terms before touching 
 | Recall | days, backward | Which past moments belong in this beat? |
 | Capture | days, forward | What's worth remembering at all? |
 | Taking stock | hours, backward, own deeds | What does what I've been doing add up to, and is it working? |
+| Mulling | min to hours, stimulus-free, inward | Nothing asks anything of me: where does my mind go? |
 
 - **Weigh ⇄ voice**: System One weighs (probabilities, sampled, no prose); the LLM voices and may decline. Ask which one a change is first (ADR 0019).
+- **One Mind**: a chatbot is of one piece because its transcript is its self. Each Persona has one bounded running context (the Mind, ADR 0073) that every first-person call continues as its own turns: a global workspace, not another summary. Reading *about* themselves is the failure; let the call continue *as* them.
 - **Opponent processing**: keep tensions as tensions (recent ⇄ relevant, speak ⇄ hold back, finish ⇄ interrupt, explore ⇄ exploit). Never fold them into one formula or an argmax.
 - **Parasitic processing**: a loop that feeds itself (the story retold until it fills recall, a motif spreading through the cast). The cure is restoring the counter-pull, not a ban.
 - **A damper is an expectation**: what a persona has already seen, said or done is predicted, so it pulls less; something new resets it (Andersen, Miller & Vervaeke 2022). Bans push voices together (ADR 0021 #32).
@@ -56,15 +58,25 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
 | Recall | `backend/World/Self/PersonaRecall.cs` (every beat), `backend/Services/Memory/SalienceMath.cs`, `RecallRanking.cs`, `Gravity.Recall` | weight × decay + use bonus × refractory, two arms, 3-day horizon, then the recall dampers; for a reply System One samples which one is on their mind (or none) in the Gravity call |
 | Capture | `backend/Services/Memory/MemoryExtractor.cs`, `backend/World/LullCaptureGrain.cs` | System One gate, then LLM extraction |
 | Taking stock | `backend/World/Self/TakingStock.cs` (`Grip`, `TakingStock`), `PersonaLifeGrain` | (1 − Grip)² × ripe², Grip asked as its loss in Initiative's call, nothing waiting on the menu; free-text look back over deeds and what is on offer; its Upshot (what they see, what they stop, no plan) kept |
+| Mulling | `backend/World/Mind/Mulling.cs`, `PersonaLifeGrain.MullAsync` | on a rest pick: ripe² × (0.35 + 0.65 × "something is weighing on them", asked in Initiative's call) × ⅓ when nothing new reached them; free text that continues the Mind; offered only what is their own (no memories), not repeated for 6 h; a mull that comes to nothing, repeats or had nothing new doubles the wait |
 | Who acts next | `backend/World/ClockPolicy.cs`, `WorldClockGrain.cs` | weighted by Chattiness, idle time, notifications, availability |
 
 - **System One**: `backend/Services/SystemOne/SystemOne.cs` (`ISystemOneJudge`, `SampleChoice`). Always there (ADR 0044): never branch on "no judge". A missing answer means "no view", so keep the caller's fallback.
+- **The Mind** (ADR 0073): `backend/World/Mind/` (`Mind.cs` entries and `MindRules`, `MindView.cs`, `Minds.cs`, `PersonaMindGrain.cs`, `LifeMind.cs`). One log, three Views (`Speech` woven into the room's history, `Life` as voicing JSON, `Mull` as plain thought), because an own turn must look like what the call writes. In Speech a thought is on the world's side as `<aside at>`: Claude declines (`reasoning_extraction`) a call whose own turns hold thoughts, that asks "what goes through your head", or whose tags are named for thinking (`thought`, `musing`, even `inner-speech`). Word it as the character's inner voice, by name and never as "you", keep the tag a stage word, and replay recorded prompts with the `Mind_Replay` probe before changing that wording or a tag name. Speech side in `backend/Services/ResponsePipeline/MindSpeech.cs` and `ThoughtGate.cs`.
+  - A state change enters once, as an event, and is then in the past: don't also restate it in the prompt.
+  - `Privy`: an entry formed with a human present reaches only calls speaking in that room; never a mull, the Gist or another room. Unknown means private.
+  - A thought before a line (Aside) is asked for only when Gravity draws the longest line; uninvited ones are dropped, so when a Persona stops to think stays System One's.
+  - A line Claude declines is asked again without the Mind, so the Mind can cost a Persona a retry and never a reply.
+  - Own turns in a row are kept apart (`<later at>`), so a call never sees two of its own outputs run together.
+  - Rest folds the oldest entries into a Gist; the per-World switch (`WorldClockState.Mind`) turns it all off.
+  - Measure with `python3 tools/mind/measure.py` (feed snapshots) and read a Mind with the `get_mind` MCP tool.
 - **Dampers**:
   - recall: `SalienceMath.Refractory`, `backend/World/Self/StaleRecall.cs`, `RecallVariety.cs`
   - options: Life's recent-app count, `Settling`, `Shifts.Damping`, `BoardApp.ThreadFatigue`
   - attention: `ReflexMath.Habit` / `Surprise`
   - speech: `backend/World/Self/VoiceWear.cs`, `UtteranceRhythm.cs` (length drawn from the other's line, its odds shifted by Gravity, `Gravity.cs`, ADR 0070), `SpeechCleanup.cs`
   - room: `ConversationThermostat.cs`
+  - mind: `Mulling.Same`, `Mulling.WindowAfter`, `MindState.Offered`
 - **State**:
   - `SelfMath` in `backend/World/Self/PersonaSelfGrain.cs` (battery, valence, availability, threads)
   - `Bio` in `backend/World/Self/Reserves.cs` (fed, rested, Distress); what a Place gives back in `backend/World/Places/Sustenance.cs`
@@ -78,7 +90,7 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
   - `backend/World/Relations/`
 - **Bench**: `tools/bench/Probes/`:
   - `RoomSpeechProbes`, `ReflexProbes`, `RecallScenarioProbes`, `StanceProbes`, `GravityProbes`
-  - `BoardProbes`, `PlacesProbes`, `WorkProbes`, `BodyProbes`
+  - `BoardProbes`, `PlacesProbes`, `WorkProbes`, `BodyProbes`, `MindProbes`
 
 ## Building
 

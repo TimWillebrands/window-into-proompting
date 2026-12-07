@@ -10,7 +10,10 @@ using PartyTown.Observability;
 
 namespace PartyTown.Grains.Generation;
 
-public sealed class LlmRefusalException(string? category) : Exception($"Claude declined this request ({category ?? "no category"})");
+public sealed class LlmRefusalException(string? category, string? messageId = null) : Exception($"Claude declined this request ({category ?? "no category"})")
+{
+    public string? MessageId { get; } = messageId;
+}
 
 public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiObservabilityCapture aiObservability)
     : Grain, IAnthropicEndpointGrain
@@ -83,6 +86,7 @@ public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiO
         LlmUsage? usage = null;
         Exception? failure = null;
         string? stopProblem = null;
+        string? messageId = null;
         var completed = false;
         try
         {
@@ -102,6 +106,7 @@ public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiO
                 if (streamEvent.TryPickStart(out var start))
                 {
                     model = start.Message.Model.Raw() ?? model;
+                    messageId = start.Message.ID;
                     usage = UsageOf(start.Message.Usage);
                 }
                 else if (streamEvent.TryPickContentBlockDelta(out var block) && block.Delta.TryPickText(out var text))
@@ -118,7 +123,9 @@ public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiO
                     usage = (usage ?? new LlmUsage(null, null)) with { Output = delta.Usage.OutputTokens };
                     if (StopProblem(delta.Delta.StopReason?.Raw()) is { } problem)
                     {
-                        logger.LogWarning("Claude stopped early: {Reason}", problem);
+                        if (problem == LlmGenerationEvent.Refusal && delta.Delta.StopDetails?.Category?.Raw() is { Length: > 0 } category)
+                            problem = $"{problem} ({category})";
+                        logger.LogWarning("Claude stopped early: {Reason} (message {MessageId})", problem, messageId);
                         stopProblem = problem;
                         yield return new LlmGenerationEvent(LlmGenerationEvent.GenerationError, problem);
                         yield break;
@@ -139,7 +146,7 @@ public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiO
                 Usage = usage,
             };
             generation = stopProblem is not null
-                ? generation with { Error = $"stop reason: {stopProblem}" }
+                ? generation with { Error = $"stop reason: {stopProblem}, message {messageId}" }
                 : generation.Ended(failure, completed, cancellationToken);
             await aiObservability.CaptureGenerationAsync(generation, CancellationToken.None);
         }
@@ -167,8 +174,11 @@ public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiO
             var response = await Client.Beta.Messages.Create(request, cancellationToken);
             model = response.Model.Raw() ?? model;
             usage = UsageOf(response.Usage);
-            if (response.StopReason?.Raw() == "refusal")
-                throw new LlmRefusalException(response.StopDetails?.Category?.Raw());
+            if (response.StopReason?.Raw() == LlmGenerationEvent.Refusal)
+            {
+                logger.LogWarning("Claude declined a one-shot: {Category} (message {MessageId})", response.StopDetails?.Category?.Raw(), response.ID);
+                throw new LlmRefusalException(response.StopDetails?.Category?.Raw(), response.ID);
+            }
             if (StopProblem(response.StopReason?.Raw()) is { } problem)
                 logger.LogWarning("Claude one-shot stopped early: {Reason}", problem);
 
@@ -203,7 +213,7 @@ public class AnthropicEndpointGrain(ILogger<AnthropicEndpointGrain> logger, IAiO
         }
     }
 
-    private static string? StopProblem(string? reason) => reason is "refusal" or "max_tokens" ? reason : null;
+    private static string? StopProblem(string? reason) => reason is LlmGenerationEvent.Refusal or "max_tokens" ? reason : null;
 
     private Task ReportFailureAsync(Exception ex)
         => GrainFactory.GetGrain<ILlmRouterGrain>(0).ReportFailureAsync(this.GetPrimaryKey(), Readable(ex).Message);

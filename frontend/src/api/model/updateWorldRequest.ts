@@ -23,4 +23,6 @@ export interface UpdateWorldRequest {
      * @pattern ^-?(?:0|[1-9]\d*)$
      */
     ambientMinutes?: number | string | null;
+    /** @nullable */
+    mind?: boolean | null;
 }
