@@ -411,7 +411,7 @@ public class RealWorkWorldTest : IClassFixture<RealWorkWorldTest.Fixture>
         public Task<JsonObject?> CompleteJsonAsync(JobComplexity preferred, string system, string user, CancellationToken ct, double? temperature = null, IReadOnlyList<string>? fields = null, IReadOnlyList<string>? flags = null, Func<JsonObject, string?>? refuse = null)
         {
             if (user.Contains("# What you've decided"))
-                return Task.FromResult<JsonObject?>(new JsonObject { ["thought"] = "scripted", ["intent"] = "say hello to everyone" });
+                return Task.FromResult<JsonObject?>(new JsonObject { [PartyTown.World.LifeChoice.Aside] = "scripted", ["intent"] = "say hello to everyone" });
             return Task.FromResult<JsonObject?>(new JsonObject
             {
                 ["line"] = "1", ["side"] = "buy", ["percent"] = "10", ["chance"] = "70", ["thesis"] = "scripted thesis",

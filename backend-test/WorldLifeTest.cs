@@ -361,7 +361,7 @@ public partial class WorldLifeTest : IClassFixture<WorldLifeTest.Fixture>
         var meal = PartyTown.World.Places.Sustenance.Meal(DateTimeOffset.Now);
         ScriptedLlm.ChooseOptionContaining = $"Make yourself {meal}";
         ScriptedLlm.JsonWith = (_, user) => user.Contains("# What you've decided")
-            ? new JsonObject { ["thought"] = "not now", ["decline"] = "true" }
+            ? new JsonObject { [PartyTown.World.LifeChoice.Aside] = "not now", ["decline"] = "true" }
             : null;
         try
         {
@@ -451,7 +451,7 @@ public partial class WorldLifeTest : IClassFixture<WorldLifeTest.Fixture>
             if (JsonWith?.Invoke(system, user) is { } with) return Task.FromResult<JsonObject?>(with);
             if (Json?.Invoke(system) is { } scripted) return Task.FromResult<JsonObject?>(scripted);
             if (user.Contains("# What you've decided"))
-                return Task.FromResult<JsonObject?>(new JsonObject { ["thought"] = "scripted thought", ["intent"] = "say hello to everyone" });
+                return Task.FromResult<JsonObject?>(new JsonObject { [PartyTown.World.LifeChoice.Aside] = "scripted thought", ["intent"] = "say hello to everyone" });
             return Task.FromResult<JsonObject?>(new JsonObject { ["title"] = "Scripted title", ["post"] = Post, ["body"] = "Scripted body", ["respect"] = "no" });
         }
     }

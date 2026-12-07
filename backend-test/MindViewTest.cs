@@ -120,10 +120,23 @@ public class MindViewTest
 
         Assert.Equal("assistant", messages[0].Role);
         using var json = JsonDocument.Parse(messages[0].Content);
-        Assert.Equal("Is \"Mirjam\" ok?", json.RootElement.GetProperty("thought").GetString());
+        Assert.Equal("Is \"Mirjam\" ok?", json.RootElement.GetProperty("aside").GetString());
         Assert.Equal(string.Empty, json.RootElement.GetProperty("intent").GetString());
         Assert.False(json.RootElement.GetProperty("decline").GetBoolean());
-        Assert.Equal(new LlmChatMessage { Role = "user", Content = $"<you-thought at=\"{At(aside.Ts)}\">careful now</you-thought>" }, messages[1]);
+        Assert.Equal(new LlmChatMessage { Role = "user", Content = $"<aside at=\"{At(aside.Ts)}\">careful now</aside>" }, messages[1]);
+    }
+
+    [Fact]
+    public void TheVoicingIsAskedForAnAside_AsTheCharactersInnerVoiceByName_AndNoFieldIsNamedForThinking()
+    {
+        var voicing = PartyTown.World.LifeChoice.Voicing("You are Anne de Castelnaudary.", "the Board", "Anne de Castelnaudary");
+
+        Assert.Contains("Output ONLY JSON: {\"aside\": \"<one sentence of Anne's inner voice, first person, the way a novel would give it: what is on Anne's mind>\", \"intent\": ", voicing);
+        Assert.Contains("say why in the aside.", voicing);
+        Assert.DoesNotContain("\"thought\"", voicing);
+        Assert.DoesNotContain("reasoning", voicing);
+        var own = MindView.Life(Mind(MindEntries.Thought("a", "x", null, false, Ago(10))), null, Now)[0].Content;
+        Assert.StartsWith($"{{\"{PartyTown.World.LifeChoice.Aside}\": ", own);
     }
 
     [Fact]
@@ -140,9 +153,9 @@ public class MindViewTest
 
         Assert.Equal(new[] { "user", "assistant", "user", "assistant", "user" }, messages.Select(m => m.Role));
         Assert.Equal(2, messages[0].Content.Split('\n').Length);
-        Assert.Equal("{\"thought\": \"a\", \"intent\": \"x\", \"decline\": false}", messages[1].Content);
+        Assert.Equal("{\"aside\": \"a\", \"intent\": \"x\", \"decline\": false}", messages[1].Content);
         Assert.Equal($"<later at=\"{At(Ago(27))}\"/>", messages[2].Content);
-        Assert.Equal("{\"thought\": \"b\", \"intent\": \"y\", \"decline\": false}", messages[3].Content);
+        Assert.Equal("{\"aside\": \"b\", \"intent\": \"y\", \"decline\": false}", messages[3].Content);
     }
 
     [Fact]

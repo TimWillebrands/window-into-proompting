@@ -61,7 +61,7 @@ public static class MindView
         return Merge(Assemble(mind, shown, now, e => e.Where, e => e.Kind switch
         {
             MindKinds.Thought => Own(e, Voiced(e)),
-            MindKinds.Mull or MindKinds.Stock or MindKinds.Aside => new MindTurn(e.Ts, false, Tag("you-thought", e.Ts, now, e.Text)),
+            MindKinds.Mull or MindKinds.Stock or MindKinds.Aside => new MindTurn(e.Ts, false, Tag(Aside, e.Ts, now, e.Text)),
             _ => WorldSide(e, now),
         }), now);
     }
@@ -167,7 +167,7 @@ public static class MindView
     private static MindTurn Inner(MindEntry e, string text, DateTimeOffset now) => new(e.Ts, false, Tag(Aside, e.Ts, now, text));
 
     private static string Voiced(MindEntry e)
-        => $"{{\"thought\": {JsonSerializer.Serialize(e.Text, Plain)}, \"intent\": {JsonSerializer.Serialize(e.Intent ?? string.Empty, Plain)}, \"decline\": false}}";
+        => $"{{\"{Aside}\": {JsonSerializer.Serialize(e.Text, Plain)}, \"intent\": {JsonSerializer.Serialize(e.Intent ?? string.Empty, Plain)}, \"decline\": false}}";
 
     private static string Joined(string text, string? intent)
     {
