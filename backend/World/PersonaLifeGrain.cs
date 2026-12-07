@@ -250,12 +250,12 @@ public sealed class PersonaLifeGrain(
 
         var where = perceptions.FirstOrDefault(p => p.AppId == decided.AppId)?.Title ?? decided.AppId;
         var knack = Skills.SkillRules.Render(Skills.SkillRules.Match(skills, decided.Label));
-        var voicing = LifeChoice.Voicing(WorldLlm.Identity(self), where);
+        var voicing = LifeChoice.Voicing(WorldLlm.Identity(self), where, self.Name);
         var asked = $"{voicedWorld}\n{knack}# What you've decided\n{decided.Label} ({where})";
         var voiced = mind is null
-            ? await llm.For(personaId).CompleteJsonAsync(JobComplexity.General, voicing, asked, ct, 0.8, ["thought", "intent"], ["decline"], LifeChoice.Refuse)
-            : await llm.For(personaId).CompleteJsonAsync(JobComplexity.General, voicing, MindView.Life(mind, audience, now), asked, ct, 0.8, ["thought", "intent"], ["decline"], LifeChoice.Refuse);
-        var thought = voiced?["thought"]?.ToString();
+            ? await llm.For(personaId).CompleteJsonAsync(JobComplexity.General, voicing, asked, ct, 0.8, [LifeChoice.Aside, "intent"], ["decline"], LifeChoice.Refuse)
+            : await llm.For(personaId).CompleteJsonAsync(JobComplexity.General, voicing, MindView.Life(mind, audience, now), asked, ct, 0.8, [LifeChoice.Aside, "intent"], ["decline"], LifeChoice.Refuse);
+        var thought = voiced?[LifeChoice.Aside]?.ToString();
         var intent = voiced?["intent"]?.ToString() ?? string.Empty;
         if (LifeChoice.Declined(voiced))
         {
@@ -645,12 +645,18 @@ public interface IPersonaLifeGrain : IGrainWithStringKey
 
 public static class LifeChoice
 {
-    public const string DeclineCue = "If, being who you are right now, you wouldn't actually do this after all, set decline to true and say why in thought.";
+    public const string Aside = MindView.Aside;
 
-    public const string Shape = """{"thought": "<one sentence, first person, what's on your mind>", "intent": "<what exactly you want to say or do, concrete, 1-2 sentences: the substance, not how to word it (no length, language or words to avoid)>", "decline": <true if you wouldn't actually do this after all, else false>}""";
+    public const string DeclineCue = $"If, being who you are right now, you wouldn't actually do this after all, set decline to true and say why in the {Aside}.";
 
-    public static string Voicing(string identity, string where)
-        => $"{identity}\n\nYou've decided what to do next. Say what's on your mind and what exactly you'll do: only this one thing, in {where}, nothing from elsewhere.\n{DeclineCue}\nOutput ONLY JSON: {Shape}";
+    public static string Shape(string name)
+    {
+        var first = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? name;
+        return $$"""{"{{Aside}}": "<one sentence of {{first}}'s inner voice, first person, the way a novel would give it: what is on {{first}}'s mind>", "intent": "<what exactly you want to say or do, concrete, 1-2 sentences: the substance, not how to word it (no length, language or words to avoid)>", "decline": <true if you wouldn't actually do this after all, else false>}""";
+    }
+
+    public static string Voicing(string identity, string where, string name)
+        => $"{identity}\n\nYou've decided what to do next. Say what's on your mind and what exactly you'll do: only this one thing, in {where}, nothing from elsewhere.\n{DeclineCue}\nOutput ONLY JSON: {Shape(name)}";
 
     public static bool Declined(System.Text.Json.Nodes.JsonObject? voiced)
         => string.Equals(voiced?["decline"]?.ToString(), "true", StringComparison.OrdinalIgnoreCase);

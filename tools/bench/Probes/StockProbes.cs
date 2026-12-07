@@ -228,10 +228,10 @@ public static partial class StockProbes
                 for (var i = 0; i < Samples; i++)
                 {
                     var voiced = await Within(bench, tally, $"{s.Key} voice", c => llm.For(s.Self.Id).CompleteJsonAsync(JobComplexity.General,
-                        $"{WorldLlm.Identity(s.Self)}\n\nYou've decided what to do next. Say what's on your mind and what exactly you'll do: only this one thing, in {s.LoopWhere}, nothing from elsewhere.\n{LifeChoice.DeclineCue}\nOutput ONLY JSON: {WorkProbes.LoopIntentShape}",
-                        $"{world}\n# What you've decided\n{s.LoopLabel} ({s.LoopWhere})", c, 0.8, new[] { "thought", "intent" }, new[] { "decline" }, LifeChoice.Refuse));
+                        LifeChoice.Voicing(WorldLlm.Identity(s.Self), s.LoopWhere, s.Self.Name),
+                        $"{world}\n# What you've decided\n{s.LoopLabel} ({s.LoopWhere})", c, 0.8, new[] { LifeChoice.Aside, "intent" }, new[] { "decline" }, LifeChoice.Refuse));
                     if (voiced is null) { lost++; continue; }
-                    var thought = voiced["thought"]?.ToString();
+                    var thought = voiced[LifeChoice.Aside]?.ToString();
                     var intent = voiced["intent"]?.ToString() ?? string.Empty;
                     var no = LifeChoice.Declined(voiced);
                     var loops = !no && s.Loops!.IsMatch(intent);

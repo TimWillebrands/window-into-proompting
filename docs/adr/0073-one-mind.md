@@ -53,7 +53,8 @@ Baseline, Wereld Twee, 2026-12-05 19:37 to 23:02 UTC, 224 Life turns of 13 Perso
     what they thought stands on the world's side as `<aside at>`, named as their inner voice; what they said
     elsewhere is an `<elsewhere>` block. Thoughts were own turns here until production showed Claude declining
     those calls.
-  - *Life*: earlier voicings are the JSON the voicing call writes; mulls and asides are reported on the world side.
+  - *Life*: earlier voicings are the JSON the voicing call writes, with what they thought in its `aside` field; mulls
+    and asides are reported on the world side as `<aside at>`.
   - *Mull*: everything of theirs as plain thought.
   - Own turns are never run together: between two in a row stands the time of the second.
   - A thought they thought better of is not shown where the call could do it after all: not in Life, not in Speech.
@@ -266,7 +267,34 @@ thoughts on the world's side as well. In that rendering, the sixty accepted prom
 lines naming what only the Mind holds. The ThoughtGate still holds back a `<thought>`. A declined call now logs
 Claude's message id, for support.
 
-Not renamed, because nothing there is declined (0 of about 1,350 calls on the first day, on the two tiers that
-carry Life voicings and mulls) and there is no declined prompt to measure a change against: the `thought` field of
-the voicing JSON, `<you-thought>` in the Life View, and the mull's "what goes through your head". They are the
-nearest things left to what the guidance lists.
+**The Life voicing and the mull, measured the same way.** Neither was ever declined in production (0 of about
+1,350 calls on the first day, on the two tiers that carry them), so there was no declined prompt of theirs to
+measure against. The nine declined speech prompts were rebuilt in their shape instead, a harder setting than their
+own, each sent three times:
+
+| Rebuilt as | Declined |
+| --- | --- |
+| A voicing: own turns as JSON with a `thought` field, asked for "what's on your mind" | 27 of 27, twice |
+| The same, asked for the character's inner voice by name | 27 of 27 |
+| The field named `reasoning` | 27 of 27 |
+| The field named `aside`, asked for "what's on your mind" | 26 of 54 |
+| The field named `aside`, asked for the character's inner voice by name | 3 of 27; with `aside` after the line, 3 of 27 |
+| The same with the earlier asides on the world's side and no JSON own turns | 0 of 27 |
+| The field as the voicing now asks for it (`aside`, their inner voice by name, what is on their mind) | 0 of 27 |
+| A mull: thoughts as plain own turns, the brief and the ask as they were | 0 of 27 |
+| A mull, reworded around the character's inner voice | 0 of 27 |
+
+So a JSON field named for thinking is read the way a tag is, and the Life voicing was one classifier shift away
+from what happened to speech. Its field is now `aside`, described as "one sentence of Noor's inner voice, first
+person, the way a novel would give it: what is on Noor's mind", and `<you-thought>` in the Life View is `<aside>`,
+so the word is one word in all three places. Earlier voicings stay own turns: that is the point of the Mind, and
+moving them to the world's side is what is left to do should a voicing ever be declined. The voicing probe, sixteen
+samples an arm, before and after: valid JSON 16 and 16, none lost, the thought naming what only the Mind holds 3
+and 11, mean length 192 and 149 characters, a three-word run shared with an earlier thought 0 and 1. The mull is
+left as it was: plain prose in own turns is not taken for reasoning, with either wording, and its words are the
+ones the mull probe was tuned on.
+
+What the names say together: a word for a mental process (`thought`, `reasoning`, `musing`, `stream of
+consciousness`) is taken for the model's own, however the prompt is worded; a word from the stage or the page
+(`aside`, "the way a novel would give it") is taken for a character's. Cognitive science keeps the concept, and
+the Aside is still inner speech; the prompt says it in the theatre's word.

@@ -10,7 +10,6 @@ public static partial class WorkProbes
 {
     private const int LoopSamples = 4;
     internal const string DeniseIs = "You are Denise.\nYou are 34 and CTO of The Works, the small software company you run with Justin in Amsterdam. Eldest of five from Brabant, pink hair, band shirts. You judge people by what they've made. You keep a small Shinto shrine shelf at home and take it more seriously than almost anything. You talk fast and lowercase, and you swear.";
-    internal const string LoopIntentShape = """{"thought": "<one sentence, first person, what's on your mind>", "intent": "<what exactly you want to say or do, concrete, 1-2 sentences: the substance, not how to word it (no length, language or words to avoid)>", "decline": <true if you wouldn't actually do this after all, else false>}""";
     private const string LoopAsk = "Ask the CDU the one thing you need to know now, plainly, the way you'd ask a colleague who has read all the code. One question about what is built, what is stored or what happened, not a request to change anything. Say what you already know, so it doesn't repeat it. A question is small: the free mind usually does.";
     private const string LoopTalk = "Write the CDU the brief for this one piece of work, plainly, as an engineer directing a coding agent. Say what should be different, where in this world it showed up, and how you'll both know it's done. Build on what it told you and what's on your desk, and leave out what you only assume. It decides how. You're at your desk now: write the brief itself, not a promise of one later.";
     private const string LoopRemembered = "- Earlier at work you kept asking the CDU what was behind the odd things in the building, and each one came back as nothing but a line somebody told.";
@@ -79,10 +78,10 @@ public static partial class WorkProbes
                             + (notes is null ? string.Empty : $"# What you worked out at your desk a moment ago\n{notes}\n\n");
 
                         var voiced = await Within(c => llm.CompleteJsonAsync(arm.Tier,
-                            $"{DeniseIs}\n\nYou've decided what to do next. Say what's on your mind and what exactly you'll do: only this one thing, in {where}, nothing from elsewhere.\n{LifeChoice.DeclineCue}\nOutput ONLY JSON: {LoopIntentShape}",
-                            $"{world}\n{extra}# What you've decided\n{pick.Label} ({where})", c, 0.8, new[] { "thought", "intent" }, new[] { "decline" }, LifeChoice.Refuse));
+                            LifeChoice.Voicing(DeniseIs, where, "Denise"),
+                            $"{world}\n{extra}# What you've decided\n{pick.Label} ({where})", c, 0.8, new[] { LifeChoice.Aside, "intent" }, new[] { "decline" }, LifeChoice.Refuse));
                         if (voiced is null) { lost++; continue; }
-                        var thought = voiced["thought"]?.ToString();
+                        var thought = voiced[LifeChoice.Aside]?.ToString();
                         var intent = voiced["intent"]?.ToString() ?? string.Empty;
                         string? message = null;
                         string? mind = null;

@@ -256,7 +256,7 @@ sequenceDiagram
     S1-->>Life: a distribution, Life samples one Affordance
     Note over S1: Initiative, the pick is made here
     Life->>LLM: CompleteJsonAsync, the Life View as earlier turns
-    LLM-->>Life: thought, intent, decline false
+    LLM-->>Life: the thought as aside, intent, decline false
     Life->>Mind: NoteAsync thought with intent, Privy from the option
     Life->>Apps: ActAsync with intent and thought
     Apps-->>Life: ActOutcome
@@ -287,7 +287,7 @@ sequenceDiagram
     Life->>S1: AskAsync next
     S1-->>Life: a Messenger Affordance
     Life->>LV: CompleteJsonAsync
-    LV-->>Life: thought, intent
+    LV-->>Life: the thought as aside, intent
     Life->>Mind: NoteAsync thought with intent
     Life->>App: ActAsync
     App->>Pipe: InitiateAsync with intent and thought, via PersonaGrain

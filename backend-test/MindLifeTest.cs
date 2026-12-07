@@ -95,7 +95,7 @@ public partial class WorldLifeTest
             Assert.DoesNotContain("# What you did recently", voicing.User);
             Assert.Contains($"# What you've decided\n{MindProbe.Label} ({MindProbe.Title})", voicing.User);
             var turns = Assert.IsAssignableFrom<IReadOnlyList<PartyTown.Grains.Generation.LlmChatMessage>>(voicing.Turns);
-            Assert.Contains(turns, t => t.Role == "assistant" && t.Content == "{\"thought\": \"maybe someone knows\", \"intent\": \"\", \"decline\": false}");
+            Assert.Contains(turns, t => t.Role == "assistant" && t.Content == "{\"aside\": \"maybe someone knows\", \"intent\": \"\", \"decline\": false}");
             Assert.Contains(turns, t => t.Role == "user" && t.Content.Contains(">posted about the tram timetable</did>"));
             var judged = Assert.Single(JudgedOf(name));
             Assert.Contains("# What you did recently", judged.State);
@@ -136,7 +136,7 @@ public partial class WorldLifeTest
         var (partyId, id, _) = await MindWorldAsync(probe: true);
         ScriptedLlm.ChooseOptionContaining = MindProbe.Label;
         ScriptedLlm.JsonWith = (_, user) => user.Contains("# What you've decided")
-            ? new JsonObject { ["thought"] = "not the probe again, honestly", ["intent"] = "check it", ["decline"] = "true" }
+            ? new JsonObject { [PartyTown.World.LifeChoice.Aside] = "not the probe again, honestly", ["intent"] = "check it", ["decline"] = "true" }
             : null;
         try
         {
@@ -196,7 +196,7 @@ public partial class WorldLifeTest
             Assert.True(next.IndexOf("# On your mind", StringComparison.Ordinal) < next.IndexOf("What you were turning over", StringComparison.Ordinal));
             var voicing = VoicingOf(id);
             Assert.DoesNotContain("What you were turning over", voicing.User);
-            Assert.Contains(voicing.Turns!, t => t.Role == "user" && t.Content.Contains($">{System.Security.SecurityElement.Escape(Mulled)}</you-thought>"));
+            Assert.Contains(voicing.Turns!, t => t.Role == "user" && t.Content.Contains($">{System.Security.SecurityElement.Escape(Mulled)}</aside>"));
         }
         finally { Unscript(); }
     }
@@ -375,7 +375,7 @@ public partial class WorldLifeTest
         await _fx.GrainFactory.GetGrain<IPersonaTiesGrain>(WorldKeys.Life(partyId, id)).NoteExchangeAsync(new List<Guid> { player }, direct: true);
         ScriptedLlm.ChooseOptionContaining = "Sparky";
         ScriptedLlm.JsonWith = (_, user) => user.Contains("# What you've decided")
-            ? new JsonObject { ["thought"] = "what Sparky said about the boat is not mine to bring up", ["intent"] = "ask about the boat", ["decline"] = "true" }
+            ? new JsonObject { [PartyTown.World.LifeChoice.Aside] = "what Sparky said about the boat is not mine to bring up", ["intent"] = "ask about the boat", ["decline"] = "true" }
             : null;
         try
         {
