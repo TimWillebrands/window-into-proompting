@@ -46,6 +46,8 @@
         --ui-taskpane-width-wide: 280px;
         --ui-details-width: 240px;
         --ui-tile-width: 160px;
+        --ui-dock-gap: var(--ui-space-3);
+        --ui-dock-tabs: 26px;
         --ui-radius-here: 0px;
         --ui-inset: 0px;
 

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
     windowActions as act,
     cascadeStep,
+    currentView,
     emptyDesktop,
-    snapBounds,
+    isVisible,
+    placeOf,
     type WindowAction,
     type WindowManagerState,
     windowReducer,
@@ -337,22 +339,34 @@ describe('move and resize', () => {
     });
 });
 
+const leafOf = (state: WindowManagerState, id: string) => {
+    const place = placeOf(state, id);
+    if (place?.kind !== 'dock') throw new Error(`${id} is not docked`);
+    return place.leaf;
+};
+
+const shape = (node: WindowManagerState['dock']): unknown =>
+    node.kind === 'split'
+        ? { [node.axis]: node.children.map(shape) }
+        : node.kind === 'desktop'
+          ? 'desktop'
+          : node.tabs.join('+');
+
+const calc = act.open({
+    appId: 'calc',
+    title: 'Calc',
+    icon: 'calculator',
+    bounds: { x: 300, y: 300, width: 200, height: 200 },
+    area,
+});
+
 describe('snap', () => {
-    it('snaps to the left and right halves', () => {
+    it('docks beside the Desktop on the left or right', () => {
         const left = run(notepad, act.snap('notepad', 'left', area));
-        expect(at(left, 'notepad')).toMatchObject({
-            x: 0,
-            y: 0,
-            width: 500,
-            height: 700,
-            restoreBounds: { x: 100, y: 80, width: 400, height: 300 },
-        });
-        const right = windowReducer(left, act.snap('notepad', 'right', area));
-        expect(at(right, 'notepad')).toMatchObject({
-            x: 500,
-            width: 500,
-            restoreBounds: { x: 100, y: 80, width: 400, height: 300 },
-        });
+        expect(shape(left.dock)).toEqual({ row: ['notepad', 'desktop'] });
+        expect(left.focusedId).toBe('notepad');
+        const right = run(paint, act.snap('paint', 'right', area));
+        expect(shape(right.dock)).toEqual({ row: ['desktop', 'paint'] });
     });
 
     it('snapping to the top maximises', () => {
@@ -363,40 +377,405 @@ describe('snap', () => {
             width: 400,
         });
     });
+});
 
-    it('dragging a snapped window away gives it its size back', () => {
+describe('docking', () => {
+    it('keeps the floating bounds of a docked window for later', () => {
         const state = run(
             notepad,
-            act.snap('notepad', 'left', area),
-            act.move('notepad', { x: 200, y: 120 }, area),
+            act.dock('notepad', 'left'),
+            act.float('notepad', { x: 40, y: 50 }, { area }),
         );
+        expect(shape(state.dock)).toBe('desktop');
         expect(at(state, 'notepad')).toMatchObject({
-            x: 200,
-            y: 120,
+            x: 40,
+            y: 50,
             width: 400,
             height: 300,
-            restoreBounds: null,
         });
+        expect(placeOf(state, 'notepad')?.kind).toBe('float');
     });
 
-    it('resizing a snapped window keeps the new size', () => {
+    it('leaves the Desktop between windows docked on either side', () => {
         const state = run(
             notepad,
-            act.snap('notepad', 'left', area),
-            act.resize('notepad', { x: 0, y: 0, width: 420, height: 700 }),
+            paint,
+            act.dock('notepad', 'left'),
+            act.dock('paint', 'right'),
         );
-        expect(at(state, 'notepad')).toMatchObject({
-            width: 420,
-            restoreBounds: null,
+        expect(shape(state.dock)).toEqual({
+            row: ['notepad', 'desktop', 'paint'],
+        });
+        const root = state.dock;
+        if (root.kind !== 'split') throw new Error('split');
+        const [a = 0, b = 0, c = 0] = root.sizes;
+        expect(a / (a + b + c)).toBeCloseTo(1 / 3);
+        expect(c / (a + b + c)).toBeCloseTo(1 / 3);
+    });
+
+    it('docks on the edge of a window by sharing its place', () => {
+        const state = run(
+            notepad,
+            paint,
+            act.dock('notepad', 'left'),
+            act.dock('paint', 'bottom', {
+                target: leafOf(
+                    run(notepad, act.dock('notepad', 'left')),
+                    'notepad',
+                ).id,
+            }),
+        );
+        expect(shape(state.dock)).toEqual({
+            row: [{ column: ['notepad', 'paint'] }, 'desktop'],
         });
     });
 
-    it('splits odd widths without a gap', () => {
-        const odd = { width: 1001, height: 700 };
-        const left = snapBounds('left', odd);
-        const right = snapBounds('right', odd);
-        expect(left.width + right.width).toBe(1001);
-        expect(right.x).toBe(left.width);
+    it('nests as deep as you like', () => {
+        let state = run(notepad, act.dock('notepad', 'left'));
+        const ids = ['a', 'b', 'c', 'd'];
+        const sides = ['right', 'bottom', 'right', 'bottom'] as const;
+        let previous = 'notepad';
+        ids.forEach((id, i) => {
+            state = windowReducer(
+                state,
+                act.open({ appId: id, title: id, icon: 'document', area }),
+            );
+            state = windowReducer(
+                state,
+                act.dock(id, sides[i] ?? 'right', {
+                    target: leafOf(state, previous).id,
+                }),
+            );
+            previous = id;
+        });
+        expect(shape(state.dock)).toEqual({
+            row: [
+                'notepad',
+                { column: ['a', { row: ['b', { column: ['c', 'd'] }] }] },
+                'desktop',
+            ],
+        });
+    });
+
+    it('closing a docked window gives its place to its neighbours', () => {
+        const state = run(
+            notepad,
+            paint,
+            act.dock('notepad', 'left'),
+            act.dock('paint', 'right'),
+            act.close('notepad'),
+        );
+        expect(shape(state.dock)).toEqual({ row: ['desktop', 'paint'] });
+        const last = run(
+            notepad,
+            act.dock('notepad', 'left'),
+            act.close('notepad'),
+        );
+        expect(last.dock).toEqual(emptyDesktop.dock);
+    });
+
+    it('a collapsed split merges into its parent', () => {
+        const docked = run(notepad, paint, calc, act.dock('notepad', 'left'));
+        const nested = [
+            act.dock('paint', 'bottom', {
+                target: leafOf(docked, 'notepad').id,
+            }),
+        ].reduce(windowReducer, docked);
+        const three = windowReducer(
+            nested,
+            act.dock('calc', 'right', { target: leafOf(nested, 'paint').id }),
+        );
+        expect(shape(three.dock)).toEqual({
+            row: [
+                { column: ['notepad', { row: ['paint', 'calc'] }] },
+                'desktop',
+            ],
+        });
+        const merged = windowReducer(three, act.close('notepad'));
+        expect(shape(merged.dock)).toEqual({
+            row: ['paint', 'calc', 'desktop'],
+        });
+    });
+
+    it('moves a docked window to another edge whole', () => {
+        const state = run(
+            notepad,
+            paint,
+            act.dock('notepad', 'left'),
+            act.dock('paint', 'right'),
+            act.dock('notepad', 'right', {
+                target: leafOf(
+                    run(
+                        notepad,
+                        paint,
+                        act.dock('notepad', 'left'),
+                        act.dock('paint', 'right'),
+                    ),
+                    'paint',
+                ).id,
+            }),
+        );
+        expect(shape(state.dock)).toEqual({
+            row: ['desktop', 'paint', 'notepad'],
+        });
+    });
+
+    it('refuses to dock a window onto itself', () => {
+        const state = run(notepad, act.dock('notepad', 'left'));
+        expect(
+            windowReducer(
+                state,
+                act.dock('notepad', 'right', {
+                    target: leafOf(state, 'notepad').id,
+                }),
+            ),
+        ).toBe(state);
+    });
+
+    it('resizes a split by its weights', () => {
+        const state = run(notepad, act.dock('notepad', 'left'));
+        const resized = windowReducer(
+            state,
+            act.resizeSplit(state.dock.id, [3, 1]),
+        );
+        expect(resized.dock).toMatchObject({ sizes: [3, 1] });
+        expect(
+            windowReducer(resized, act.resizeSplit(state.dock.id, [1])),
+        ).toBe(resized);
+        expect(
+            windowReducer(resized, act.resizeSplit(state.dock.id, [1, -1])),
+        ).toBe(resized);
+    });
+
+    it('a minimised docked window gives up its place and comes back to it', () => {
+        const state = run(
+            notepad,
+            paint,
+            act.dock('notepad', 'left'),
+            act.minimise('notepad'),
+        );
+        expect(shape(state.dock)).toEqual({ row: ['notepad', 'desktop'] });
+        expect(isVisible(state, 'notepad')).toBe(false);
+        expect(state.focusedId).toBe('paint');
+        const back = windowReducer(state, act.restore('notepad'));
+        expect(isVisible(back, 'notepad')).toBe(true);
+        expect(back.focusedId).toBe('notepad');
+    });
+});
+
+describe('tabs', () => {
+    it('groups floating windows into one frame', () => {
+        const state = run(notepad, paint, act.tab('paint', 'notepad'));
+        expect(placeOf(state, 'paint')).toMatchObject({
+            kind: 'float',
+            host: 'notepad',
+            tabs: ['notepad', 'paint'],
+            active: 'paint',
+        });
+        expect(isVisible(state, 'notepad')).toBe(false);
+        expect(isVisible(state, 'paint')).toBe(true);
+        const switched = windowReducer(state, act.focus('notepad'));
+        expect(placeOf(switched, 'notepad')?.active).toBe('notepad');
+    });
+
+    it('tears a tab off to float on its own', () => {
+        const state = run(
+            notepad,
+            paint,
+            act.tab('paint', 'notepad'),
+            act.float('paint', { x: 10, y: 20 }, { area, whole: false }),
+        );
+        expect(state.groups).toEqual({});
+        expect(at(state, 'paint')).toMatchObject({ x: 10, y: 20 });
+        expect(placeOf(state, 'notepad')?.tabs).toEqual(['notepad']);
+    });
+
+    it('closing the host hands the frame to the next tab', () => {
+        const state = run(
+            notepad,
+            paint,
+            calc,
+            act.tab('paint', 'notepad'),
+            act.tab('calc', 'notepad'),
+            act.close('notepad'),
+        );
+        expect(placeOf(state, 'calc')).toMatchObject({
+            host: 'calc',
+            tabs: ['paint', 'calc'],
+        });
+        expect(at(state, 'calc')).toMatchObject({ x: 100, y: 80 });
+        expect(state.focusedId).toBe('calc');
+    });
+
+    it('docks a whole tab group and floats it back', () => {
+        const grouped = run(notepad, paint, act.tab('paint', 'notepad'));
+        const docked = windowReducer(grouped, act.dock('paint', 'left'));
+        expect(shape(docked.dock)).toEqual({
+            row: ['notepad+paint', 'desktop'],
+        });
+        expect(docked.groups).toEqual({});
+        const floated = windowReducer(
+            docked,
+            act.float('paint', { x: 0, y: 0 }, { area }),
+        );
+        expect(placeOf(floated, 'notepad')).toMatchObject({
+            kind: 'float',
+            host: 'paint',
+            tabs: ['notepad', 'paint'],
+        });
+    });
+
+    it('tabs into a docked window', () => {
+        const state = run(
+            notepad,
+            paint,
+            act.dock('notepad', 'left'),
+            act.tab('paint', 'notepad'),
+        );
+        expect(shape(state.dock)).toEqual({
+            row: ['notepad+paint', 'desktop'],
+        });
+        expect(state.focusedId).toBe('paint');
+        expect(windowReducer(state, act.tab('paint', 'notepad'))).toBe(state);
+    });
+
+    it('minimising a frame minimises every tab in it', () => {
+        const state = run(
+            notepad,
+            paint,
+            act.tab('paint', 'notepad'),
+            act.minimise('paint'),
+        );
+        expect(at(state, 'notepad').minimized).toBe(true);
+        expect(at(state, 'paint').minimized).toBe(true);
+        const back = windowReducer(state, act.focus('notepad'));
+        expect(at(back, 'paint').minimized).toBe(false);
+        expect(placeOf(back, 'notepad')?.active).toBe('notepad');
+    });
+});
+
+describe('the camera', () => {
+    const trellis = () => {
+        const docked = run(
+            notepad,
+            paint,
+            calc,
+            act.dock('notepad', 'left'),
+            act.dock('calc', 'right'),
+        );
+        return windowReducer(
+            docked,
+            act.dock('paint', 'bottom', {
+                target: leafOf(docked, 'notepad').id,
+            }),
+        );
+    };
+
+    it('frames a docked window on its own, and goes back', () => {
+        const state = trellis();
+        const leaf = leafOf(state, 'notepad').id;
+        const framed = windowReducer(state, act.frame('notepad'));
+        expect(currentView(framed)).toBe(leaf);
+        expect(framed.focusedId).toBe('notepad');
+        expect(isVisible(framed, 'calc')).toBe(false);
+        const back = windowReducer(framed, act.frame('notepad'));
+        expect(back.view).toBeNull();
+    });
+
+    it('maximising a docked window frames it', () => {
+        const state = trellis();
+        const framed = windowReducer(state, act.toggleMaximise('paint'));
+        expect(currentView(framed)).toBe(leafOf(state, 'paint').id);
+        expect(windowReducer(framed, act.restore('paint')).view).toBeNull();
+    });
+
+    it('steps out and in a level', () => {
+        const state = windowReducer(trellis(), act.frame('paint'));
+        const out = windowReducer(state, act.zoomOut());
+        const column = out.view;
+        expect(column).not.toBeNull();
+        expect(currentView(out)).not.toBe(leafOf(state, 'paint').id);
+        expect(isVisible(out, 'notepad')).toBe(true);
+        expect(isVisible(out, 'paint')).toBe(true);
+        expect(windowReducer(out, act.zoomOut()).view).toBeNull();
+        const into = windowReducer(out, act.zoomIn());
+        expect(currentView(into)).toBe(leafOf(state, 'paint').id);
+    });
+
+    it('moves to the neighbouring space', () => {
+        const state = windowReducer(trellis(), act.frame('notepad'));
+        const right = windowReducer(state, act.neighbour('right'));
+        expect(currentView(right)).toBe('desktop');
+        const down = windowReducer(state, act.neighbour('bottom'));
+        expect(currentView(down)).toBe(leafOf(state, 'paint').id);
+        expect(down.focusedId).toBe('paint');
+        expect(windowReducer(state, act.neighbour('left'))).toBe(state);
+    });
+
+    it('moves the focus between spaces when showing everything', () => {
+        const state = [
+            act.open({ appId: 'free', title: 'Free', icon: 'document', area }),
+            act.focus('notepad'),
+        ].reduce(windowReducer, trellis());
+        const right = windowReducer(state, act.neighbour('right'));
+        expect(right.view).toBeNull();
+        expect(right.focusedId).toBe('free');
+        const across = windowReducer(right, act.neighbour('right'));
+        expect(across.focusedId).toBe('calc');
+        expect(windowReducer(across, act.neighbour('right'))).toBe(across);
+    });
+
+    it('goes back and forward like a browser', () => {
+        const state = trellis();
+        const a = windowReducer(state, act.frame('notepad'));
+        const b = windowReducer(a, act.neighbour('right'));
+        const back = windowReducer(b, act.back());
+        expect(back.view).toBe(a.view);
+        const forward = windowReducer(back, act.forward());
+        expect(forward.view).toBe(b.view);
+        expect(windowReducer(state, act.back())).toBe(state);
+    });
+
+    it('saves views and goes to them', () => {
+        const framed = windowReducer(trellis(), act.frame('paint'));
+        const saved = windowReducer(framed, act.saveView(2));
+        const away = windowReducer(saved, act.zoom(null));
+        expect(away.view).toBeNull();
+        const shown = windowReducer(away, act.showView(2));
+        expect(shown.view).toBe(framed.view);
+        expect(windowReducer(away, act.showView(5))).toBe(away);
+        expect(windowReducer(away, act.saveView(12))).toBe(away);
+    });
+
+    it('reveals a window that is out of view when it is focused', () => {
+        const framed = windowReducer(trellis(), act.frame('notepad'));
+        const revealed = windowReducer(framed, act.focus('calc'));
+        expect(isVisible(revealed, 'calc')).toBe(true);
+        expect(revealed.focusedId).toBe('calc');
+        const opened = windowReducer(
+            framed,
+            act.open({ appId: 'new', title: 'New', icon: 'document', area }),
+        );
+        expect(isVisible(opened, 'new')).toBe(true);
+    });
+
+    it('hides and shows the Desktop', () => {
+        const state = trellis();
+        const hidden = windowReducer(state, act.toggleDesktop());
+        expect(hidden.desktopHidden).toBe(true);
+        expect(placeOf(hidden, hidden.focusedId ?? '')?.kind).toBe('dock');
+        const shown = windowReducer(hidden, act.toggleDesktop());
+        expect(shown.desktopHidden).toBe(false);
+        const alone = run(notepad);
+        expect(windowReducer(alone, act.toggleDesktop())).toBe(alone);
+    });
+
+    it('a framed view survives the windows around it closing', () => {
+        const state = windowReducer(trellis(), act.frame('paint'));
+        const closed = windowReducer(state, act.close('notepad'));
+        expect(currentView(closed)).toBe(leafOf(state, 'paint').id);
+        const gone = windowReducer(closed, act.close('paint'));
+        expect(gone.view).toBeNull();
     });
 });
 

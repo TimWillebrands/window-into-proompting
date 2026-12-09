@@ -24,6 +24,7 @@ import {
 import { Tray, TrayButton } from '../Tray/Tray';
 import {
     emptyDesktop,
+    placeOf,
     type WindowAction,
     type WindowManagerState,
     windowActions,
@@ -41,7 +42,7 @@ const programs: (Program & { icon: IconName })[] = [
             <TextArea
                 aria-label="Text"
                 className="ui-story-fill"
-                defaultValue="Drag me by the title bar, resize me from any edge, or push me against the left, right or top of the screen to snap."
+                defaultValue="Drag me by the title bar, resize me from any edge, push me against an edge of the screen or of a window to dock, or pause over the middle of another window to make tabs."
             />
         ),
     },
@@ -109,6 +110,59 @@ const area = { width: 1280, height: 770 };
 
 const seeded = (...actions: WindowAction[]) =>
     actions.reduce(windowReducer, emptyDesktop);
+
+const then = (
+    state: WindowManagerState,
+    ...steps: ((state: WindowManagerState) => WindowAction)[]
+) =>
+    steps.reduce(
+        (current, step) => windowReducer(current, step(current)),
+        state,
+    );
+
+const leafOf = (state: WindowManagerState, id: string) => {
+    const place = placeOf(state, id);
+    if (place?.kind !== 'dock') throw new Error(`${id} is not docked`);
+    return place.leaf.id;
+};
+
+const dockedSideBySide = seeded(
+    launchProgram(programOf('notepad'), { area }),
+    launchProgram(programOf('computer'), { area }),
+    windowActions.dock('notepad', 'left'),
+    windowActions.dock('computer', 'right'),
+);
+
+const calculators = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+        launchProgram(programOf('calculator'), { id: `calc-${i + 1}`, area }),
+    );
+
+const trellis = then(
+    seeded(
+        launchProgram(programOf('notepad'), { area }),
+        launchProgram(programOf('computer'), { area }),
+        ...calculators(4),
+        windowActions.dock('notepad', 'left'),
+        windowActions.dock('computer', 'right'),
+    ),
+    (state) =>
+        windowActions.dock('calc-1', 'bottom', {
+            target: leafOf(state, 'computer'),
+        }),
+    (state) =>
+        windowActions.dock('calc-2', 'right', {
+            target: leafOf(state, 'calc-1'),
+        }),
+    (state) =>
+        windowActions.dock('calc-3', 'bottom', {
+            target: leafOf(state, 'calc-2'),
+        }),
+    (state) =>
+        windowActions.dock('calc-4', 'right', {
+            target: leafOf(state, 'calc-3'),
+        }),
+);
 
 const twoWindows = seeded(
     launchProgram(programOf('notepad'), { area }),
@@ -261,9 +315,20 @@ const pointer = (
         }),
     );
 
+const shownAnimation = (animation: Animation) => {
+    const target =
+        animation.effect instanceof KeyframeEffect
+            ? animation.effect.target
+            : null;
+    return !target?.closest('[data-hidden], [data-minimised]');
+};
+
 const settle = () =>
     Promise.all(
-        document.getAnimations().map((animation) => animation.finished),
+        document
+            .getAnimations()
+            .filter(shownAnimation)
+            .map((animation) => animation.finished),
     );
 
 const nextFrame = () =>
@@ -309,13 +374,33 @@ export const Maximised: Story = {
     },
 };
 
-export const SnappedSideBySide: Story = {
+export const DockedSideBySide: Story = {
+    args: { initial: dockedSideBySide },
+};
+
+export const NestedTrellis: Story = {
+    args: { initial: trellis },
+};
+
+export const ZoomedIntoASpace: Story = {
+    args: {
+        initial: windowReducer(
+            trellis,
+            windowActions.zoom(leafOf(trellis, 'calc-2')),
+        ),
+    },
+};
+
+export const TabGroup: Story = {
     args: {
         initial: seeded(
             launchProgram(programOf('notepad'), { area }),
             launchProgram(programOf('computer'), { area }),
-            windowActions.snap('notepad', 'left', area),
-            windowActions.snap('computer', 'right', area),
+            windowActions.tab('computer', 'notepad'),
+            launchProgram(programOf('calculator'), { id: 'calc-1', area }),
+            windowActions.dock('calc-1', 'right'),
+            launchProgram(programOf('calculator'), { id: 'calc-2', area }),
+            windowActions.tab('calc-2', 'calc-1'),
         ),
     },
 };
@@ -515,33 +600,349 @@ export const ResizesByTheCorner: Story = {
     },
 };
 
-export const SnapsToTheEdges: Story = {
+const areaOf = (canvas: HTMLElement) => {
+    const desk = canvas
+        .querySelector('.ui-desktop-area')
+        ?.getBoundingClientRect();
+    if (!desk) throw new Error('no desktop');
+    return desk;
+};
+
+const gapOf = (canvas: HTMLElement) => {
+    const element = canvas.querySelector('.ui-desktop-area');
+    if (!element) throw new Error('no desktop');
+    return Number.parseFloat(
+        getComputedStyle(element).getPropertyValue('--ui-dock-gap'),
+    );
+};
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export const DocksToTheEdges: Story = {
     play: async ({ canvasElement }) => {
         await settle();
         const { window } = frameOf(canvasElement, 'My Computer');
-        const desk = canvasElement
-            .querySelector('.ui-desktop-area')
-            ?.getBoundingClientRect();
-        if (!desk) throw new Error('no desktop');
+        const desk = areaOf(canvasElement);
+        const gap = gapOf(canvasElement);
         const start = titleBarOf(window);
         await drag(start.bar, start, { x: desk.left + 1, y: start.y + 40 });
         await waitFor(() => {
             const box = window.getBoundingClientRect();
             expect(Math.round(box.left)).toBe(Math.round(desk.left));
-            expect(Math.round(box.width)).toBe(Math.round(desk.width / 2));
+            expect(Math.round(box.width)).toBe(
+                Math.round(desk.width / 2 - gap / 2),
+            );
             expect(Math.round(box.height)).toBe(Math.round(desk.height));
         });
-        const snapped = titleBarOf(window);
-        await drag(snapped.bar, snapped, {
-            x: snapped.x + 300,
-            y: snapped.y + 100,
+        await expect(window.parentElement).toHaveAttribute('data-docked');
+        const docked = titleBarOf(window);
+        await drag(docked.bar, docked, {
+            x: desk.left + desk.width * 0.75,
+            y: desk.top + desk.height / 2,
         });
         await waitFor(() =>
             expect(Math.round(window.getBoundingClientRect().width)).toBe(380),
         );
+        await expect(window.parentElement).not.toHaveAttribute('data-docked');
         const away = titleBarOf(window);
         await drag(away.bar, away, { x: away.x, y: desk.top + 1 });
-        await waitFor(() => expect(window).toHaveAttribute('data-maximised'));
+        await waitFor(() => {
+            const box = window.getBoundingClientRect();
+            expect(Math.round(box.top)).toBe(Math.round(desk.top));
+            expect(Math.round(box.width)).toBe(Math.round(desk.width));
+            expect(Math.round(box.height)).toBe(
+                Math.round(desk.height / 2 - gap / 2),
+            );
+        });
+        await settle();
+    },
+};
+
+export const DocksOnTheEdgeOfAWindow: Story = {
+    args: { initial: dockedSideBySide },
+    play: async ({ canvasElement }) => {
+        await settle();
+        const canvas = within(canvasElement);
+        await userEvent.click(
+            canvas.getByRole('button', { name: 'Calculator' }),
+        );
+        const calculator = await canvas.findByRole('region', {
+            name: 'Calculator',
+        });
+        const notepad = frameOf(canvasElement, 'Untitled - Notepad').window;
+        const target = notepad.getBoundingClientRect();
+        const start = titleBarOf(calculator);
+        await drag(start.bar, start, {
+            x: target.left + target.width / 2,
+            y: target.bottom - 10,
+        });
+        await waitFor(() => {
+            const box = calculator.getBoundingClientRect();
+            const above = notepad.getBoundingClientRect();
+            expect(Math.round(box.left)).toBe(Math.round(above.left));
+            expect(Math.round(box.width)).toBe(Math.round(above.width));
+            expect(box.top).toBeGreaterThan(above.bottom - 1);
+        });
+        await settle();
+    },
+};
+
+export const PausingOverAWindowMakesTabs: Story = {
+    play: async ({ canvasElement }) => {
+        await settle();
+        const notepad = frameOf(canvasElement, 'Untitled - Notepad').window;
+        const computer = frameOf(canvasElement, 'My Computer').window;
+        const target = computer.getBoundingClientRect();
+        const start = titleBarOf(notepad);
+        const centre = {
+            x: target.left + target.width / 2,
+            y: target.top + target.height / 2,
+        };
+        pointer('pointerdown', start.bar, start.x, start.y);
+        for (let step = 1; step <= 6; step++) {
+            pointer(
+                'pointermove',
+                start.bar,
+                start.x + ((centre.x - start.x) * step) / 6,
+                start.y + ((centre.y - start.y) * step) / 6,
+            );
+            await nextFrame();
+        }
+        await wait(600);
+        pointer('pointermove', start.bar, centre.x + 1, centre.y);
+        await nextFrame();
+        const preview = canvasElement.querySelector('.ui-desktop-drop');
+        await expect(preview).toHaveAttribute('data-zone', 'tab');
+        pointer('pointerup', start.bar, centre.x + 1, centre.y);
+        const tabs = await within(canvasElement).findByRole('tablist', {
+            name: 'Tabs',
+        });
+        const [first, second] = within(tabs).getAllByRole('tab');
+        await expect(first).toHaveAccessibleName('My Computer');
+        await expect(second).toHaveAttribute('aria-selected', 'true');
+        await expect(notepad).toBeVisible();
+        await expect(computer).not.toBeVisible();
+        if (!first) throw new Error('tab');
+        await userEvent.click(first);
+        await waitFor(() => expect(computer).toBeVisible());
+        await expect(notepad).not.toBeVisible();
+        await settle();
+    },
+};
+
+export const ResizesTheSeam: Story = {
+    args: { initial: dockedSideBySide },
+    play: async ({ canvasElement }) => {
+        await settle();
+        const left = frameOf(canvasElement, 'Untitled - Notepad').window;
+        const before = left.getBoundingClientRect().width;
+        const seams = within(canvasElement).getAllByRole('separator', {
+            name: 'Resize',
+        });
+        const seam = seams[0];
+        if (!seam) throw new Error('no seam');
+        const box = seam.getBoundingClientRect();
+        const from = {
+            x: box.left + box.width / 2,
+            y: box.top + box.height / 2,
+        };
+        await drag(seam, from, { x: from.x + 100, y: from.y });
+        await waitFor(() =>
+            expect(
+                Math.round(left.getBoundingClientRect().width - before),
+            ).toBe(100),
+        );
+        seam.focus();
+        const value = Number(seam.getAttribute('aria-valuenow'));
+        await userEvent.keyboard('{ArrowRight}');
+        await waitFor(() =>
+            expect(Number(seam.getAttribute('aria-valuenow'))).toBeGreaterThan(
+                value,
+            ),
+        );
+        await settle();
+    },
+};
+
+export const TheCameraByKeyboard: Story = {
+    args: { initial: trellis },
+    play: async ({ canvasElement }) => {
+        await settle();
+        const canvas = within(canvasElement);
+        const desk = areaOf(canvasElement);
+        await expect(
+            canvasElement.querySelectorAll('.ui-desktop-tile').length,
+        ).toBeGreaterThan(0);
+        const notepad = frameOf(canvasElement, 'Untitled - Notepad').window;
+        await userEvent.click(within(notepad).getByRole('textbox'));
+        await userEvent.keyboard('{Control>}{Alt>}{Enter}{/Alt}{/Control}');
+        await waitFor(() => {
+            const box = notepad.getBoundingClientRect();
+            expect(Math.round(box.width)).toBe(Math.round(desk.width));
+            expect(Math.round(box.height)).toBe(Math.round(desk.height));
+        });
+        await expect(notepad).toHaveAttribute('data-maximised');
+        await userEvent.keyboard(
+            '{Control>}{Alt>}{Shift>}1{/Shift}{/Alt}{/Control}',
+        );
+        const views = await canvas.findByRole('group', { name: 'Saved views' });
+        await userEvent.keyboard('{Control>}{Alt>}[Space]{/Alt}{/Control}');
+        await waitFor(() =>
+            expect(
+                Math.round(notepad.getBoundingClientRect().width),
+            ).toBeLessThan(Math.round(desk.width / 2)),
+        );
+        await userEvent.keyboard(
+            '{Control>}{Alt>}{ArrowRight}{/Alt}{/Control}',
+        );
+        await userEvent.click(
+            within(views).getByRole('button', { name: 'View 1' }),
+        );
+        await waitFor(() =>
+            expect(Math.round(notepad.getBoundingClientRect().width)).toBe(
+                Math.round(desk.width),
+            ),
+        );
+        await expect(
+            within(views).getByRole('button', { name: 'View 1' }),
+        ).toHaveAttribute('aria-pressed', 'true');
+        await settle();
+    },
+};
+
+export const TilesZoomIn: Story = {
+    args: { initial: trellis },
+    play: async ({ canvasElement }) => {
+        await settle();
+        const tile =
+            canvasElement.querySelector<HTMLElement>('.ui-desktop-tile');
+        if (!tile) throw new Error('no tile');
+        await userEvent.dblClick(tile);
+        await waitFor(() =>
+            expect(canvasElement.querySelector('.ui-desktop-tile')).toBeNull(),
+        );
+        await settle();
+    },
+};
+
+export const ZoomsByWheelAndRectangle: Story = {
+    args: { initial: trellis },
+    play: async ({ canvasElement }) => {
+        await settle();
+        const desk = areaOf(canvasElement);
+        const area = canvasElement.querySelector('.ui-desktop-area');
+        const notepad = frameOf(canvasElement, 'Untitled - Notepad').window;
+        if (!area) throw new Error('no desktop');
+        const box = notepad.getBoundingClientRect();
+        area.dispatchEvent(
+            new WheelEvent('wheel', {
+                bubbles: true,
+                cancelable: true,
+                ctrlKey: true,
+                altKey: true,
+                deltaY: -120,
+                clientX: box.left + box.width / 2,
+                clientY: box.top + box.height / 2,
+            }),
+        );
+        await waitFor(() =>
+            expect(Math.round(notepad.getBoundingClientRect().width)).toBe(
+                Math.round(desk.width),
+            ),
+        );
+        await settle();
+        area.dispatchEvent(
+            new WheelEvent('wheel', {
+                bubbles: true,
+                cancelable: true,
+                ctrlKey: true,
+                altKey: true,
+                deltaY: 120,
+                clientX: desk.left + 100,
+                clientY: desk.top + 100,
+            }),
+        );
+        await waitFor(() =>
+            expect(
+                Math.round(notepad.getBoundingClientRect().width),
+            ).toBeLessThan(Math.round(desk.width / 2)),
+        );
+        await settle();
+        const tiles = Array.from(
+            canvasElement.querySelectorAll<HTMLElement>('.ui-desktop-tile'),
+        ).map((tile) => tile.getBoundingClientRect());
+        const left = Math.min(...tiles.map((tile) => tile.left));
+        const top = Math.min(...tiles.map((tile) => tile.top));
+        const right = Math.max(...tiles.map((tile) => tile.right));
+        const bottom = Math.max(...tiles.map((tile) => tile.bottom));
+        const press = (type: string, x: number, y: number) =>
+            area.dispatchEvent(
+                new PointerEvent(type, {
+                    bubbles: true,
+                    cancelable: true,
+                    pointerId: 1,
+                    pointerType: 'mouse',
+                    isPrimary: true,
+                    button: 0,
+                    buttons: type === 'pointerup' ? 0 : 1,
+                    shiftKey: true,
+                    ctrlKey: true,
+                    clientX: x,
+                    clientY: y,
+                }),
+            );
+        press('pointerdown', left + 2, top + 2);
+        await nextFrame();
+        window.dispatchEvent(
+            new PointerEvent('pointermove', {
+                pointerId: 1,
+                clientX: right - 2,
+                clientY: bottom - 2,
+            }),
+        );
+        await nextFrame();
+        await expect(
+            canvasElement.querySelector('.ui-desktop-lasso'),
+        ).toBeInTheDocument();
+        window.dispatchEvent(
+            new PointerEvent('pointerup', {
+                pointerId: 1,
+                clientX: right - 2,
+                clientY: bottom - 2,
+            }),
+        );
+        await waitFor(() =>
+            expect(canvasElement.querySelector('.ui-desktop-tile')).toBeNull(),
+        );
+        await expect(
+            canvasElement.querySelector('.ui-desktop-lasso'),
+        ).not.toBeInTheDocument();
+        await settle();
+    },
+};
+
+export const DocksFromTheWindowMenu: Story = {
+    play: async ({ canvasElement }) => {
+        await settle();
+        const { window } = frameOf(canvasElement, 'My Computer');
+        const desk = areaOf(canvasElement);
+        const { bar } = titleBarOf(window);
+        await userEvent.pointer({ keys: '[MouseRight]', target: bar });
+        const page = within(canvasElement.ownerDocument.body);
+        const menu = await page.findByRole('menu', { name: 'My Computer' });
+        await userEvent.click(
+            within(menu).getByRole('menuitem', { name: 'Dock' }),
+        );
+        await userEvent.click(
+            await page.findByRole('menuitem', { name: 'Right' }),
+        );
+        await waitFor(() => {
+            const box = window.getBoundingClientRect();
+            expect(Math.round(box.right)).toBe(Math.round(desk.right));
+            expect(Math.round(box.height)).toBe(Math.round(desk.height));
+        });
+        await expect(window.parentElement).toHaveAttribute('data-docked');
+        await settle();
     },
 };
 
@@ -626,5 +1027,12 @@ export const ReducedMotion: Story = { ...reducedMotion };
 
 export const ReducedTransparency: Story = {
     ...reducedTransparency,
-    args: { initial: SnappedSideBySide.args?.initial },
+    args: { initial: dockedSideBySide },
+};
+
+export const NoirTrellis: Story = { ...noir, args: { initial: trellis } };
+
+export const NoirTabs: Story = {
+    ...noir,
+    args: { initial: TabGroup.args?.initial },
 };

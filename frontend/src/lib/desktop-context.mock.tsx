@@ -1,14 +1,9 @@
+import { emptyDesktop } from '@partytown/ui';
 import type { ReactNode } from 'react';
 import { fn } from 'storybook/test';
 import type { DesktopLayoutState } from '../types/desktop';
 
-const emptyLayout: DesktopLayoutState = {
-    windows: {},
-    order: [],
-    focusedId: null,
-    zCounter: 0,
-    startMenuOpen: false,
-};
+const emptyLayout: DesktopLayoutState = emptyDesktop;
 
 export function DesktopProvider({ children }: { children: ReactNode }) {
     return <>{children}</>;

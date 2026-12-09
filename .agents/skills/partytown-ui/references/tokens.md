@@ -153,7 +153,8 @@ scale is steps `0.5`, `1`, `1.5`, `2`, `3`, `4`. Use those steps; others (`gap-5
 `--ui-radius-control` (3px), `--ui-radius-control-max` (5px), `--ui-radius-pane`, `--ui-radius-float`, `--ui-radius-window`,
 `--ui-radius-pill`, and `--ui-frame-width`, the window frame ring. Task pane columns are `--ui-taskpane-width` (XP's
 narrow pane) and `--ui-taskpane-width-wide`, a details pane is `--ui-details-width` (or the wide task pane width), and
-`--ui-tile-width` is `Tiles`' default minimum tile width; they are shared, not per scheme. A window's inset is its frame, so its body corners
+`--ui-tile-width` is `Tiles`' default minimum tile width, `--ui-dock-gap` is the gap between docked windows (the
+`Desktop` reads it for its layout) and `--ui-dock-tabs` the height of a tab group's strip; they are shared, not per scheme. A window's inset is its frame, so its body corners
 are the window radius minus the frame width and stay concentric at any frame width. Concentric radii: a container sets `--ui-radius-here` and `--ui-inset`, and a child uses
 `--ui-radius-inner`, which is `max(var(--ui-radius-control), var(--ui-radius-here) - var(--ui-inset))`, recomputed on
 every element. A container nested in another (a pane in a window) can't take its own radius from `--ui-radius-inner`

@@ -156,16 +156,19 @@ Parts take `tone="neutral|go|caution|danger"`. Don't pick colours for emphasis; 
 ## Desktop and programs
 
 The kit is a small OS. `Desktop` draws the windows, the taskbar and its buttons, the Start button, and handles focus,
-stacking, drag, resize, snapping, minimise and maximise; `windowReducer` is its pure state, which the app keeps (and
-persists) and feeds back through `state` and `onAction`. An app is a **program** in the registry (`id`, `title`,
+stacking, drag, resize, docking, tabs, the camera, minimise and maximise; `windowReducer` is its pure state, which the
+app keeps (and persists) and feeds back through `state` and `onAction`. Windows dock in a trellis (ADR 0074): a tree of
+splits that nests as deep as you like, one leaf of which is the Desktop where windows float. The camera frames one node
+of it (`view`); a window too small to use shows as a tile. An app is a **program** in the registry (`id`, `title`,
 `icon`, `render`, `defaultBounds`, `minSize`, `singleton`), opened with `launchProgram`. Programs never position,
 stack or animate windows themselves and never call the transition helpers; they render their body (a `WindowLayout`)
 and may put something in their title bar with `useTitleBarAccessory`. The app supplies only its domain bits through
 the slots: `wallpaper`, `icons`, `startMenu`, `tray`.
 
 A minimised window stays mounted (hidden and inert), so it keeps its state and comes back without replaying its
-entry. A program that runs a render loop or polls (a 3D scene, a canvas, a live feed) pauses while
-`useWindowMinimised()` is true: `frameloop="never"`, no `requestAnimationFrame`, `refetchInterval: false`.
+entry; so does a background tab, a window drawn as a tile and one the camera has left. A program that runs a render
+loop or polls (a 3D scene, a canvas, a live feed) pauses while `useWindowMinimised()` is true, which it is whenever
+the window isn't on screen: `frameloop="never"`, no `requestAnimationFrame`, `refetchInterval: false`.
 
 ## Vocabulary
 

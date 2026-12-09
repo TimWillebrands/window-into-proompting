@@ -75,6 +75,7 @@ export type TaskbarButtonProps = Omit<
     onMinimise?: () => void;
     onMaximise?: () => void;
     onClose?: () => void;
+    menuItems?: MenuEntry[];
 };
 
 const opensMenu = (event: KeyboardEvent<HTMLButtonElement>) =>
@@ -91,13 +92,16 @@ export function TaskbarButton({
     onMinimise,
     onMaximise,
     onClose,
+    menuItems,
     className,
     onContextMenu,
     onKeyDown,
     ...rest
 }: TaskbarButtonProps) {
     const menu = useContextMenu();
-    const hasMenu = Boolean(onRestore || onMinimise || onMaximise || onClose);
+    const hasMenu = Boolean(
+        onRestore || onMinimise || onMaximise || onClose || menuItems?.length,
+    );
     const items: MenuEntry[] = [
         {
             id: 'restore',
@@ -120,6 +124,12 @@ export function TaskbarButton({
             disabled: !onMaximise || maximised,
             onSelect: onMaximise,
         },
+        ...(menuItems?.length
+            ? [
+                  { type: 'separator', id: 'window-separator' } as const,
+                  ...menuItems,
+              ]
+            : []),
         { type: 'separator', id: 'close-separator' },
         {
             id: 'close',

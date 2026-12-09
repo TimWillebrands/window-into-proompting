@@ -129,7 +129,7 @@ describe('search codec', () => {
             desktopLayoutSchema,
             parseSearch(stringifySearch(legacy)),
         );
-        expect(read).toEqual(legacy);
+        expect(read).toEqual({ ...emptyDesktop, ...legacy });
         const restored = windowReducer(read, act.toggleMaximise('win-1'));
         expect(restored.windows['win-1']).toMatchObject({
             maximized: false,
@@ -139,6 +139,41 @@ describe('search codec', () => {
             height: 600,
         });
         expect(restored.focusedId).toBe('win-1');
+    });
+
+    it('keeps docked windows, tabs and the camera through the URL', () => {
+        const area = { width: 1200, height: 800 };
+        const open = (appId: string) =>
+            act.open({ appId, title: appId, icon: 'document', area });
+        const docked = [
+            open('board'),
+            open('places'),
+            open('diary'),
+            open('messenger'),
+            act.dock('board', 'left'),
+            act.dock('places', 'right'),
+            act.tab('diary', 'board'),
+            act.tab('messenger', 'places'),
+        ].reduce(windowReducer, emptyDesktop);
+        const framed = [act.frame('places'), act.saveView(3)].reduce(
+            windowReducer,
+            docked,
+        );
+        const read = v.parse(
+            desktopLayoutSchema,
+            parseSearch(stringifySearch(framed)),
+        );
+        expect(read).toEqual(framed);
+    });
+
+    it('drops a broken trellis and keeps the windows', () => {
+        const desktop = bigDesktop(2);
+        const read = v.parse(desktopLayoutSchema, {
+            ...desktop,
+            dock: { kind: 'split', id: 's1', axis: 'diagonal', children: 3 },
+        });
+        expect(read.dock).toEqual(emptyDesktop.dock);
+        expect(Object.keys(read.windows)).toEqual(['win-0', 'win-1']);
     });
 
     it('falls back to an empty desktop for a broken one', () => {

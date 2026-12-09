@@ -1,5 +1,32 @@
-import type { WindowManagerState } from '@partytown/ui';
+import {
+    type DockNode,
+    emptyDesktop,
+    type WindowManagerState,
+} from '@partytown/ui';
 import * as v from 'valibot';
+
+const dockNode: v.GenericSchema<DockNode> = v.lazy(() =>
+    v.variant('kind', [
+        v.object({
+            kind: v.literal('tabs'),
+            id: v.string(),
+            tabs: v.array(v.string()),
+            active: v.string(),
+        }),
+        v.object({ kind: v.literal('desktop'), id: v.string() }),
+        v.object({
+            kind: v.literal('split'),
+            id: v.string(),
+            axis: v.picklist(['row', 'column']),
+            children: v.array(dockNode),
+            sizes: v.array(v.number()),
+        }),
+    ]),
+);
+
+const view = v.nullable(v.string());
+
+const tabGroup = v.object({ tabs: v.array(v.string()), active: v.string() });
 
 const windowSnapshot = v.object({
     x: v.number(),
@@ -49,6 +76,17 @@ export const desktopLayoutSchema = v.object({
     focusedId: v.fallback(v.nullable(v.string()), null),
     zCounter: v.optional(v.fallback(v.number(), 0), 0),
     startMenuOpen: v.optional(v.fallback(v.boolean(), false), false),
+    dock: v.optional(
+        v.fallback(dockNode, emptyDesktop.dock),
+        emptyDesktop.dock,
+    ),
+    groups: v.optional(v.fallback(v.record(v.string(), tabGroup), {}), {}),
+    view: v.optional(v.fallback(view, null), null),
+    back: v.optional(v.fallback(v.array(view), []), []),
+    ahead: v.optional(v.fallback(v.array(view), []), []),
+    views: v.optional(v.fallback(v.record(v.string(), view), {}), {}),
+    desktopHidden: v.optional(v.fallback(v.boolean(), false), false),
+    serial: v.optional(v.fallback(v.number(), 0), 0),
 });
 
 type KitState<T extends WindowManagerState> = T;

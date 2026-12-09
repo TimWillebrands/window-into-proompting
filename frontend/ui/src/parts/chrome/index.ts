@@ -27,13 +27,26 @@ export { Tooltip } from './Tooltip/Tooltip';
 export { Tray, TrayButton } from './Tray/Tray';
 export { morph } from './transitions';
 export { useTitleBarAccessory, Window } from './Window/Window';
+export type {
+    DockAxis,
+    DockNode,
+    DockSide,
+    DockSplit,
+    DockTabs,
+} from './WindowManager/dock';
 export {
+    currentView,
+    type DockView,
     emptyDesktop,
+    isVisible,
     type ManagedWindow,
+    placeOf,
     type SnapEdge,
+    type TabGroup,
     type WindowAction,
     type WindowBounds,
     type WindowManagerState,
+    type WindowPlace,
     type WindowSize,
     windowActions,
     windowReducer,
