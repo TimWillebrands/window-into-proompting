@@ -12,15 +12,17 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import {
+    getGetPersonaIdBentQueryKey,
     getGetPersonaQueryKey,
     getGetWorldsPartyIdLivesQueryKey,
     useDeletePersonaId,
     usePutPersonaId,
 } from '#api/party-zone';
 import { personaWsStream } from '#lib/persona-ws-stream';
-import type { Persona } from '../../../api/model';
+import type { Bent, Persona } from '../../../api/model';
 import Portrait from '../../../components/Portrait';
 import { AURA_MAX, WORLD_ID } from '../../../lib/world';
+import BentSheet from './BentSheet';
 import Residence from './Residence';
 
 type PersonaGenerationDeltaData = { data: string };
@@ -54,6 +56,8 @@ export default function PersonaEditor({
     const [impulsivity, setImpulsivity] = useState(
         Number(persona.impulsivity ?? 0.5),
     );
+    const [bent, setBent] = useState<Bent>(persona.bent ?? 'Unset');
+    const [tack, setTack] = useState<Bent>(persona.tack ?? 'Unset');
     const [isGeneratingBio, setIsGeneratingBio] = useState(false);
     const [bioGenError, setBioGenError] = useState('');
     const abortRef = useRef<AbortController | null>(null);
@@ -69,6 +73,9 @@ export default function PersonaEditor({
                     }),
                     queryClient.invalidateQueries({
                         queryKey: getGetWorldsPartyIdLivesQueryKey(WORLD_ID),
+                    }),
+                    queryClient.invalidateQueries({
+                        queryKey: getGetPersonaIdBentQueryKey(persona.id ?? ''),
                     }),
                 ]);
                 onSaved?.();
@@ -141,6 +148,9 @@ export default function PersonaEditor({
                         aura: aura.trim() || null,
                         chattiness: Math.round(chattiness * 100) / 100,
                         impulsivity: Math.round(impulsivity * 100) / 100,
+                        bent,
+                        tack:
+                            bent === 'Unset' || tack === bent ? 'Unset' : tack,
                     },
                 });
             }}
@@ -203,6 +213,19 @@ export default function PersonaEditor({
                     help="How hard they commit once they start speaking."
                     value={impulsivity}
                     onChange={setImpulsivity}
+                />
+            </GroupBox>
+
+            <GroupBox title="Bent">
+                <BentSheet
+                    personaId={persona.id}
+                    name={name}
+                    bent={bent}
+                    tack={tack}
+                    onChange={(build) => {
+                        setBent(build.bent);
+                        setTack(build.tack);
+                    }}
                 />
             </GroupBox>
 

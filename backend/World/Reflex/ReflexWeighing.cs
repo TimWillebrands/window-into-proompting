@@ -3,7 +3,8 @@ using PartyTown.Services.SystemOne;
 namespace PartyTown.World.Reflex;
 
 public sealed record Sense(
-    string Name, string? Bio, string? Doing, string? Mood, double Load, double Battery, Bond Bond, IReadOnlyList<string> Between, string? Relation = null, string? Upshot = null);
+    string Name, string? Bio, string? Doing, string? Mood, double Load, double Battery, Bond Bond, IReadOnlyList<string> Between, string? Relation = null, string? Upshot = null,
+    string? Standpoint = null);
 
 public static class ReflexWeighing
 {
@@ -91,6 +92,7 @@ public static class ReflexWeighing
     public static string State(Percept p, Sense s)
     {
         var lines = new List<string> { $"{s.Name}.{(string.IsNullOrWhiteSpace(s.Bio) ? "" : $" {WorldStream.Clip(s.Bio, 240)}")}" };
+        if (!string.IsNullOrWhiteSpace(s.Standpoint)) lines.Add(Self.BentRules.State(s.Name, s.Standpoint));
         lines.Add($"What {s.Name} is doing right now: {(string.IsNullOrWhiteSpace(s.Doing) ? "nothing in particular" : s.Doing.TrimEnd('.'))}. {s.Name} is {Occupied(s.Load)}.");
         if (!string.IsNullOrWhiteSpace(s.Mood)) lines.Add($"Mood: {s.Mood}.");
         if (s.Battery < 0.35) lines.Add($"{s.Name} is worn out from talking to people today.");

@@ -31,7 +31,7 @@ public static class Gravity
 
     public static string State(
         string name, string? bio, Guid selfId, IReadOnlyList<ParticipantView> present, IReadOnlyList<ChatMessage> history,
-        ChatMessage? answering, string? intent, bool owed, bool inPerson)
+        ChatMessage? answering, string? intent, bool owed, bool inPerson, string? standpoint = null)
     {
         string Name(Guid id) => present.Where(p => p.Id == id).Select(p => p.Name).FirstOrDefault() ?? "Someone";
         var others = present.Where(p => p.Id != selfId).Select(p => p.Name).ToList();
@@ -45,6 +45,7 @@ public static class Gravity
         var sb = new StringBuilder();
         sb.AppendLine($"# {name}");
         sb.AppendLine(bio ?? "(no bio)");
+        if (!string.IsNullOrWhiteSpace(standpoint)) sb.AppendLine(BentRules.State(name, standpoint));
         sb.AppendLine();
         sb.AppendLine("# The conversation");
         sb.AppendLine($"{where}, with {(others.Count == 0 ? "nobody else" : string.Join(", ", others))}");

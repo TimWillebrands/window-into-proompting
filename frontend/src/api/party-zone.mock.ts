@@ -1,5 +1,7 @@
 import { fn } from 'storybook/test';
+import bentCatalogue from './bent-catalogue.mock.json';
 import type {
+    BentCatalogue,
     CduExchangeSummary,
     ChatGroupInfo,
     FreePersona,
@@ -11,7 +13,7 @@ import type {
     StanceRecord,
     WorldList,
 } from './model';
-import { StanceTargetKind } from './model';
+import { Bent, StanceTargetKind } from './model';
 
 export * from './party-zone';
 
@@ -403,6 +405,48 @@ export const mockStances: StanceRecord[] = [
 
 export const useGetPersona = fn(() =>
     queryResult({ data: mockPersonas, status: 200, headers: new Headers() }),
+);
+export const useGetPersonaBents = fn(() =>
+    queryResult({
+        data: bentCatalogue as BentCatalogue,
+        status: 200 as const,
+        headers: new Headers(),
+    }),
+);
+export const useGetPersonaIdBent = fn((id: string) =>
+    queryResult(
+        id === 'persona-2'
+            ? {
+                  data: {
+                      bent: Bent.Schizo,
+                      tack: Bent.Empath,
+                      standpoint:
+                          'Wessel watches the lobby from a little way off: who thinks what of him mostly passes him by, and a guest with an odd story lifts his whole night. He has taught himself to ask the night staff how they are, and it still takes him effort.',
+                      authored: true,
+                      read: true,
+                  },
+                  status: 200 as const,
+                  headers: new Headers(),
+              }
+            : id === 'persona-3'
+              ? {
+                    data: {
+                        bent: Bent.Autist,
+                        tack: Bent.Unset,
+                        standpoint:
+                            'Mirte is at ease when the timetable holds and she gets to go deep on signalling. A vague "we will see" wears on her, and she takes what people say at their word.',
+                        authored: false,
+                        read: true,
+                    },
+                    status: 200 as const,
+                    headers: new Headers(),
+                }
+              : {
+                    data: undefined,
+                    status: 404 as const,
+                    headers: new Headers(),
+                },
+    ),
 );
 export const useGetPartiesPartyIdMemoryParticipantsPersonaIdStances = fn(() =>
     queryResult({ data: mockStances, status: 200, headers: new Headers() }),

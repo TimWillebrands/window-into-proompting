@@ -34,15 +34,20 @@ public static class PersonaBrief
         "eighties, widowed, the world getting smaller",
     ];
 
-    public static string Compose(string seed, Random random, IReadOnlyList<string> places, IReadOnlyList<(string Name, string? Bio)> residents)
+    public static string Compose(string seed, Random random, IReadOnlyList<string> places, IReadOnlyList<(string Name, string? Bio)> residents,
+        IReadOnlyList<PartyTown.Model.Bent>? bents = null)
     {
+        var temperament = Temperaments[random.Next(Temperaments.Length)];
+        var stage = LifeStages[random.Next(LifeStages.Length)];
+        var (bent, tack) = PartyTown.World.Self.BentRules.Draw(random, bents ?? Array.Empty<PartyTown.Model.Bent>());
         var lines = new List<string>
         {
             $"Seed: {seed.Trim()}",
             string.Empty,
             "Draw (use unless the seed says otherwise):",
-            $"- Temperament: {Temperaments[random.Next(Temperaments.Length)]}",
-            $"- Life stage: {LifeStages[random.Next(LifeStages.Length)]}",
+            $"- Temperament: {temperament}",
+            $"- Life stage: {stage}",
+            PartyTown.World.Self.BentRules.Brief(bent, tack),
             string.Empty,
             $"This world: {World}",
         };

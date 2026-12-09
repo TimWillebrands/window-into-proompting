@@ -55,6 +55,7 @@ sets primitives (`--ui-p-*`) where the derivation gives its look and overrides s
 | `Meter` | A small inline level gauge (`role="meter"`, 0 to 1), toned or `diverging` from the middle (−1 to 1). A level, never a task's progress |
 | `Swatch` | A colour chip for a colour that is data, square or dot, with an optional ring |
 | `SwatchPicker` | A radio grid of colour swatches, with an optional "none" |
+| `AxisPad` | XP's Game Controllers test page as a picker: a sunken two-axis field with a caption at each end, round lamp buttons at set points, and an optional third axis as a strip beside it (`zAxis`, points with `z`). `first` and `second` light two points (numbered 1 and 2, an arrow from the first to the second), `marker` puts the crosshair and the strip's level where the whole thing lands, `onPick` says which point was pressed; what a press means is the app's. Fixed size; arrow keys move between points |
 | `Presence` | Online, away, busy or offline, as a dot or a Messenger buddy |
 | `UserPicture` | A framed user picture at a fixed size, with an optional presence badge |
 | `PictureStack` | A few user pictures overlapping, the first on top, with a `+n` for the rest (`max`, `size` 16, 24 or 32, a required `label` naming everyone). A group conversation's picture |

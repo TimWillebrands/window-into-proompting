@@ -70,19 +70,25 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
   - Own turns in a row are kept apart (`<later at>`), so a call never sees two of its own outputs run together.
   - Rest folds the oldest entries into a Gist; the per-World switch (`WorldClockState.Mind`) turns it all off.
   - Measure with `python3 tools/mind/measure.py` (feed snapshots) and read a Mind with the `get_mind` MCP tool.
+- **What gets to them** (ADR 0075): `backend/World/Self/Bent.cs` (`BentRules`, `BentPrompts`, `Bents`), read off the lived sheet in `LivedSheet.cs` (`EnsureBentAsync`). A Bent and a Tack reach a model only as a Standpoint: one or two sentences, no label.
+  - The Standpoint is a fact in the state of what weighs: `MomentAppraisal`, `ReflexWeighing.State`, `Gravity.State`, Initiative's `next` call, and a note per witness in `MemoryExtractor.RosterLine`. Never a bias on top of it, and no gain on mood or warmth.
+  - Never in a prompt that speaks or thinks as the Persona. Thoughts are shaped by what is in front of them: `Residue.cs` (the one line of a moment that stays, asked in the appraisal call, sampled, into the Mind as `stayed`, offered first to the next mull), and a Tack becomes one of their Intrinsic Skills (`BentRules.LearnedNote` in `SkillGrains.cs`).
+  - Numbers only for what a state can't carry, from `BentAxes`: `ChoiceTemperature`, `MullTemperature`, `SameAt`, `Wear`.
+  - Unknown means nothing: no Bent, no line, and every call weighs as before. Humans have none.
 - **Dampers**:
   - recall: `SalienceMath.Refractory`, `backend/World/Self/StaleRecall.cs`, `RecallVariety.cs`
   - options: Life's recent-app count, `Settling`, `Shifts.Damping`, `BoardApp.ThreadFatigue`
   - attention: `ReflexMath.Habit` / `Surprise`
   - speech: `backend/World/Self/VoiceWear.cs`, `UtteranceRhythm.cs` (length drawn from the other's line, its odds shifted by Gravity, `Gravity.cs`, ADR 0070), `SpeechCleanup.cs`
   - room: `ConversationThermostat.cs`
-  - mind: `Mulling.Same`, `Mulling.WindowAfter`, `MindState.Offered`
+  - mind: `Mulling.Same`, `Mulling.WindowAfter`, `MindState.Offered`, `Residue.Refractory`
 - **State**:
   - `SelfMath` in `backend/World/Self/PersonaSelfGrain.cs` (battery, valence, availability, threads)
   - `Bio` in `backend/World/Self/Reserves.cs` (fed, rested, Distress); what a Place gives back in `backend/World/Places/Sustenance.cs`
   - `Ties` in `PersonaTiesGrain.cs`
   - `Belonging` in `backend/World/Self/Belonging.cs` (warmth per Place on the Persona's side, Haunts, ADR 0065)
-  - `MomentAppraisal.cs`, `FollowThrough.cs`, `ChatAttention.cs`
+  - `MomentAppraisal.cs` (mood, warmth and what stays), `FollowThrough.cs`, `ChatAttention.cs`
+  - `Bents` in `backend/World/Self/Bent.cs` (Bent, Tack and Standpoint per Persona, kept by `LivedSheetGrain`)
   - rendered by `backend/Services/ResponsePipeline/LivedSelf.cs`
 - **Slow learning**:
   - `backend/Services/Memory/ConsolidationService.cs`, `StanceProjection.cs`
@@ -90,7 +96,7 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
   - `backend/World/Relations/`
 - **Bench**: `tools/bench/Probes/`:
   - `RoomSpeechProbes`, `ReflexProbes`, `RecallScenarioProbes`, `StanceProbes`, `GravityProbes`
-  - `BoardProbes`, `PlacesProbes`, `WorkProbes`, `BodyProbes`, `MindProbes`
+  - `BoardProbes`, `PlacesProbes`, `WorkProbes`, `BodyProbes`, `MindProbes`, `BentProbes`
 
 ## Building
 

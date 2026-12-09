@@ -31,6 +31,7 @@ public static class MindKinds
     public const string World = "world";
     public const string Body = "body";
     public const string Recalled = "recalled";
+    public const string Stayed = "stayed";
 
     public static bool Own(string kind) => kind is Thought or Mull or Stock or Aside or Said;
 }
@@ -210,6 +211,9 @@ public static class MindEntries
 
     public static MindEntry Recalled(Guid roomId, string snippet, string? privy, long ts)
         => new() { Kind = MindKinds.Recalled, RoomId = roomId, Text = snippet, Privy = privy, Ts = ts };
+
+    public static MindEntry Stayed(Guid roomId, string? where, string text, string? privy, long ts, string key)
+        => new() { Kind = MindKinds.Stayed, RoomId = roomId, Where = where, Text = text, Privy = privy, Ts = ts, Key = key };
 
     public static MindEntry Mull(string text, long ts) => new() { Kind = MindKinds.Mull, Text = text, Ts = ts };
 

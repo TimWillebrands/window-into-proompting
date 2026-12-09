@@ -11,6 +11,8 @@ public sealed record class CastMember
     [Id(5)] public double Chattiness { get; init; } = 0.5;
     [Id(6)] public double Impulsivity { get; init; } = 0.5;
     [Id(7)] public string? Aura { get; init; }
+    [Id(8)] public Bent Bent { get; init; }
+    [Id(9)] public Bent Tack { get; init; }
 
     public static CastMember Create(PartyParticipant link, Persona? persona)
     {
@@ -31,7 +33,9 @@ public sealed record class CastMember
             SystemPrompt = persona.SystemPrompt,
             Chattiness = persona.Chattiness,
             Impulsivity = persona.Impulsivity,
-            Aura = persona.Aura
+            Aura = persona.Aura,
+            Bent = persona.Bent,
+            Tack = persona.Tack
         };
     }
 

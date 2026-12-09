@@ -18,6 +18,8 @@ A Body runs on Reserves (ADR 0060): `backend/World/Self/Reserves.cs` is the math
 
 A Persona's first-person calls (the Life voicing, a spoken line, a mull) continue one Mind (ADR 0073): `backend/World/Mind/`. A private entry is `Privy` to its room; `Minds.PrivyAsync` decides, and unknown means private. How the cognition fits together is drawn in `.claude/skills/cog-sci-engineer/cognition.md`; keep it in step when a process changes.
 
+What gets to a Persona is their Bent, with a Tack on top (ADR 0075): `backend/World/Self/Bent.cs`. It reaches a model only as a Standpoint, a sentence with no label, in the state of what weighs for them; never in a prompt that speaks or thinks as them.
+
 Domain terminology and architecture overview: `CONTEXT.md`. Design decisions: `docs/adr/`.
 
 ## Running the app

@@ -579,7 +579,8 @@ public sealed class ResponsePipeline(
         var minding = MindOfAsync(chatGroupGrain, self.Id, chatGroupId);
         var livedSheet = LivedSheets.Lived(self.Id, self.SystemPrompt);
         var weighing = Gravity.WeighAsync(judge.For(self.Id), self.Name,
-            Gravity.State(self.Name, Gravity.Bio(self, livedSheet), self.Id, fullParticipants, history, answering, turnInstruction, owed, inPerson),
+            Gravity.State(self.Name, Gravity.Bio(self, livedSheet), self.Id, fullParticipants, history, answering, turnInstruction, owed, inPerson,
+                Bents.Standpoint(self.Id)),
             recalled.Select(r => r.Snippet).ToList(), logger, ct);
         var presence = await PresenceAsync(chatGroupGrain, self, fullParticipants, history);
         if (livedSheet is { } lived)
@@ -908,7 +909,7 @@ public sealed class ResponsePipeline(
         {
             var partyId = await chatGroupGrain.GetPartyIdAsync();
             var key = WorldKeys.Life(partyId, self.Id);
-            await grainFactory.GetGrain<IPersonaSelfGrain>(key).NoteSpokeAsync(self.Chattiness);
+            await grainFactory.GetGrain<IPersonaSelfGrain>(key).NoteSpokeAsync(self.Chattiness, BentRules.Wear(Bents.Axes(self.Id)));
             var spoke = history.TakeLast(10).Where(m => !string.IsNullOrWhiteSpace(m.Content)).Select(m => m.SenderId).ToHashSet();
             var others = present.Where(p => p.Id != self.Id && p.Driver != DriverKind.System && spoke.Contains(p.Id)).Select(p => p.Id).ToList();
             if (others.Count > 0)

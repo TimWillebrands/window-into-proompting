@@ -327,7 +327,7 @@ sequenceDiagram
     Life->>S1: AskAsync next, and what weighs on them
     S1-->>Life: option 0 rest, and p weighing
     Life->>Life: Mulling.Chance from ripeness squared, that p, anything new, drawn
-    Life->>LLM: CompleteAsync, the Mull View and a few things of their own that could come up
+    Life->>LLM: CompleteAsync, the Mull View and a few things of their own that could come up, a Residue first
     LLM-->>Life: a mull, or nothing
     alt a mull that goes somewhere
         Life->>Minds: NoteAsync mull
@@ -351,7 +351,8 @@ Code: `backend/World/PersonaLifeGrain.cs` (`MullAsync`), `backend/World/Mind/Mul
 ### 9. A conversation going quiet becomes memory
 
 How does a lull in a Room become an Event with Recollections, and later Stances? System One gates and appraises; the
-LLM extracts and consolidates.
+LLM extracts and consolidates. The appraisal reads each Persona's Standpoint (ADR 0075) and also asks which one line,
+if any, stays with them: that Residue goes into their Mind.
 
 ```mermaid
 sequenceDiagram
@@ -363,6 +364,7 @@ sequenceDiagram
     participant LLM as LLM, Thoughts tier
     participant Con as ConsolidationService
     participant Places as PlacesGrain
+    participant Minds as Minds
 
     Clock->>Lull: PulseAsync, CaptureLullsAsync, SweepAsync
     Lull->>Room: GetRecentMessagesAsync
@@ -370,9 +372,11 @@ sequenceDiagram
     Lull->>S1: AskAsync memorable, kept from 0.35
     Lull->>Mem: CaptureAsync, anchored on the most answered line
     Mem->>LLM: ExtractEventAsync, the Event and its Concepts
-    Mem->>LLM: ExtractRecollectionsAsync, one per Persona who heard it
+    Mem->>LLM: ExtractRecollectionsAsync, one per Persona who heard it, each with what gets to them
     Mem->>Mem: writes Event, Concepts and Recollections to the graph
-    Mem-)S1: MomentAppraisal.AppraiseAsync, mood and warmth
+    Mem-)S1: MomentAppraisal.AppraiseAsync, Standpoints in the state, mood, warmth and which line stays
+    S1-->>Mem: valence, warmth, and per Persona a line or none
+    Mem-)Minds: NoteAsync stayed, sampled, none for 90 minutes after one, Privy to a room with a human
     Mem-)Con: TriggerGaugedRuns, when recollection weight reaches 3
     Lull->>Clock: RecordAsync, a moment became a memory
     Note over Places: later, in rest
@@ -383,7 +387,7 @@ sequenceDiagram
     Con->>Con: AppendStanceAsync, MarkConsolidatedAsync
 ```
 
-Code: `backend/World/LullCaptureGrain.cs`, `backend/World/WorldServices.cs` (`WorldMemory`), `backend/Services/Memory/ConsolidationService.cs`
+Code: `backend/World/LullCaptureGrain.cs`, `backend/World/WorldServices.cs` (`WorldMemory`), `backend/World/Self/MomentAppraisal.cs`, `backend/World/Self/Residue.cs`, `backend/World/Self/Bent.cs`, `backend/Services/Memory/ConsolidationService.cs`, `docs/adr/0075-bent.md`
 
 ## Interface diagram
 
@@ -467,6 +471,8 @@ classDiagram
     ResponsePipeline --> ISystemOneJudge : Gravity
     ResponsePipeline --> Minds : ReadAsync, PrivyAsync, NoteAsync
     ResponsePipeline ..> WorldMemory : Recall through the same PersonaRecall
+    WorldMemory --> ISystemOneJudge : MomentAppraisal, mood, warmth, what stays
+    WorldMemory --> Minds : NoteAsync stayed
     PersonaReflexGrain --> ISystemOneJudge : Reflex
     PersonaReflexGrain --> ResponsePipeline : InitiateAsync, ack and get back
     PersonaReflexGrain --> WorldClockGrain : RemindAsync
@@ -488,3 +494,21 @@ Code: `backend/World/PersonaLifeGrain.cs`, `backend/Services/ResponsePipeline/Re
 | Capture | days, forward | What is worth remembering at all? | 9 |
 | Taking stock | hours, backward, own deeds | What does what I've been doing add up to, and is it working? | 2 |
 | Mulling | minutes to hours, stimulus-free, inward | Nothing asks anything of me: where does my mind go? | 1, 2, 8 |
+
+## What gets to them: the Standpoint
+
+Not a ninth instance: a fact about the Persona that the instances above read (ADR 0075). A Bent, and a Tack on top of
+it, is authored or read off the lived sheet; it reaches a model only as a Standpoint, one or two sentences with no
+label in them.
+
+| Where | How it gets there | In diagrams |
+| --- | --- | --- |
+| Appraisal of a moment | a line per Persona at the top of the state; also asks what stays (Residue) | 9 |
+| Reflex | a line after the bio in `ReflexWeighing.State` | 3, 5 |
+| Gravity | a line after the bio in `Gravity.State` | 3, 5 |
+| Initiative | a line after the identity in the `next` call's state; focus moves its sampling temperature | 2, 6 |
+| Capture | a note per witness in the extractor's roster | 9 |
+| Mulling | never the Standpoint: a Residue is offered first; focus moves its temperature and what counts as a repeat | 8 |
+| The voice | never the Standpoint: a Tack becomes one of their Intrinsic Skills | 5, 7 |
+
+Code: `backend/World/Self/Bent.cs` (`BentRules`, `BentPrompts`, `Bents`), `backend/World/Self/LivedSheet.cs` (`EnsureBentAsync`), `backend/World/Self/Residue.cs`, `docs/adr/0075-bent.md`

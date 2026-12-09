@@ -30,6 +30,7 @@ import type {
     AppendStanceRequest,
     AppendStanceResponse,
     ArrangeRequest,
+    BentCatalogue,
     BoardRespectRequest,
     BoardThread,
     BookSessionRequest,
@@ -92,6 +93,7 @@ import type {
     PartyDetails,
     PartyInfo,
     Persona,
+    PersonaBent,
     PersonaRoute,
     Place,
     PlaceAccessRequest,
@@ -14012,6 +14014,634 @@ export const useDeletePersonaId = <TError = unknown, TContext = unknown>(
 > => {
     return useMutation(getDeletePersonaIdMutationOptions(options), queryClient);
 };
+
+export type getPersonaBentsResponse200TextPlain = {
+    data: BentCatalogue;
+    status: 200;
+};
+
+export type getPersonaBentsResponse200ApplicationJson = {
+    data: BentCatalogue;
+    status: 200;
+};
+
+export type getPersonaBentsResponse200TextJson = {
+    data: BentCatalogue;
+    status: 200;
+};
+
+export type getPersonaBentsResponseSuccess = (
+    | getPersonaBentsResponse200TextPlain
+    | getPersonaBentsResponse200ApplicationJson
+    | getPersonaBentsResponse200TextJson
+) & {
+    headers: Headers;
+};
+
+export type getPersonaBentsResponse = getPersonaBentsResponseSuccess;
+
+export const getGetPersonaBentsUrl = () => {
+    return `/api/Persona/bents`;
+};
+
+export const getPersonaBents = async (
+    options?: RequestInit,
+): Promise<getPersonaBentsResponse> => {
+    return customFetch<getPersonaBentsResponse>(getGetPersonaBentsUrl(), {
+        ...options,
+        method: 'GET',
+    });
+};
+
+export const getGetPersonaBentsQueryKey = () => {
+    return [`/api/Persona/bents`] as const;
+};
+
+export const getGetPersonaBentsQueryOptions = <
+    TData = Awaited<ReturnType<typeof getPersonaBents>>,
+    TError = unknown,
+>(options?: {
+    query?: Partial<
+        UseQueryOptions<
+            Awaited<ReturnType<typeof getPersonaBents>>,
+            TError,
+            TData
+        >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+}) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey = queryOptions?.queryKey ?? getGetPersonaBentsQueryKey();
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getPersonaBents>>
+    > = ({ signal }) => getPersonaBents({ signal, ...requestOptions });
+
+    return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+        Awaited<ReturnType<typeof getPersonaBents>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPersonaBentsQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getPersonaBents>>
+>;
+export type GetPersonaBentsQueryError = unknown;
+
+export function useGetPersonaBents<
+    TData = Awaited<ReturnType<typeof getPersonaBents>>,
+    TError = unknown,
+>(
+    options: {
+        query: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaBents>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                DefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof getPersonaBents>>,
+                    TError,
+                    Awaited<ReturnType<typeof getPersonaBents>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaBents<
+    TData = Awaited<ReturnType<typeof getPersonaBents>>,
+    TError = unknown,
+>(
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaBents>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                UndefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof getPersonaBents>>,
+                    TError,
+                    Awaited<ReturnType<typeof getPersonaBents>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaBents<
+    TData = Awaited<ReturnType<typeof getPersonaBents>>,
+    TError = unknown,
+>(
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaBents>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetPersonaBents<
+    TData = Awaited<ReturnType<typeof getPersonaBents>>,
+    TError = unknown,
+>(
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaBents>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetPersonaBentsQueryOptions(options);
+
+    const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+        TData,
+        TError
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetPersonaBentsSuspenseQueryOptions = <
+    TData = Awaited<ReturnType<typeof getPersonaBents>>,
+    TError = unknown,
+>(options?: {
+    query?: Partial<
+        UseSuspenseQueryOptions<
+            Awaited<ReturnType<typeof getPersonaBents>>,
+            TError,
+            TData
+        >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+}) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey = queryOptions?.queryKey ?? getGetPersonaBentsQueryKey();
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getPersonaBents>>
+    > = ({ signal }) => getPersonaBents({ signal, ...requestOptions });
+
+    return { queryKey, queryFn, ...queryOptions } as UseSuspenseQueryOptions<
+        Awaited<ReturnType<typeof getPersonaBents>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPersonaBentsSuspenseQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getPersonaBents>>
+>;
+export type GetPersonaBentsSuspenseQueryError = unknown;
+
+export function useGetPersonaBentsSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaBents>>,
+    TError = unknown,
+>(
+    options: {
+        query: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaBents>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaBentsSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaBents>>,
+    TError = unknown,
+>(
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaBents>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaBentsSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaBents>>,
+    TError = unknown,
+>(
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaBents>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetPersonaBentsSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaBents>>,
+    TError = unknown,
+>(
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaBents>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetPersonaBentsSuspenseQueryOptions(options);
+
+    const query = useSuspenseQuery(
+        queryOptions,
+        queryClient,
+    ) as UseSuspenseQueryResult<TData, TError> & {
+        queryKey: DataTag<QueryKey, TData, TError>;
+    };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export type getPersonaIdBentResponse200TextPlain = {
+    data: PersonaBent;
+    status: 200;
+};
+
+export type getPersonaIdBentResponse200ApplicationJson = {
+    data: PersonaBent;
+    status: 200;
+};
+
+export type getPersonaIdBentResponse200TextJson = {
+    data: PersonaBent;
+    status: 200;
+};
+
+export type getPersonaIdBentResponse404TextPlain = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getPersonaIdBentResponse404ApplicationJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getPersonaIdBentResponse404TextJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getPersonaIdBentResponseSuccess = (
+    | getPersonaIdBentResponse200TextPlain
+    | getPersonaIdBentResponse200ApplicationJson
+    | getPersonaIdBentResponse200TextJson
+) & {
+    headers: Headers;
+};
+export type getPersonaIdBentResponseError = (
+    | getPersonaIdBentResponse404TextPlain
+    | getPersonaIdBentResponse404ApplicationJson
+    | getPersonaIdBentResponse404TextJson
+) & {
+    headers: Headers;
+};
+
+export type getPersonaIdBentResponse =
+    | getPersonaIdBentResponseSuccess
+    | getPersonaIdBentResponseError;
+
+export const getGetPersonaIdBentUrl = (id: string) => {
+    return `/api/Persona/${id}/bent`;
+};
+
+export const getPersonaIdBent = async (
+    id: string,
+    options?: RequestInit,
+): Promise<getPersonaIdBentResponse> => {
+    return customFetch<getPersonaIdBentResponse>(getGetPersonaIdBentUrl(id), {
+        ...options,
+        method: 'GET',
+    });
+};
+
+export const getGetPersonaIdBentQueryKey = (id: string) => {
+    return [`/api/Persona/${id}/bent`] as const;
+};
+
+export const getGetPersonaIdBentQueryOptions = <
+    TData = Awaited<ReturnType<typeof getPersonaIdBent>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdBent>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey = queryOptions?.queryKey ?? getGetPersonaIdBentQueryKey(id);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getPersonaIdBent>>
+    > = ({ signal }) => getPersonaIdBent(id, { signal, ...requestOptions });
+
+    return {
+        queryKey,
+        queryFn,
+        enabled: !!id,
+        ...queryOptions,
+    } as UseQueryOptions<
+        Awaited<ReturnType<typeof getPersonaIdBent>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPersonaIdBentQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getPersonaIdBent>>
+>;
+export type GetPersonaIdBentQueryError = ProblemDetails;
+
+export function useGetPersonaIdBent<
+    TData = Awaited<ReturnType<typeof getPersonaIdBent>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options: {
+        query: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdBent>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                DefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof getPersonaIdBent>>,
+                    TError,
+                    Awaited<ReturnType<typeof getPersonaIdBent>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaIdBent<
+    TData = Awaited<ReturnType<typeof getPersonaIdBent>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdBent>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                UndefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof getPersonaIdBent>>,
+                    TError,
+                    Awaited<ReturnType<typeof getPersonaIdBent>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaIdBent<
+    TData = Awaited<ReturnType<typeof getPersonaIdBent>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdBent>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetPersonaIdBent<
+    TData = Awaited<ReturnType<typeof getPersonaIdBent>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdBent>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetPersonaIdBentQueryOptions(id, options);
+
+    const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+        TData,
+        TError
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetPersonaIdBentSuspenseQueryOptions = <
+    TData = Awaited<ReturnType<typeof getPersonaIdBent>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdBent>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey = queryOptions?.queryKey ?? getGetPersonaIdBentQueryKey(id);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getPersonaIdBent>>
+    > = ({ signal }) => getPersonaIdBent(id, { signal, ...requestOptions });
+
+    return { queryKey, queryFn, ...queryOptions } as UseSuspenseQueryOptions<
+        Awaited<ReturnType<typeof getPersonaIdBent>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPersonaIdBentSuspenseQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getPersonaIdBent>>
+>;
+export type GetPersonaIdBentSuspenseQueryError = ProblemDetails;
+
+export function useGetPersonaIdBentSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaIdBent>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options: {
+        query: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdBent>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaIdBentSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaIdBent>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdBent>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaIdBentSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaIdBent>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdBent>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetPersonaIdBentSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaIdBent>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdBent>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetPersonaIdBentSuspenseQueryOptions(id, options);
+
+    const query = useSuspenseQuery(
+        queryOptions,
+        queryClient,
+    ) as UseSuspenseQueryResult<TData, TError> & {
+        queryKey: DataTag<QueryKey, TData, TError>;
+    };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
 
 export type getPersonaWsResponse200 = {
     data: void;

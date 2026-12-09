@@ -4,6 +4,7 @@
  * backend | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { Bent } from './bent';
 
 export interface Persona {
     systemPrompt?: string;
@@ -15,6 +16,8 @@ export interface Persona {
     impulsivity?: number | string;
     /** @nullable */
     aura?: string | null;
+    bent?: Bent;
+    tack?: Bent;
     id?: string;
     name?: string;
 }

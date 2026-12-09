@@ -64,7 +64,13 @@ public static class Mulling
             ? new MullOffer($"lived:{Norm(happened)}", Line($"What happened in your own life {WorldStream.Ago(self.OwnAt, now)}: {happened}"))
             : null;
 
-        var order = new[] { preoccupation, own, upshot, threads.ElementAtOrDefault(0), threads.ElementAtOrDefault(1) };
+        var stayed = mind.Entries
+            .Where(e => e.Kind == MindKinds.Stayed && e.Privy is null && MindRules.Recent(e, now) && !string.IsNullOrWhiteSpace(e.Text))
+            .OrderByDescending(e => e.Ts)
+            .Select(e => new MullOffer($"stayed:{Norm(e.Text)}", Line(e.Text)))
+            .FirstOrDefault(Open);
+
+        var order = new[] { stayed, preoccupation, own, upshot, threads.ElementAtOrDefault(0), threads.ElementAtOrDefault(1) };
         return order.OfType<MullOffer>().Where(Open).DistinctBy(o => o.Key).Take(MaxOffers).ToList();
     }
 
@@ -108,6 +114,6 @@ What follows is your own day as you have been living it, in order: what happened
         => mind.Entries.Where(e => e.Kind == MindKinds.Mull && !string.IsNullOrWhiteSpace(e.Text))
             .OrderByDescending(e => e.Ts).Take(Recent).Select(e => e.Text).ToList();
 
-    public static bool Same(string mull, IEnumerable<string> earlier)
-        => earlier.Take(Recent).Any(e => TakingStock.Overlap(mull, e) >= SameAt);
+    public static bool Same(string mull, IEnumerable<string> earlier, double sameAt = SameAt)
+        => earlier.Take(Recent).Any(e => TakingStock.Overlap(mull, e) >= sameAt);
 }

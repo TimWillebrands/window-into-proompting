@@ -194,7 +194,7 @@ public sealed class PersonaLifeGrain(
             sb.AppendLine($"{i + 1}. {Read(options[i])}");
         sb.AppendLine($"0. {rest}");
 
-        var state = $"{WorldLlm.Identity(self)}\n\n{sb}";
+        var state = $"{WorldLlm.Identity(self)}{(BentRules.State(self.Name, Bents.Of(self)) is { } standpoint ? $"\n\n{standpoint}" : string.Empty)}\n\n{sb}";
         var optionMap = Enumerable.Range(0, options.Count + 1).ToDictionary(
             i => i.ToString(CultureInfo.InvariantCulture),
             i => (string?)(i == 0 ? rest : Read(options[i - 1])));
@@ -234,7 +234,7 @@ public sealed class PersonaLifeGrain(
                 return (stocked, false);
         }
         answers.Damp("next", key => int.TryParse(key, out var i) && i >= 1 && i <= options.Count ? Left(options[i - 1]) : 1);
-        var choice = int.TryParse(answers.SampleChoice("next", ChoiceTemperature), out var c) ? c : 0;
+        var choice = int.TryParse(answers.SampleChoice("next", BentRules.ChoiceTemperature(ChoiceTemperature, Bents.Axes(self))), out var c) ? c : 0;
         if (choice < 1 || choice > options.Count)
         {
             if (mayMull && mind is not null && await MullAsync(partyId, self, mind, answers, mine,
@@ -380,6 +380,7 @@ public sealed class PersonaLifeGrain(
         SelfState? mine, string? where, DateTimeOffset now, CancellationToken ct)
     {
         if (minds is null) return null;
+        var bent = Bents.Axes(self);
         var weighing = answers.Nouls.TryGetValue(Mulling.Key, out var w) ? w : Mulling.NoView;
         var ripe = Mulling.Ripeness(mind, now);
         var fresh = Mulling.Fresh(mind);
@@ -399,7 +400,8 @@ public sealed class PersonaLifeGrain(
                 using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 budget.CancelAfter(Mulling.Budget);
                 text = Mulling.Read(await llm.For(self.Id).CompleteAsync(JobComplexity.CharacterThoughts,
-                    Mulling.Brief(WorldLlm.Identity(self)), MindView.Mull(mind, now), Mulling.Ask(now, where, offers), budget.Token, Mulling.Temperature));
+                    Mulling.Brief(WorldLlm.Identity(self)), MindView.Mull(mind, now), Mulling.Ask(now, where, offers), budget.Token,
+                    BentRules.MullTemperature(Mulling.Temperature, bent)));
             }
             catch (Exception ex)
             {
@@ -407,7 +409,7 @@ public sealed class PersonaLifeGrain(
                 if (ct.IsCancellationRequested) return null;
             }
             var at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            if (text is null || Mulling.Same(text, Mulling.Earlier(mind)))
+            if (text is null || Mulling.Same(text, Mulling.Earlier(mind), BentRules.SameAt(Mulling.SameAt, bent)))
             {
                 logger.LogInformation("Mull {Persona}: {Outcome}", self.Name, text is null ? "came to nothing" : $"went over the same again ({text})");
                 await minds.MulledAsync(partyId, self.Id, at, true, offered);

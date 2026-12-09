@@ -3419,6 +3419,95 @@
         }
       }
     },
+    "/Persona/bents": {
+      "get": {
+        "tags": [
+          "Persona"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BentCatalogue"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BentCatalogue"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BentCatalogue"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/Persona/{id}/bent": {
+      "get": {
+        "tags": [
+          "Persona"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonaBent"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonaBent"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonaBent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/Persona/ws": {
       "get": {
         "tags": [
@@ -8950,6 +9039,177 @@
           }
         }
       },
+      "Bent": {
+        "enum": [
+          "Unset",
+          "Normie",
+          "Empath",
+          "Psycho",
+          "Schizo",
+          "Narcissist",
+          "Autist"
+        ]
+      },
+      "BentBuild": {
+        "required": [
+          "bent",
+          "tack",
+          "grade",
+          "note",
+          "learned",
+          "regard",
+          "feeling",
+          "focus",
+          "stamina",
+          "workable"
+        ],
+        "type": "object",
+        "properties": {
+          "bent": {
+            "$ref": "#/components/schemas/Bent"
+          },
+          "tack": {
+            "$ref": "#/components/schemas/Bent"
+          },
+          "grade": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "learned": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "regard": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "feeling": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "focus": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "stamina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "workable": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "BentCatalogue": {
+        "required": [
+          "bents",
+          "builds",
+          "noTack"
+        ],
+        "type": "object",
+        "properties": {
+          "bents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BentKind"
+            }
+          },
+          "builds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BentBuild"
+            }
+          },
+          "noTack": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "BentKind": {
+        "required": [
+          "bent",
+          "lean",
+          "role",
+          "regard",
+          "feeling",
+          "focus",
+          "often"
+        ],
+        "type": "object",
+        "properties": {
+          "bent": {
+            "$ref": "#/components/schemas/Bent"
+          },
+          "lean": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "regard": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "feeling": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "focus": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "often": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "BoardReply": {
         "type": "object",
         "properties": {
@@ -12172,12 +12432,48 @@
               "string"
             ]
           },
+          "bent": {
+            "$ref": "#/components/schemas/Bent"
+          },
+          "tack": {
+            "$ref": "#/components/schemas/Bent"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "PersonaBent": {
+        "required": [
+          "bent",
+          "tack",
+          "standpoint",
+          "authored",
+          "read"
+        ],
+        "type": "object",
+        "properties": {
+          "bent": {
+            "$ref": "#/components/schemas/Bent"
+          },
+          "tack": {
+            "$ref": "#/components/schemas/Bent"
+          },
+          "standpoint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authored": {
+            "type": "boolean"
+          },
+          "read": {
+            "type": "boolean"
           }
         }
       },

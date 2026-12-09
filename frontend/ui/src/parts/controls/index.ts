@@ -1,3 +1,10 @@
+export type {
+    AxisPadAxis,
+    AxisPadMarker,
+    AxisPadPoint,
+    AxisPadProps,
+} from './AxisPad/AxisPad';
+export { AxisPad } from './AxisPad/AxisPad';
 export { CheckBox } from './CheckBox/CheckBox';
 export { ComboBox } from './ComboBox/ComboBox';
 export { CommandButton } from './CommandButton/CommandButton';

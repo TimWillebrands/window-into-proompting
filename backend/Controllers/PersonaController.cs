@@ -19,6 +19,22 @@ namespace PartyTown.Controllers;
 
 internal sealed record GeneratedPersona(string Name, string SystemPrompt, string Bio, double? Chattiness, double? Impulsivity);
 
+public sealed record PersonaBent(Bent Bent, Bent Tack, string? Standpoint, bool Authored, bool Read)
+{
+    public static async Task<PersonaBent> OfAsync(IGrainFactory grains, Persona persona)
+    {
+        var tack = persona.Tack == persona.Bent ? Bent.Unset : persona.Tack;
+        var kept = await grains.GetGrain<World.Self.ILivedSheetGrain>(persona.Id).GetBentAsync();
+        if (persona.Bent != Bent.Unset)
+            return kept is { } own && own.Bent == persona.Bent && own.Tack == tack
+                ? new PersonaBent(persona.Bent, tack, own.Standpoint, true, true)
+                : new PersonaBent(persona.Bent, tack, World.Self.BentRules.Standpoint(persona.Name, persona.Bent, tack), true, false);
+        return kept is null || kept.Authored
+            ? new PersonaBent(Bent.Unset, Bent.Unset, null, false, false)
+            : new PersonaBent(kept.Bent, kept.Tack, kept.Standpoint, false, true);
+    }
+}
+
 public sealed record GenerateBioRequest
 {
     public required string SystemPrompt { get; init; }
@@ -153,6 +169,22 @@ public class PersonaController(
         return isNew
             ? CreatedAtAction(nameof(GetById), new { id = updated.Id }, updated)
             : AcceptedAtAction(nameof(GetById), new { id = updated.Id }, updated);
+    }
+
+    [AllowAnonymous]
+    [HttpGet("bents")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult<World.Self.BentCatalogue> GetBents() => Ok(World.Self.BentBuilds.Catalogue);
+
+    [AllowAnonymous]
+    [HttpGet("{id:guid}/bent")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PersonaBent>> GetBent(Guid id)
+    {
+        var persona = (await grains.GetGrain<IPersonaRootGrain>(Guid.Empty).GetAll()).FirstOrDefault(p => p.Id == id);
+        if (persona is null) return NotFound();
+        return Ok(await PersonaBent.OfAsync(grains, persona));
     }
 
     [Authorize(Policy = ClerkAuth.AdminPolicy)]
@@ -360,7 +392,8 @@ public class PersonaController(
         var places = (await grains.GetGrain<IPlacesGrain>(world).GetSnapshotAsync()).Places
             .Where(p => p.Kind == PlaceKinds.Public && !p.Private).Select(p => p.Name).ToList();
         var residents = cast.Where(c => c.Id != Narrator.PersonaId).Select(c => (c.Name, c.Bio)).ToList();
-        return PersonaBrief.Compose(seed, Random.Shared, places, residents);
+        var bents = cast.Select(c => World.Self.Bents.Of(c)?.Bent ?? Bent.Unset).ToList();
+        return PersonaBrief.Compose(seed, Random.Shared, places, residents, bents);
     }
 
     internal static GeneratedPersona ParseGeneratedPersona(string raw)
