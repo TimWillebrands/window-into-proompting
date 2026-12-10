@@ -12,6 +12,7 @@ import NotificationTray from '../components/desktop/notifications/NotificationTr
 import StartMenu from '../components/desktop/StartMenu';
 import WelcomeScreen from '../components/desktop/WelcomeScreen';
 import { DesktopProvider, useDesktopStore } from '../lib/desktop-context';
+import { GapSwitcher } from '../lib/time-gaps.prototype';
 import { desktopPrograms, PROGRAMS } from '../lib/window-presets';
 import {
     useCanOpen,
@@ -117,6 +118,7 @@ export default function DesktopExperience() {
                 <DesktopProvider>
                     <DesktopWindowLayer />
                     <WorldRealtimeBridge key={playerId ?? 'visitor'} />
+                    <GapSwitcher />
                 </DesktopProvider>
             </section>
         );

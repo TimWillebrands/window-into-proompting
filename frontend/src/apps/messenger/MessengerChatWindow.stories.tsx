@@ -13,7 +13,13 @@ import {
 } from '../../components/chat/story-seed';
 import StoryWindow from '../../components/desktop/StoryWindow';
 import type { RealtimeChatMessage } from '../../lib/realtime-store';
+import type { GapVariant } from '../../lib/time-gaps.prototype';
+import {
+    gappyTranscript,
+    showVariant,
+} from '../../lib/time-gaps.prototype.stories-data';
 import MessengerChatWindow from './MessengerChatWindow';
+import { useMessengerSeen } from './msn-ui';
 
 const at = Date.now() - 600_000;
 
@@ -159,3 +165,28 @@ export const InviteFromDmNoir: Story = {
 };
 
 export const InviteToGroup: Story = { ...Group, play: openInvite };
+
+const gaps = (variant: GapVariant): Story => ({
+    beforeEach: () => {
+        const { messages, seenAt } = gappyTranscript(
+            'dm-ada',
+            STORY_PLAYER,
+            'persona-ada',
+        );
+        mock(useChatGroupMessages, messages);
+        mock(useChatGroupGenerationState, []);
+        useMessengerSeen.setState({ seen: { 'dm-ada': seenAt } });
+        showVariant(variant);
+        return () => showVariant('off');
+    },
+});
+
+export const GapsOff: Story = gaps('off');
+export const GapsDividers: Story = gaps('dividers');
+export const GapsBreathing: Story = gaps('breathing');
+export const GapsSince: Story = gaps('since');
+export const GapsEpisodes: Story = gaps('episodes');
+export const GapsDividersNoir: Story = {
+    ...gaps('dividers'),
+    globals: { scheme: 'noir' },
+};

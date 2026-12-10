@@ -5,6 +5,7 @@ export type {
 } from './BuddyList/BuddyList';
 export { BuddyList } from './BuddyList/BuddyList';
 export { CategoryItem, CategoryView } from './CategoryView/CategoryView';
+export { ChatGap } from './ChatGap/ChatGap';
 export { ChatLog } from './ChatLog/ChatLog';
 export { ChatMessage } from './ChatMessage/ChatMessage';
 export type { ConsoleTone } from './Console/Console';

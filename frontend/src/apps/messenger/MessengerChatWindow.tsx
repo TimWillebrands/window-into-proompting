@@ -39,6 +39,7 @@ import {
     typingState,
     typists,
 } from '../../lib/room-conversation';
+import { Timeline } from '../../lib/time-gaps.prototype';
 import { useRoomConversation } from '../../lib/use-room-conversation';
 import {
     notifyOnRefusal,
@@ -204,6 +205,9 @@ function Conversation({
         .find((m) => !isMine(m) && m.sendAt)?.sendAt;
 
     const markSeen = useMessengerSeen((s) => s.markSeen);
+    const [seenAt] = useState(
+        () => useMessengerSeen.getState().seen[chatGroupId],
+    );
     const minimised = useWindowMinimised();
     const lastSendAt = messages[messages.length - 1]?.sendAt ?? 0;
     // biome-ignore lint/correctness/useExhaustiveDependencies: re-mark when a message lands, a stream ends or the window comes back
@@ -538,26 +542,36 @@ function Conversation({
                                         : `Say hi to ${withName}!`}
                                 </Text>
                             )}
-                            {messages.map((m, i) => {
-                                const prev = messages[i - 1];
-                                const showName =
-                                    !prev ||
-                                    prev.senderId !== m.senderId ||
-                                    prev.kind === 'emote' ||
-                                    m.kind === 'emote';
-                                return (
-                                    <MessageLine
-                                        key={m.messageId}
-                                        message={m}
-                                        name={nameOf(m)}
-                                        mine={isMine(m)}
-                                        showName={showName}
-                                        streaming={activeIds.includes(
-                                            m.messageId,
-                                        )}
-                                    />
-                                );
-                            })}
+                            <Timeline
+                                items={messages}
+                                at={(m) => m.sendAt}
+                                keyOf={(m) => m.messageId}
+                                who={nameOf}
+                                gist={(m) => m.content ?? ''}
+                                seenAt={seenAt}
+                                render={(m, beat, i) => {
+                                    const prev = messages[i - 1];
+                                    const showName =
+                                        !prev ||
+                                        beat.broke ||
+                                        prev.senderId !== m.senderId ||
+                                        prev.kind === 'emote' ||
+                                        m.kind === 'emote';
+                                    return (
+                                        <MessageLine
+                                            message={m}
+                                            name={nameOf(m)}
+                                            mine={isMine(m)}
+                                            showName={showName}
+                                            time={beat.time}
+                                            title={beat.title}
+                                            streaming={activeIds.includes(
+                                                m.messageId,
+                                            )}
+                                        />
+                                    );
+                                }}
+                            />
                         </ChatLog>
                         {composer}
                     </Stack>
@@ -584,17 +598,23 @@ function MessageLine({
     mine,
     showName,
     streaming,
+    time,
+    title,
 }: {
     message: RealtimeChatMessage;
     name: string;
     mine: boolean;
     showName: boolean;
     streaming: boolean;
+    time?: string;
+    title?: string;
 }) {
     if (message.kind === 'emote') {
         return (
             <ChatMessage layout="transcript" kind="emote" sender={`* ${name}`}>
-                <MsnText text={message.content ?? ''} />
+                <span title={title}>
+                    <MsnText text={message.content ?? ''} />
+                </span>
             </ChatMessage>
         );
     }
@@ -605,11 +625,16 @@ function MessageLine({
             layout="transcript"
             sender={`${name} says:`}
             own={mine}
+            time={time}
             continued={!showName}
             live={streaming && !failed}
             error={failed ? `${name} couldn't reply right now.` : undefined}
         >
-            {failed ? null : <MsnText text={message.content ?? ''} />}
+            {failed ? null : (
+                <span title={title}>
+                    <MsnText text={message.content ?? ''} />
+                </span>
+            )}
         </ChatMessage>
     );
 }

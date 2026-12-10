@@ -9,10 +9,16 @@ import {
     getGetWorldsPartyIdPlacesSituationParticipantIdQueryKey,
     getGetWorldsPartyIdSelvesQueryKey,
 } from '#api/party-zone';
+import { useChatGroupMessages } from '#lib/realtime-store';
 import type { Body } from '../../api/model/body';
 import type { FurniView } from '../../api/model/furniView';
 import type { Place } from '../../api/model/place';
 import StoryWindow from '../../components/desktop/StoryWindow';
+import type { GapVariant } from '../../lib/time-gaps.prototype';
+import {
+    gappyTranscript,
+    showVariant,
+} from '../../lib/time-gaps.prototype.stories-data';
 import { usePlayerSession, WORLD_ID } from '../../lib/world';
 import PlacesApp from './PlacesApp';
 
@@ -358,3 +364,26 @@ export const Arranging: Story = {
         arrange?.click();
     },
 };
+
+const gaps = (variant: GapVariant): Story => ({
+    beforeEach: () => {
+        const { messages, seenAt } = gappyTranscript('cg-1', ME, 'bo', 'cy');
+        (
+            useChatGroupMessages as unknown as {
+                mockReturnValue: (v: unknown) => void;
+            }
+        ).mockReturnValue(messages);
+        window.localStorage.setItem(
+            'places-seen.prototype',
+            JSON.stringify({ 'cg-1': seenAt }),
+        );
+        showVariant(variant);
+        return () => showVariant('off');
+    },
+});
+
+export const GapsOff: Story = gaps('off');
+export const GapsDividers: Story = gaps('dividers');
+export const GapsBreathing: Story = gaps('breathing');
+export const GapsSince: Story = gaps('since');
+export const GapsEpisodes: Story = gaps('episodes');

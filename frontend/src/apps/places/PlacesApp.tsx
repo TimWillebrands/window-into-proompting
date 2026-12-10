@@ -58,6 +58,7 @@ import type { Body } from '../../api/model/body';
 import type { FurniView } from '../../api/model/furniView';
 import type { Place } from '../../api/model/place';
 import type { PlacesSnapshot } from '../../api/model/placesSnapshot';
+import { Timeline, usePlaceSeenAt } from '../../lib/time-gaps.prototype';
 import { useRoomConversation } from '../../lib/use-room-conversation';
 import { usePlayerId, useWorldEvents, WORLD_ID } from '../../lib/world';
 import type { WorldEventData } from '../../lib/world-bus';
@@ -1413,6 +1414,7 @@ function PlaceTalk({
         () => messages.filter((m) => m.content?.trim()).slice(-40),
         [messages],
     );
+    const seenAt = usePlaceSeenAt(roomId, visible);
     const prompt = usePostPartyIdPrompt();
     const voice = usePostWorldsPartyIdPlacesVoice();
     const [draft, setDraft] = useState('');
@@ -1465,76 +1467,96 @@ function PlaceTalk({
                 }}
             >
                 {shown.length === 0 ? <TalkNote>Quiet.</TalkNote> : null}
-                {earshotRuns(shown, playerId, allEars).map((run) => {
-                    if (!run.heard && run.lines.length > 1) {
-                        const who = [
-                            ...new Set(
-                                run.lines.map(
-                                    (m) => nameOf(m.senderId).split(' ')[0],
+                <Timeline
+                    items={earshotRuns(shown, playerId, allEars)}
+                    at={(run) => (run.heard ? run.line : run.lines[0]).sendAt}
+                    keyOf={(run) =>
+                        (run.heard ? run.line : run.lines[0]).messageId
+                    }
+                    who={(run) =>
+                        nameOf(
+                            (run.heard ? run.line : run.lines[0]).senderId,
+                        ).split(' ')[0]
+                    }
+                    gist={(run) =>
+                        run.heard
+                            ? (run.line.content ?? '')
+                            : '(out of earshot)'
+                    }
+                    seenAt={seenAt}
+                    render={(run, beat) => {
+                        if (!run.heard && run.lines.length > 1) {
+                            const who = [
+                                ...new Set(
+                                    run.lines.map(
+                                        (m) => nameOf(m.senderId).split(' ')[0],
+                                    ),
                                 ),
-                            ),
-                        ];
+                            ];
+                            return (
+                                <ChatMessage
+                                    layout="transcript"
+                                    kind="emote"
+                                    manner="faint"
+                                    sender={
+                                        <>
+                                            <Icon name="muted" />{' '}
+                                            {who.join(', ')}
+                                        </>
+                                    }
+                                >
+                                    talking out of earshot · {run.lines.length}{' '}
+                                    lines
+                                </ChatMessage>
+                            );
+                        }
+                        const m = run.heard ? run.line : run.lines[0];
+                        const heard = run.heard;
+                        const v = volumeOf(m);
                         return (
                             <ChatMessage
-                                key={run.lines[0].messageId}
+                                time={beat.time}
                                 layout="transcript"
-                                kind="emote"
-                                manner="faint"
                                 sender={
                                     <>
-                                        <Icon name="muted" /> {who.join(', ')}
+                                        {nameOf(m.senderId)}
+                                        {v === 'whisper' ? (
+                                            <>
+                                                {' '}
+                                                <Icon
+                                                    name="whisper"
+                                                    label="whispers"
+                                                />
+                                            </>
+                                        ) : v === 'shout' ? (
+                                            <>
+                                                {' '}
+                                                <Icon
+                                                    name="megaphone"
+                                                    label="shouts"
+                                                />
+                                            </>
+                                        ) : null}
                                     </>
                                 }
+                                colour={avatarColour(m.senderId)}
+                                manner={
+                                    !heard
+                                        ? 'faint'
+                                        : v === 'whisper'
+                                          ? 'quiet'
+                                          : v === 'shout'
+                                            ? 'loud'
+                                            : 'plain'
+                                }
                             >
-                                talking out of earshot · {run.lines.length}{' '}
-                                lines
+                                <span title={beat.title}>
+                                    {heard ? m.content : scribble(m.content)}
+                                </span>
                             </ChatMessage>
                         );
-                    }
-                    const m = run.heard ? run.line : run.lines[0];
-                    const heard = run.heard;
-                    const v = volumeOf(m);
-                    return (
-                        <ChatMessage
-                            key={m.messageId}
-                            layout="transcript"
-                            sender={
-                                <>
-                                    {nameOf(m.senderId)}
-                                    {v === 'whisper' ? (
-                                        <>
-                                            {' '}
-                                            <Icon
-                                                name="whisper"
-                                                label="whispers"
-                                            />
-                                        </>
-                                    ) : v === 'shout' ? (
-                                        <>
-                                            {' '}
-                                            <Icon
-                                                name="megaphone"
-                                                label="shouts"
-                                            />
-                                        </>
-                                    ) : null}
-                                </>
-                            }
-                            colour={avatarColour(m.senderId)}
-                            manner={
-                                !heard
-                                    ? 'faint'
-                                    : v === 'whisper'
-                                      ? 'quiet'
-                                      : v === 'shout'
-                                        ? 'loud'
-                                        : 'plain'
-                            }
-                        >
-                            {heard ? m.content : scribble(m.content)}
-                        </ChatMessage>
-                    );
-                })}
+                    }}
+                />
                 {speaking.length > 0 ? (
                     <TalkNote>
                         {speaking.join(', ')}{' '}
