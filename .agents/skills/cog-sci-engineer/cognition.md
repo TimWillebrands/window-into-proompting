@@ -21,7 +21,6 @@ stateDiagram-v2
     state "In a conversation" as Talking
     state "Heading to bed" as ToBed
     state "Asleep" as Asleep
-    state "Woken, groggy" as Groggy
 
     [*] --> Awake
     Awake --> Life : World clock picks them
@@ -34,11 +33,8 @@ stateDiagram-v2
     Talking --> Awake : 3 minutes without a line of theirs
     Awake --> ToBed : night, or turned in early
     ToBed --> Asleep : in bed at Home
-    Asleep --> Groggy : a human's DM
-    Groggy --> Asleep : 30 minutes on, still night
-    Groggy --> Awake : morning
     Asleep --> Awake : morning, Reserves rested
-    note right of Asleep : no Life turns, Personas' lines slept through, Consolidation runs on falling asleep
+    note right of Asleep : no Life turns, every line slept through, Consolidation runs on falling asleep
 ```
 
 Code: `backend/World/Places/PlacesGrain.cs` (`SleepCycleAsync`), `backend/World/WorldClockGrain.cs` (`PickPersonaAsync`), `backend/World/Reflex/PersonaReflexGrain.cs` (Focus)
@@ -111,7 +107,6 @@ stateDiagram-v2
     state "Moves away" as Moves
 
     [*] --> Urge : a line lands
-    [*] --> Weighing : owed, nobody answered a human
     Urge --> Skipped : urge too low, or DM cap
     Urge --> Reflex
     Reflex --> Lag : now or speak, or mid-conversation
@@ -122,7 +117,7 @@ stateDiagram-v2
     Lag --> Weighing
     Holding --> Holding : their next line renews it
     Holding --> Weighing : at a breakpoint, gets back
-    Holding --> [*] : not owed to a human, forgotten after 6 hours
+    Holding --> [*] : forgotten after 6 hours
     Weighing --> Declined : asleep, or a new line cancels it
     Weighing --> Speaking
     Speaking --> Declined : writes the pass mark, where offered
@@ -139,7 +134,7 @@ stateDiagram-v2
     note left of Speaking : when Gravity draws the longest line the voice thinks first, kept as an Aside
 ```
 
-Code: `backend/Services/ResponsePipeline/ResponsePipeline.cs` (`HandleAsync`, `AnswerAsync`, `TurnAsync`), `backend/World/Reflex/PersonaReflexGrain.cs` with `ReflexWeighing.cs`, `backend/Services/ResponsePipeline/RaceTrigger.cs`
+Code: `backend/Services/ResponsePipeline/ResponsePipeline.cs` (`HandleAsync`, `TurnAsync`), `backend/World/Reflex/PersonaReflexGrain.cs` with `ReflexWeighing.cs`, `backend/Services/ResponsePipeline/RaceTrigger.cs`
 
 ### 4. A Mind entry's life
 
@@ -150,17 +145,17 @@ What becomes of one thing noted in the Mind: who may see it, and when is it fold
 stateDiagram-v2
     state "Noted" as Noted
     state "Open, any View may show it" as Open
-    state "Privy to one room" as Privy
+    state "Privy, a memory that came to mind" as Privy
     state Fold <<choice>>
     state "Folded into the Gist" as Gist
     state "Dropped" as Dropped
 
     [*] --> Noted : a call notes it, clipped
     Noted --> [*] : key already seen, or body unchanged
-    Noted --> Open : formed with no human in the room
-    Noted --> Privy : formed in a DM or room with a human, or unknown
+    Noted --> Open : a thought, a deed, a line, what stayed, whoever was in the room
+    Noted --> Privy : recalled while speaking
     Open --> Open : shown in Speech, Life and Mull Views
-    Privy --> Privy : shown only to calls speaking in that room
+    Privy --> Privy : shown to no later call
     Open --> Fold : rest, and 50 entries or a 4 hour gap
     Privy --> Fold : rest, and 50 entries or a 4 hour gap
     Open --> Fold : any turn, 90 entries
@@ -174,18 +169,18 @@ stateDiagram-v2
     note left of Open : Views show the last 12 hours only, the latest mull is System One's Tail for 3 hours
 ```
 
-Code: `backend/World/Mind/Mind.cs` (`MindRules`), `backend/World/Mind/Minds.cs` (`TidyAsync`, `PrivyAsync`), `docs/adr/0073-one-mind.md`
+Code: `backend/World/Mind/Mind.cs` (`MindRules`), `backend/World/Mind/Minds.cs` (`TidyAsync`), `docs/adr/0073-one-mind.md`
 
 ## Sequence diagrams
 
-### 5. A human sends a DM and the Persona answers
+### 5. Someone sends a DM and the Persona answers
 
-Who calls whom, in order, from a human's DM to the Persona's line and what is written after it? System One weighs
+Who calls whom, in order, from a typed DM to the Persona's line and what is written after it? System One weighs
 twice: Reflex, then Gravity.
 
 ```mermaid
 sequenceDiagram
-    actor Human
+    actor Sender
     participant Room as Room, ChatGroupGrain
     participant Pipe as ResponsePipeline
     participant Reflex as PersonaReflexGrain
@@ -194,7 +189,7 @@ sequenceDiagram
     participant Mind as Minds
     participant Voice as LLM voices
 
-    Human->>Room: SendNewMessageAsync
+    Sender->>Room: SendNewMessageAsync
     Room-)Pipe: NotifyMessageAsync, via PersonaGrain
     Note over Pipe: RaceTrigger.EvaluateAsync first, on any reply of theirs in flight
     Pipe->>Pipe: HandleAsync, UrgeMath, a DM always gets through
@@ -203,27 +198,27 @@ sequenceDiagram
     S1-->>Reflex: now, brief, soon, leave
     alt brief or soon
         Reflex-->>Pipe: Taken, an Intention is held
-        Note over Reflex: a quick line now, the real answer later through InitiateAsync
+        Note over Reflex: brief sends a quick line, soon nothing, the real answer later through InitiateAsync
     else now
         Reflex-->>Pipe: Reply, after a lag
     end
     Pipe->>Room: BeginTurnAsync
     Pipe->>Recall: ForBeatAsync
     Recall-->>Pipe: Recollections and Stances
-    Pipe->>Mind: ReadAsync and PrivyAsync, for the Speech View
+    Pipe->>Mind: ReadAsync, for the Speech View
     Pipe->>S1: Gravity.WeighAsync, weighing 2 of 2, Gravity
     S1-->>Pipe: gravity, and which memory is on their mind
     Pipe->>Voice: GenerateResponseOnlyAsync, the Mind woven into the chat
     opt Gravity drew the longest line
         Voice->>Voice: asked for their inner voice in aside tags first, the Aside
     end
-    Note over Voice: no pass cue here, it is never offered on a human's DM
+    Note over Voice: no pass cue on a DM, unless Reflex was torn or it is winding down
     Voice-->>Pipe: the line, aside tags taken out by the ThoughtGate
     opt Claude declines the call
         Pipe->>Voice: asked again without the Mind
     end
     Pipe->>Room: EndTurnAsync, Spoke, the Aside as Reasoning
-    Pipe-)Mind: NoteAsync recalled, aside, said, Privy to this DM
+    Pipe-)Mind: NoteAsync recalled, aside, said
     Pipe->>Reflex: NoteSpokeAsync, settles Intentions, starts Focus
     Pipe-)Reflex: FollowThrough, PromisedAsync if System One hears a promise
 ```
@@ -257,7 +252,7 @@ sequenceDiagram
     Note over S1: Initiative, the pick is made here
     Life->>LLM: CompleteJsonAsync, the Life View as earlier turns
     LLM-->>Life: the thought as aside, intent, decline false
-    Life->>Mind: NoteAsync thought with intent, Privy from the option
+    Life->>Mind: NoteAsync thought with intent
     Life->>Apps: ActAsync with intent and thought
     Apps-->>Life: ActOutcome
     Life->>Mind: NoteAsync deed
@@ -343,7 +338,7 @@ sequenceDiagram
     Minds->>LLM: CompleteAsync, FoldBrief and the open entries only
     LLM-->>Minds: the Gist
     Minds->>Grain: FoldAsync up to that point, with the Gist
-    Note over Grain: the newest 20 stay, Privy entries in the fold are dropped
+    Note over Grain: the newest 20 stay, recalled memories in the fold are dropped
 ```
 
 Code: `backend/World/PersonaLifeGrain.cs` (`MullAsync`), `backend/World/Mind/Mulling.cs`, `backend/World/Mind/Minds.cs` (`TidyAsync`, `MulledAsync`), `backend/World/Mind/PersonaMindGrain.cs`, `docs/adr/0073-one-mind.md`
@@ -376,7 +371,7 @@ sequenceDiagram
     Mem->>Mem: writes Event, Concepts and Recollections to the graph
     Mem-)S1: MomentAppraisal.AppraiseAsync, Standpoints in the state, mood, warmth and which line stays
     S1-->>Mem: valence, warmth, and per Persona a line or none
-    Mem-)Minds: NoteAsync stayed, sampled, none for 90 minutes after one, Privy to a room with a human
+    Mem-)Minds: NoteAsync stayed, sampled, none for 90 minutes after one
     Mem-)Con: TriggerGaugedRuns, when recollection weight reaches 3
     Lull->>Clock: RecordAsync, a moment became a memory
     Note over Places: later, in rest
@@ -401,7 +396,7 @@ classDiagram
         +PulseAsync()
         +RecordAsync(activity)
         +RemindAsync(personaId, at)
-        +TrySpendAsync(forHuman)
+        +TrySpendAsync()
     }
     class PersonaLifeGrain {
         +LiveAsync(nudge)
@@ -422,7 +417,6 @@ classDiagram
     }
     class ResponsePipeline {
         +HandleAsync()
-        +AnswerAsync()
         +InitiateAsync()
         -RunSpeakingPhaseAsync()
     }
@@ -440,7 +434,6 @@ classDiagram
         +OnAsync(partyId)
         +ReadAsync()
         +NoteAsync()
-        +PrivyAsync(roomId)
         +MulledAsync()
         +TidyAsync()
     }
@@ -465,11 +458,11 @@ classDiagram
     PersonaLifeGrain --> WorldMemory : RecallAsync
     PersonaLifeGrain --> Minds : ReadAsync, NoteAsync, MulledAsync, TidyAsync
     IWorldApp --> ResponsePipeline : InitiateAsync via PersonaGrain
-    ChatGroupGrain --> ResponsePipeline : HandleAsync, AnswerAsync via PersonaGrain
+    ChatGroupGrain --> ResponsePipeline : HandleAsync via PersonaGrain
     ResponsePipeline --> ChatGroupGrain : BeginTurnAsync, EndTurnAsync
     ResponsePipeline --> PersonaReflexGrain : PerceiveAsync, NoteSpokeAsync
     ResponsePipeline --> ISystemOneJudge : Gravity
-    ResponsePipeline --> Minds : ReadAsync, PrivyAsync, NoteAsync
+    ResponsePipeline --> Minds : ReadAsync, NoteAsync
     ResponsePipeline ..> WorldMemory : Recall through the same PersonaRecall
     WorldMemory --> ISystemOneJudge : MomentAppraisal, mood, warmth, what stays
     WorldMemory --> Minds : NoteAsync stayed

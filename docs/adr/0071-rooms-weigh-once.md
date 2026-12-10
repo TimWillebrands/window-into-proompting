@@ -3,6 +3,7 @@
 > Status: accepted. Supersedes ADR 0010 (two-phase response). Amends ADR 0001 (what the cheap phase is), 0015 (what
 > counts as a pick) and 0031 (cold open, torn). Builds on 0019 (System One weighs, the LLM voices) and 0070 (Gravity).
 > Vocabulary in `CONTEXT.md`.
+> Amended by [ADR 0076](0076-no-human-to-a-mind.md): the room no longer gets a human's line answered, the pass is offered by one rule whoever wrote, and Focus yields when winding down for anyone.
 
 - **Group talk was weighed twice.** Everything else a Persona does follows ADR 0019: System One weighs, the LLM voices
   and may decline. Life does. DMs did in practice, because being written to is urge 1.0 and the Decision phase took its

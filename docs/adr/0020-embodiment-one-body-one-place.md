@@ -2,6 +2,7 @@
 
 > Status: accepted. Builds on ADR 0018 (World, Apps, Life), 0019 (System One), 0021 (lived
 > self). Open: the eavesdrop probe (#124). Vocabulary in `CONTEXT.md` (§ Places).
+> Amended by [ADR 0076](0076-no-human-to-a-mind.md): a sleeper sleeps through a message, whoever sent it.
 
 Until now the World was pure talk. Every Affordance was a message, and every Persona sounded
 like they sat at the same blank terminal. Nothing they did persisted outside memory, and nobody

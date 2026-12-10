@@ -5,6 +5,7 @@
 > Takes up the first draft of the RFC `docs/rfc/2026-11-12-the-stream.md`, which its council rejected, and replaces
 > that RFC's slices. Builds on ADR 0018 (Initiative), 0019 (System One weighs, the LLM voices), 0050 (second
 > thoughts), 0069 (Taking stock) and 0070 (Gravity). Vocabulary in `CONTEXT.md`.
+> Amended by [ADR 0076](0076-no-human-to-a-mind.md): nothing is Privy for having a human in the room. Only a memory that came to mind while speaking stays behind.
 
 ## Context
 

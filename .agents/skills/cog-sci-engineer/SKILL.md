@@ -31,6 +31,7 @@ Vocabulary, not knobs: name what you're building in these terms before touching 
 - **A damper is an expectation**: what a persona has already seen, said or done is predicted, so it pulls less; something new resets it (Andersen, Miller & Vervaeke 2022). Bans push voices together (ADR 0021 #32).
 - **The code shapes the landscape, the persona chooses**: RR can't be formalized, only emulated (Jaeger et al. 2024). Code decides what's on offer and foregrounded, never what's relevant.
 - **Salience ⇄ Urge**: Salience is pull from the Arena, always relational; Urge is push from within. Memories under salience form the salience landscape: use strengthens, disuse fades.
+- **No human to a mind** (ADR 0076): no process here tells a Player from a Persona. Never add a human flag to a Percept, a pull, a prompt or a Mind entry; who has a simulated mind and what a viewer may see are the only things keyed on the Driver.
 - **Agent–arena**: a Persona's view lives on edges to shared entities, never on the entities. Affordances are relational too: what an App offers *this* Persona *now*.
 - **Consolidation in rest**: Capture writes facts and recollections; beliefs (Stances) form later.
 - **Having ⇄ being**: having-desires want a thing; being-desires want to become someone.
@@ -52,7 +53,7 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
 | Instance | Code | Rule today |
 | --- | --- | --- |
 | Interruption | `backend/Services/ResponsePipeline/RaceTrigger.cs`, `PersonaSalienceService` | System One noul vs `CancelThreshold`, before `PnrTokens` |
-| Urge | `backend/Services/ResponsePipeline/UrgeMath.cs` | cheap math pre-filter before Reflex; named by full or first name |
+| Urge | `backend/Services/ResponsePipeline/UrgeMath.cs` | cheap math pre-filter before Reflex; named by full or first name; its round count brakes generated chains, so a typed line resets it |
 | Reflex | `backend/World/Reflex/ReflexMath.cs`, `ReflexWeighing`, `PersonaReflexGrain`, `ResponsePipeline.PerceptOf` | notice filter, System One choice × trait bias, sampled; the room's pressure and the thermostat as facts in the state; torn → the voice may pass; Focus yields when winding down |
 | Initiative | `backend/World/PersonaLifeGrain.cs` (`Pull`, `ChoiceTemperature`), `backend/World/Apps/*`, `backend/World/Self/Hooks.cs` | integer pulls prune the menu, System One samples, voicing may decline |
 | Recall | `backend/World/Self/PersonaRecall.cs` (every beat), `backend/Services/Memory/SalienceMath.cs`, `RecallRanking.cs`, `Gravity.Recall` | weight × decay + use bonus × refractory, two arms, 3-day horizon, then the recall dampers; for a reply System One samples which one is on their mind (or none) in the Gravity call |
@@ -64,7 +65,7 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
 - **System One**: `backend/Services/SystemOne/SystemOne.cs` (`ISystemOneJudge`, `SampleChoice`). Always there (ADR 0044): never branch on "no judge". A missing answer means "no view", so keep the caller's fallback.
 - **The Mind** (ADR 0073): `backend/World/Mind/` (`Mind.cs` entries and `MindRules`, `MindView.cs`, `Minds.cs`, `PersonaMindGrain.cs`, `LifeMind.cs`). One log, three Views (`Speech` woven into the room's history, `Life` as voicing JSON, `Mull` as plain thought), because an own turn must look like what the call writes. In Speech a thought is on the world's side as `<aside at>`: Claude declines (`reasoning_extraction`) a call whose own turns hold thoughts, that asks "what goes through your head", or whose tags are named for thinking (`thought`, `musing`, even `inner-speech`). Word it as the character's inner voice, by name and never as "you", keep the tag a stage word, and replay recorded prompts with the `Mind_Replay` probe before changing that wording or a tag name. The same holds for a JSON field: the Life voicing's is `aside` (`LifeChoice.Aside`), because one named `thought` or `reasoning` is declined in the same replay. A mull's plain prose is not. Speech side in `backend/Services/ResponsePipeline/MindSpeech.cs` and `ThoughtGate.cs`.
   - A state change enters once, as an event, and is then in the past: don't also restate it in the prompt.
-  - `Privy`: an entry formed with a human present reaches only calls speaking in that room; never a mull, the Gist or another room. Unknown means private.
+  - Nothing is private to a room for having a human in it (ADR 0076): what was said in a DM is theirs in a mull, the Gist and other rooms. Only a memory that came to mind while speaking (`recalled`, `MindRules.Bound`) is shown to no later call and kept out of the fold.
   - A thought before a line (Aside) is asked for only when Gravity draws the longest line; uninvited ones are dropped, so when a Persona stops to think stays System One's.
   - A line Claude declines is asked again without the Mind, so the Mind can cost a Persona a retry and never a reply.
   - Own turns in a row are kept apart (`<later at>`), so a call never sees two of its own outputs run together.

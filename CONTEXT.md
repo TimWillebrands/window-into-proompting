@@ -119,11 +119,11 @@ The one LLM call of the **Response pipeline**. The Persona writes the actual mes
 _Avoid_: generation, response, output, reply-phase.
 
 **Pass**:
-The voice letting a line go by after all, by writing only `(pass)`. It is the whole line or nothing: stage directions aside, the line must be exactly the bracketed mark; "Pass." or "(passed)" are lines, and a `(pass)` among other words is stripped and the rest said. Offered on a group or Place line that didn't name them, on any line **Reflex** was torn about, and when the conversation is winding down; never on an owed answer, or to a human who wrote to them directly or named them. A pass ends the turn as declined and counts as one for an owed answer. The mark never reaches the room. On the bench the voice almost never takes it: it is a safety valve, and **Reflex** does the weighing.
+The voice letting a line go by after all, by writing only `(pass)`. It is the whole line or nothing: stage directions aside, the line must be exactly the bracketed mark; "Pass." or "(passed)" are lines, and a `(pass)` among other words is stripped and the rest said. Offered on a group or Place line that didn't name them, on any line **Reflex** was torn about, and when the conversation is winding down, whoever wrote (ADR 0076). A pass ends the turn as declined. The mark never reaches the room. On the bench the voice almost never takes it: it is a safety valve, and **Reflex** does the weighing.
 _Avoid_: skip, decline (the turn's outcome), silence.
 
 **Gravity**:
-How much a moment asks of the **Persona** it reaches: a passing remark asks a line; a real question, bad news, or something they mean to get across properly asks more. Weighed by System One right before every **Speaking phase** (replies, owed answers and **Life**'s lines alike), from facts only: who they are, who they're talking with, the last lines, the line they're answering, what they mean to get across, and whether they put it off to answer it properly. It shifts the odds of the length drawn for the line, never sets it: the dice still roll, and no answer leaves the old draw as it was. The judge never says a line asks nothing (light moments come out at about 0.2 to 0.28), so gravity is measured from that floor, `Light`, up; a moment at or below it keeps the old draw exactly, and only what it asks beyond that makes a real answer likelier. Relevance is relational (Vervaeke), and it is Grice's maxim of quantity: say as much as the moment requires, not more. See [ADR 0070](docs/adr/0070-gravity.md) The same call asks which of the recalled memories, if any, is on their mind (see **Recall**, [ADR 0071](docs/adr/0071-rooms-weigh-once.md)).
+How much a moment asks of the **Persona** it reaches: a passing remark asks a line; a real question, bad news, or something they mean to get across properly asks more. Weighed by System One right before every **Speaking phase** (replies and **Life**'s lines alike), from facts only: who they are, who they're talking with, the last lines, the line they're answering, what they mean to get across, and whether they put it off to answer it properly. It shifts the odds of the length drawn for the line, never sets it: the dice still roll, and no answer leaves the old draw as it was. The judge never says a line asks nothing (light moments come out at about 0.2 to 0.28), so gravity is measured from that floor, `Light`, up; a moment at or below it keeps the old draw exactly, and only what it asks beyond that makes a real answer likelier. Relevance is relational (Vervaeke), and it is Grice's maxim of quantity: say as much as the moment requires, not more. See [ADR 0070](docs/adr/0070-gravity.md) The same call asks which of the recalled memories, if any, is on their mind (see **Recall**, [ADR 0071](docs/adr/0071-rooms-weigh-once.md)).
 _Avoid_: importance, seriousness, depth score, length.
 
 > Note: the code spelling `Generation` (e.g. `GenerationParticipant`, `_ctsByGeneration`, `CancelGenerationAsync`, log/tracing tags) predates the **Response pipeline** vocabulary. The umbrella namespace is now `Services/ResponsePipeline/`, the per-beat session is `SpeakingSession`/`SpeakingResult`, and the in-flight phases are `InFlightPhase.Weighing` and `InFlightPhase.Speaking`. Treat **Response pipeline** (umbrella) and **Speaking phase** (per-phase) as canonical in new code, comments, issues, and docs. Remaining `Generation*` spellings can be renamed opportunistically (`Pipeline*` for umbrella scope, `Speaking*` for phase scope).
@@ -167,11 +167,11 @@ How much of a **Persona** is spoken for right now, seen from the channel somethi
 _Avoid_: busyness, availability (that's one input to it).
 
 **Focus**:
-The one conversation a **Persona** is in the middle of. Its next line needs no **Reflex**, unless the conversation is winding down and the line is another Persona's: then it no longer holds them, and Reflex weighs it. A human's line keeps them. Anything else competes with it.
+The one conversation a **Persona** is in the middle of. Its next line needs no **Reflex**, unless the conversation is winding down: then it no longer holds them, and Reflex weighs it, whoever wrote. Anything else competes with it.
 _Avoid_: active room, current chat.
 
 **Intention**:
-Something a **Persona** put off and means to get back to, owed to one person. It comes back at a breakpoint, stays on their mind until settled, and speaking in that chat settles it. It holds that person's next lines in the chat; anyone else's are weighed as usual. One owed to a human gets a quick line at once and happens by a deadline; any other can slip their mind. A **Promise** to get back with an answer, made anywhere but that quick line, holds one too, due when they said: it lets their next lines through, waits out a conversation in that chat, and only keeping, calling off or forgetting the promise ends it, not just talking on. At its time Reflex first asks whether it is still owed (ADR 0072). Not the "intent" of a **Life** turn, which is what they're about to say.
+Something a **Persona** put off and means to get back to, owed to one person. It comes back at a breakpoint, stays on their mind until settled, and speaking in that chat settles it. It holds that person's next lines in the chat; anyone else's are weighed as usual. It has no deadline and can slip their mind after six hours, whoever it was owed to (ADR 0076). A **Promise** to get back with an answer, made anywhere but that quick line, holds one too, due when they said: it lets their next lines through, waits out a conversation in that chat, and only keeping, calling off or forgetting the promise ends it, not just talking on. At its time Reflex first asks whether it is still owed (ADR 0072). Not the "intent" of a **Life** turn, which is what they're about to say.
 _Avoid_: reminder, task, pending reply.
 
 **Salience**:
@@ -179,7 +179,7 @@ How strongly something *pulls* on a **Persona**'s attention right now — an att
 _Avoid_: activation, importance, relevance score, weight.
 
 **Urge**:
-The inner pressure a **Persona** feels to act — a push from within, where **Salience** is pull from without. Today the only urge is the urge to speak: built up by being named (by full or first name), open questions, long silence, and the Persona's own **Chattiness**. It gates what reaches **Reflex** and says who is keenest when an owed line needs an answer.
+The inner pressure a **Persona** feels to act — a push from within, where **Salience** is pull from without. Today the only urge is the urge to speak: built up by being named (by full or first name), open questions, long silence, and the Persona's own **Chattiness**. It gates what reaches **Reflex**. Its round count is a brake on the agent stack answering itself, so a typed line resets it (the one place left that does, ADR 0076).
 _Avoid_: drive, motivation, impulse (see **Impulsivity**, a different thing).
 
 **Lack**:
@@ -215,11 +215,11 @@ The **Mind** rendered as chat turns for one call: their own entries as the model
 _Avoid_: prompt, summary, history.
 
 **Gist**:
-What stays of the part of a **Mind** that was folded away, in the Persona's own words. Written at rest, when the Mind is long or a new stretch began; a fold keeps the newest entries as they were. Never holds anything **Privy**, and is not a memory: **Capture** has its own way.
+What stays of the part of a **Mind** that was folded away, in the Persona's own words. Written at rest, when the Mind is long or a new stretch began; a fold keeps the newest entries as they were. Never holds what is **Privy**, and is not a memory: **Capture** has its own way.
 _Avoid_: summary, compaction, recap.
 
 **Privy**:
-Of a **Mind** entry: formed in a DM or room with a human in it, and shown only to calls that speak in that same room. Never mulled over, never folded into the **Gist**. The key comes from the option or the room itself, not from how the deed was recorded, and a room that can't be read counts as private. A memory that came to mind while speaking stays with its room too. A thought about messaging a human they have no room with yet is sealed: no call sees it again.
+Of a **Mind** entry: a memory that came to mind while speaking. It stays with the moment it came up in: shown to no later call, never mulled over, never folded into the **Gist**. Nothing else is Privy, and nothing is for having a human in the room: what was said in a DM with a **Player** is theirs everywhere they think or speak. See [ADR 0076](docs/adr/0076-no-human-to-a-mind.md).
 _Avoid_: private flag, visibility, hidden.
 
 **Mulling**:
@@ -334,7 +334,7 @@ _Avoid_: like, favourite, upvote.
 A Persona's private journal in one Party. Writing in it is rest: **Consolidation** runs alongside, so the Diary is the visible face of beliefs settling.
 
 **Player**:
-A human's **Participant** (Driver `User`), made by choosing a character name after sign-in (or by **Takeover**) and owned by that Clerk user, so Personas can DM, answer, and remember the human like anyone else. See [ADR 0029](docs/adr/0029-clerk-auth-public-read.md).
+A human's **Participant** (Driver `User`), made by choosing a character name after sign-in (or by **Takeover**) and owned by that Clerk user, so Personas can DM, answer, and remember the human like anyone else. To a Persona's cognition a Player is a person like any other: no process that weighs, notices, remembers or speaks tells them apart ([ADR 0076](docs/adr/0076-no-human-to-a-mind.md)). See [ADR 0029](docs/adr/0029-clerk-auth-public-read.md).
 _Avoid_: user (ambiguous with Driver `User`), admin, curator.
 
 **Takeover**:
@@ -493,7 +493,7 @@ Who hears one line, fixed when it's spoken: talk reaches your Spot, a shout the 
 _Avoid_: range, radius, audience.
 
 **Asleep**:
-A Body in bed at night. The World clock skips it and persona talk doesn't wake it; a human's message does (groggy for a while). Falling asleep runs **Consolidation**. A Persona who is spent or unwell late in the evening can turn in early: for them it is night from then on, and they get up at their usual time, having slept longer. See [ADR 0064](docs/adr/0064-bodies-read-each-other.md).
+A Body in bed at night. The World clock skips it and nobody's message wakes it. Falling asleep runs **Consolidation**. A Persona who is spent or unwell late in the evening can turn in early: for them it is night from then on, and they get up at their usual time, having slept longer. See [ADR 0064](docs/adr/0064-bodies-read-each-other.md).
 
 **Appearance**:
 How a Body looks: named picks from a fixed palette (skin, hair, style, clothes, accessory), plus a **Design** laid over them. Personas dress themselves once from their bio; Players pick theirs.

@@ -2,6 +2,7 @@
 
 > Status: accepted. Amends ADR 0043 (Promises), 0055 (settled off-screen) and Reflex's Intentions (ADR 0031, 0071).
 > Builds on 0019 (System One weighs, the LLM voices). Vocabulary in `CONTEXT.md`.
+> Amended by [ADR 0076](0076-no-human-to-a-mind.md): there is no deadline for humans. Every Intention comes back at a breakpoint and is forgotten after six hours.
 
 ## Context
 

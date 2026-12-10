@@ -2,6 +2,7 @@
 
 > Status: proposed. Built and tested, not deployed. Builds on ADR 0020 (Bodies, Spots, sleep), 0045 (Aura), 0060 (the
 > lived body) and 0061 (Ailing). Vocabulary in `CONTEXT.md`.
+> Amended by [ADR 0076](0076-no-human-to-a-mind.md): nobody wakes groggy for a human's message any more.
 
 ADR 0060 gave a Persona a body that runs down, but only from inside it.
 

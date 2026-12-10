@@ -1,6 +1,7 @@
 # Reflex: a Persona notices things, and decides when to deal with them
 
 > Status: accepted. Builds on ADR 0015 (recall as RR), ADR 0018 (Initiative), ADR 0019 (System One), ADR 0020 (one body, one place), ADR 0021 (lived self).
+> Amended by [ADR 0076](0076-no-human-to-a-mind.md): "A human is never left on read" no longer holds. `leave`, the quick line, the deadline, the budget and the room settling a line are the same for everyone.
 
 Personas had two tempos and nothing between them. Life runs on a clock, a turn every few minutes, with nobody asking anything. The response pipeline runs on every message, at once, with a gate made of a regex, a question mark and a random number. So a DM got an answer in seconds from someone whose Messenger said Away, and a person walking up to a persona got nothing until a Life turn happened to land, which at 45 s per tick across a cast is minutes. There was no "later" and no "not now". System One weighed plenty, but almost all of it after the fact.
 
