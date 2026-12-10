@@ -72,6 +72,11 @@ export const LanguageModels: Story = {
     ],
 };
 
+export const DecisionModels: Story = {
+    ...LanguageModels,
+    beforeEach: at('decision-models'),
+};
+
 export const Narrow: Story = {
     ...LanguageModels,
     parameters: { narrow: true },

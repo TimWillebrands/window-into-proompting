@@ -65,6 +65,21 @@ export const NewOpenRouter: Story = {
     },
 };
 
+export const NewDecisionModel: Story = {
+    args: {
+        kind: 'decisions',
+        isNew: true,
+        entry: {
+            type: 'ollama',
+            baseUrl: 'http://localhost:11434',
+            apiKey: null,
+            modelName: null,
+            supportedComplexities: 8,
+            isEnabled: true,
+        },
+    },
+};
+
 export const AddClaude: Story = {
     args: {
         isNew: true,

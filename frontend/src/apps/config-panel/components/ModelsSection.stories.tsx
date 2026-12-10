@@ -26,3 +26,9 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 export const Adding: Story = { args: { adding: true } };
+
+export const Decisions: Story = { args: { kind: 'decisions' } };
+
+export const AddingADecisionModel: Story = {
+    args: { kind: 'decisions', adding: true },
+};

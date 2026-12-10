@@ -16,6 +16,7 @@ import type { LlmProviderEntry } from '../../../api/model/llmProviderEntry';
 import type { ProviderAvailability } from '../../../api/model/providerAvailability';
 import {
     BENCHED,
+    DECISIONS,
     JOB_COMPLEXITIES,
     PROVIDER_STATES,
     providerType,
@@ -96,7 +97,9 @@ export default function ProviderCard({
 
     const handles = provider.reserved
         ? 'Only pinned personas'
-        : complexityLabels.join(', ');
+        : provider.supportedComplexities === DECISIONS
+          ? null
+          : complexityLabels.join(', ');
 
     return (
         <GroupBox

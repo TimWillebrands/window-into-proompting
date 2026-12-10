@@ -21,10 +21,12 @@ import type { PersonaRoute } from '../../../api/model/personaRoute';
 import {
     DECISIONS,
     GENERAL,
-    JOB_COMPLEXITIES,
+    handlesKind,
+    type ModelKind,
     providerLabel,
     seriesColor,
     shortModel,
+    tiersOf,
 } from './constants';
 import { NOBODY } from './ModelSplit';
 
@@ -67,7 +69,7 @@ function PinCell({
         (p) =>
             p.id === pinnedId ||
             (p.isEnabled !== false &&
-                (tier === DECISIONS || p.supportedComplexities !== DECISIONS)),
+                handlesKind(p, tier === DECISIONS ? 'decisions' : 'language')),
     );
     const option = (p: LlmProviderEntry) => (
         <option key={p.id} value={p.id ?? ''}>
@@ -117,13 +119,22 @@ function PinCell({
     );
 }
 
+const HELP: Record<ModelKind, string> = {
+    language:
+        'Pick a model in a cell to pin that kind of work for one persona; 📌 marks a pin.',
+    decisions:
+        "Pick a decision model to weigh one persona's decisions; 📌 marks a pin. Decisions about a group or a place still take turns.",
+};
+
 export default function PersonaMatrix({
+    kind = 'language',
     personas,
     providers,
     routes,
     assignments,
     onChanged,
 }: {
+    kind?: ModelKind;
     personas: Persona[];
     providers: LlmProviderEntry[];
     routes: PersonaRoute[];
@@ -134,13 +145,18 @@ export default function PersonaMatrix({
     const [query, setQuery] = useState('');
     const [pinnedOnly, setPinnedOnly] = useState(false);
 
-    const routesOf = (personaId?: string) =>
+    const tiers = tiersOf(kind);
+    const ours = (r: PersonaRoute) => tiers.some((t) => t.value === r.tier);
+    const allRoutesOf = (personaId?: string) =>
         routes.filter((r) => r.personaId === personaId);
+    const routesOf = (personaId?: string) =>
+        allRoutesOf(personaId).filter(ours);
     const assigned = (personaId: string, tier: number) =>
         assignments.find((a) => a.personaId === personaId && a.tier === tier);
     const landsOn = (personaId: string, tier: number) =>
         providers.find((p) => p.id === assigned(personaId, tier)?.providerId);
-    const pinnedCount = new Set(routes.map((r) => r.personaId)).size;
+    const pinnedCount = new Set(routes.filter(ours).map((r) => r.personaId))
+        .size;
     const shown = personas.filter(
         (p) =>
             p.name?.toLowerCase().includes(query.trim().toLowerCase()) &&
@@ -152,7 +168,8 @@ export default function PersonaMatrix({
     const busy = (personaId?: string) =>
         save.isPending && save.variables?.personaId === personaId;
 
-    const showNobody = !pinnedOnly && query.trim() === '';
+    const showNobody =
+        kind === 'language' && !pinnedOnly && query.trim() === '';
     const columns: ControlGridColumn[] = [
         {
             key: 'persona',
@@ -161,7 +178,7 @@ export default function PersonaMatrix({
             rowHeader: true,
             nowrap: true,
         },
-        ...JOB_COMPLEXITIES.map((tier) => ({
+        ...tiers.map((tier) => ({
             key: String(tier.value),
             header: tier.label.replace('Character ', ''),
             title: tier.hint,
@@ -175,7 +192,7 @@ export default function PersonaMatrix({
                 <Text as="span" tone="muted">
                     {pinnedCount === 0
                         ? 'Everyone follows the split.'
-                        : `${pinnedCount} of ${personas.length} ${pinnedCount === 1 ? 'has' : 'have'} a model of their own.`}
+                        : `${pinnedCount} of ${personas.length} ${pinnedCount === 1 ? 'has' : 'have'} a ${kind === 'decisions' ? 'decision model' : 'model'} of their own.`}
                 </Text>
                 {save.isError && (
                     <StatusText as="span" tone="danger" role="alert">
@@ -184,8 +201,7 @@ export default function PersonaMatrix({
                 )}
             </Stack>
             <Text as="p" tone="muted">
-                Pick a model in a cell to pin that kind of work for one persona;
-                📌 marks a pin.
+                {HELP[kind]}
             </Text>
 
             <Stack direction="row" align="center" gap="lg">
@@ -217,12 +233,13 @@ export default function PersonaMatrix({
 
             <ControlGrid
                 label="Personas"
-                minWidth="540px"
+                minWidth={kind === 'decisions' ? '320px' : '540px'}
                 columns={columns}
                 rows={[
                     ...shown.map((persona) => {
                         const personaId = persona.id ?? '';
-                        const mine = routesOf(personaId);
+                        const all = allRoutesOf(personaId);
+                        const mine = all.filter(ours);
                         return {
                             id: personaId,
                             busy: busy(personaId),
@@ -233,7 +250,7 @@ export default function PersonaMatrix({
                                     </span>
                                 ),
                                 ...Object.fromEntries(
-                                    JOB_COMPLEXITIES.map((tier) => [
+                                    tiers.map((tier) => [
                                         String(tier.value),
                                         <PinCell
                                             key={tier.value}
@@ -256,7 +273,7 @@ export default function PersonaMatrix({
                                             }
                                             disabled={busy(personaId)}
                                             onPin={(providerId) => {
-                                                const others = mine.filter(
+                                                const others = all.filter(
                                                     (r) =>
                                                         r.tier !== tier.value,
                                                 );
@@ -283,7 +300,12 @@ export default function PersonaMatrix({
                                         aria-label={`Put ${persona.name} back on the split`}
                                         title="Back to the split"
                                         disabled={busy(personaId)}
-                                        onClick={() => put(personaId, [])}
+                                        onClick={() =>
+                                            put(
+                                                personaId,
+                                                all.filter((r) => !ours(r)),
+                                            )
+                                        }
                                     />
                                 ),
                             },
@@ -298,7 +320,7 @@ export default function PersonaMatrix({
                                   cells: {
                                       persona: "Nobody's own",
                                       ...Object.fromEntries(
-                                          JOB_COMPLEXITIES.map((tier) => {
+                                          tiers.map((tier) => {
                                               const lands = landsOn(
                                                   NOBODY,
                                                   tier.value,

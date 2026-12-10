@@ -37,6 +37,18 @@ export const HalfAndHalf: Story = {
             }),
         ).toBeVisible();
         await expect(
+            canvas.queryByRole('slider', { name: 'jev-latest share' }),
+        ).toBeNull();
+        await expect(canvas.queryByText(/^Decisions/)).toBeNull();
+        await expect(canvas.queryByText('Save split')).toBeNull();
+    },
+};
+
+export const DecisionsTakeTurns: Story = {
+    args: { kind: 'decisions' },
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        await expect(
             canvas.getByRole('img', {
                 name: 'Decisions: jev-latest 50%, d1:3b 50%',
             }),
@@ -44,7 +56,10 @@ export const HalfAndHalf: Story = {
         await expect(
             canvas.getByText('every call takes the next one'),
         ).toBeVisible();
-        await expect(canvas.queryByText('Save split')).toBeNull();
+        await expect(
+            canvas.queryByRole('slider', { name: 'claude-haiku-5-5 share' }),
+        ).toBeNull();
+        await expect(canvas.queryByText(/nobody's own/)).toBeNull();
     },
 };
 

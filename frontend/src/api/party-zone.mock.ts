@@ -144,6 +144,27 @@ export const mockProviders: LlmProviderEntry[] = [
         isEnabled: true,
         share: 50,
     },
+    {
+        id: 'prov-5',
+        type: 'ollama',
+        baseUrl: 'http://100.91.200.46:8080',
+        apiKey: null,
+        modelName: 'd1:3b',
+        supportedComplexities: 8,
+        isEnabled: true,
+        share: 20,
+        tailnet: 'home',
+    },
+    {
+        id: 'prov-6',
+        type: 'openrouter',
+        baseUrl: 'https://openrouter.ai/api/v1',
+        apiKey: 'sk-or-…',
+        modelName: '~typesafe/jev-latest',
+        supportedComplexities: 8,
+        isEnabled: true,
+        share: 80,
+    },
 ];
 
 export const mockPersonaRoutes: PersonaRoute[] = [
@@ -166,7 +187,7 @@ export const mockAssignments: ModelAssignment[] = [
             tier,
             providerId: pinnedTo ?? (tier === 8 ? null : home),
             pinnedTo,
-            balanced: false,
+            balanced: tier === 8 && !pinnedTo,
         };
     }),
 );
@@ -336,6 +357,8 @@ export const useGetLlmConfigProvidersAvailability = fn(() =>
             { providerId: 'prov-2', state: 0, reason: null, until: null },
             { providerId: 'prov-3', state: 0, reason: null, until: null },
             { providerId: 'prov-4', state: 0, reason: null, until: null },
+            { providerId: 'prov-5', state: 0, reason: null, until: null },
+            { providerId: 'prov-6', state: 0, reason: null, until: null },
         ],
         status: 200,
         headers: new Headers(),

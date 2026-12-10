@@ -17,12 +17,14 @@ import {
     BENCHED,
     DECISIONS,
     GENERAL,
-    JOB_COMPLEXITIES,
+    handlesKind,
+    type ModelKind,
     OFFLINE,
     PROVIDER_STATES,
     providerType,
     seriesColor,
     shortModel,
+    tiersOf,
 } from './constants';
 import { percent, shareOf, splitOf } from './split';
 
@@ -31,12 +33,21 @@ export const NOBODY = '00000000-0000-0000-0000-000000000000';
 const stateOfShare = (state: number) =>
     state === OFFLINE ? 'off' : state === BENCHED ? 'dim' : 'normal';
 
+const INTRO: Record<ModelKind, string> = {
+    language:
+        'Each persona stays on one model, so their prompts stay cached and their voice stays the same. A share says roughly how many personas a model gets.',
+    decisions:
+        'A decision has nothing to cache, so every call takes the next model in turn. A share says how many of the calls a model gets.',
+};
+
 export default function ModelSplit({
+    kind = 'language',
     providers,
     availability = [],
     assignments = [],
     onSaved,
 }: {
+    kind?: ModelKind;
     providers: LlmProviderEntry[];
     availability?: ProviderAvailability[];
     assignments?: ModelAssignment[];
@@ -45,9 +56,13 @@ export default function ModelSplit({
     const save = usePutLlmConfigProvidersId();
     const [draft, setDraft] = useState<Record<string, number>>({});
 
-    const pool = providers.filter((p) => p.isEnabled !== false && !p.reserved);
+    const tiers = tiersOf(kind);
+    const perCall = kind === 'decisions';
+    const pool = providers.filter(
+        (p) => p.isEnabled !== false && !p.reserved && handlesKind(p, kind),
+    );
     const shares = (p: LlmProviderEntry) =>
-        JOB_COMPLEXITIES.some((tier) =>
+        tiers.some((tier) =>
             splitOf(providers, tier.value).some(
                 (step) =>
                     step.parts.length > 1 &&
@@ -71,13 +86,15 @@ export default function ModelSplit({
                 a.providerId === id &&
                 a.personaId !== NOBODY,
         ).length;
-    const nobodys = providers.find(
-        (p) =>
-            p.id ===
-            assignments.find(
-                (a) => a.personaId === NOBODY && a.tier === GENERAL,
-            )?.providerId,
-    );
+    const nobodys =
+        !perCall &&
+        providers.find(
+            (p) =>
+                p.id ===
+                assignments.find(
+                    (a) => a.personaId === NOBODY && a.tier === GENERAL,
+                )?.providerId,
+        );
 
     const saveAll = async () => {
         try {
@@ -99,9 +116,7 @@ export default function ModelSplit({
     return (
         <GroupBox title="The split">
             <Text as="p" tone="muted">
-                Each persona stays on one model, so their prompts stay cached
-                and their voice stays the same. A share says roughly how many
-                personas a model gets; for Decisions, how many of the calls.
+                {INTRO[kind]}
             </Text>
 
             <Stack gap="sm">
@@ -162,12 +177,14 @@ export default function ModelSplit({
                                     tone="muted"
                                     className="flex-none text-end"
                                 >
-                                    {JOB_COMPLEXITIES.some(
+                                    {tiers.some(
                                         (tier) =>
                                             splitOf(providers, tier.value)[0]
                                                 ?.parts[0].provider.id === p.id,
                                     )
-                                        ? 'takes everyone'
+                                        ? perCall
+                                            ? 'takes every call'
+                                            : 'takes everyone'
                                         : 'only when the others fail'}
                                 </Text>
                             )}
@@ -205,7 +222,7 @@ export default function ModelSplit({
             )}
 
             <Stack gap="lg">
-                {JOB_COMPLEXITIES.map((tier) => {
+                {tiers.map((tier) => {
                     const [first, ...later] = splitOf(drafted, tier.value);
                     const last =
                         tier.value === GENERAL
@@ -213,7 +230,6 @@ export default function ModelSplit({
                             : tier.value === DECISIONS
                               ? 'LLM emulation on General'
                               : 'General';
-                    const perCall = tier.value === DECISIONS;
                     const captions =
                         !perCall && !dirty && assignments.length > 0;
                     return (

@@ -19,6 +19,25 @@ export const JOB_COMPLEXITIES = [
     },
 ] as const;
 
+export type ModelKind = 'language' | 'decisions';
+
+const LANGUAGE = 1 | 2 | 4;
+
+export const tiersOf = (kind: ModelKind) =>
+    JOB_COMPLEXITIES.filter((t) =>
+        kind === 'decisions' ? t.value === DECISIONS : t.value !== DECISIONS,
+    );
+
+export const handlesKind = (p: LlmProviderEntry, kind: ModelKind) =>
+    ((p.supportedComplexities ?? GENERAL) &
+        (kind === 'decisions' ? DECISIONS : LANGUAGE)) !==
+    0;
+
+export const toggleLanguageTier = (current: number, tier: number) => {
+    const next = current ^ tier;
+    return next & LANGUAGE ? next : next | GENERAL;
+};
+
 export const REASONING_EFFORTS = [
     { value: 0, label: 'Default', hint: 'the model decides' },
     { value: 1, label: 'Off', hint: 'answers straight away' },
@@ -75,14 +94,14 @@ export const providerType = (type?: string | null) =>
 export const providerLabel = (p: LlmProviderEntry) =>
     `${p.modelName ?? 'No model'} · ${providerType(p.type).short}`;
 
-export const EMPTY_ENTRY: LlmProviderEntry = {
+export const emptyEntry = (kind: ModelKind): LlmProviderEntry => ({
     type: 'ollama',
     baseUrl: 'http://localhost:11434',
     apiKey: null,
     modelName: null,
-    supportedComplexities: 1,
+    supportedComplexities: kind === 'decisions' ? DECISIONS : GENERAL,
     isEnabled: true,
-};
+});
 
 export const SERIES = [
     'var(--ui-series-1)',
@@ -109,7 +128,13 @@ export const SECTIONS = [
         id: 'llm-providers',
         label: 'Language Models',
         icon: 'models',
-        description: 'Which models there are and who speaks through which',
+        description: 'Which models speak and think, and who goes through which',
+    },
+    {
+        id: 'decision-models',
+        label: 'Decision Models',
+        icon: 'scales',
+        description: 'System One: the quick weighing behind what personas do',
     },
 ] as const satisfies ReadonlyArray<{ icon: IconName; [key: string]: unknown }>;
 
@@ -117,4 +142,12 @@ export const SECTION_NAMES: Record<string, string> = {
     home: 'Control Panel',
     'llm-providers': 'Language Models',
     'persona-models': 'Language Models',
+    'decision-models': 'Decision Models',
 };
+
+export const kindOfSection = (section: string): ModelKind | null =>
+    section === 'decision-models'
+        ? 'decisions'
+        : section === 'llm-providers' || section === 'persona-models'
+          ? 'language'
+          : null;

@@ -48,10 +48,53 @@ export const SplitWithTwoPins: Story = {
             canvas.getByText('2 of 7 have a model of their own.'),
         ).toBeVisible();
         await expect(
-            within(
-                canvas.getByRole('combobox', { name: 'Bram: Decisions' }),
-            ).getByRole('option', { name: 'takes turns' }),
+            canvas.queryByRole('combobox', { name: 'Bram: Decisions' }),
+        ).toBeNull();
+    },
+};
+
+export const Decisions: Story = {
+    args: {
+        kind: 'decisions',
+        routes: [...routes, { personaId: 'imke', tier: 8, providerId: 'd1' }],
+    },
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        const bram = canvas.getByRole('combobox', { name: 'Bram: Decisions' });
+        await expect(
+            within(bram).getByRole('option', { name: 'takes turns' }),
         ).toBeInTheDocument();
+        await expect(
+            within(bram).queryByRole('option', { name: /haiku/ }),
+        ).toBeNull();
+        await expect(
+            canvas.queryByRole('combobox', { name: 'Bram: General' }),
+        ).toBeNull();
+        await expect(
+            canvas.getByText('1 of 7 has a decision model of their own.'),
+        ).toBeVisible();
+    },
+};
+
+export const ResetKeepsTheDecisionPin: Story = {
+    args: {
+        routes: [...routes, { personaId: 'vlad', tier: 8, providerId: 'd1' }],
+    },
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        await userEvent.click(
+            canvas.getByRole('button', { name: 'Put Vlad back on the split' }),
+        );
+        const save = mocked(
+            usePutLlmConfigPersonaRoutesPersonaId,
+        ).mock.results.at(-1)?.value;
+        await expect(save.mutate).toHaveBeenCalledWith(
+            {
+                personaId: 'vlad',
+                data: [{ personaId: 'vlad', tier: 8, providerId: 'd1' }],
+            },
+            expect.anything(),
+        );
     },
 };
 

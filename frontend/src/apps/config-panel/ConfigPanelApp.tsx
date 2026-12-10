@@ -15,7 +15,7 @@ import { useState } from 'react';
 import { useDesktopContext } from '#lib/desktop-context';
 import { useNavHistoryStore } from '#lib/nav-history';
 import ControlPanelHome from './components/ControlPanelHome';
-import { SECTION_NAMES, SECTIONS } from './components/constants';
+import { kindOfSection, SECTION_NAMES, SECTIONS } from './components/constants';
 import ModelsSection from './components/ModelsSection';
 
 export default function ConfigPanelApp() {
@@ -25,7 +25,7 @@ export default function ConfigPanelApp() {
     const currentEntry = stack[index];
     const section: string =
         currentEntry?.kind === 'config' ? currentEntry.section : 'home';
-    const models = section === 'llm-providers' || section === 'persona-models';
+    const kind = kindOfSection(section);
     const [adding, setAdding] = useState(false);
 
     const canGoBack = index > 0;
@@ -77,14 +77,16 @@ export default function ConfigPanelApp() {
                     >
                         Forward
                     </ToolbarButton>
-                    {models && (
+                    {kind && (
                         <>
                             <ToolbarSeparator />
                             <ToolbarButton
                                 icon={<Icon name="add" />}
                                 onClick={() => setAdding(true)}
                             >
-                                Add Provider
+                                {kind === 'decisions'
+                                    ? 'Add Decision Model'
+                                    : 'Add Language Model'}
                             </ToolbarButton>
                         </>
                     )}
@@ -138,8 +140,10 @@ export default function ConfigPanelApp() {
         >
             {section === 'home' ? (
                 <ControlPanelHome onNavigate={navigateTo} />
-            ) : models ? (
+            ) : kind ? (
                 <ModelsSection
+                    key={kind}
+                    kind={kind}
                     adding={adding}
                     onAddClosed={() => setAdding(false)}
                 />

@@ -9,16 +9,29 @@ import {
 } from '#api/party-zone';
 import type { LlmProviderEntry } from '../../../api/model/llmProviderEntry';
 import { NARRATOR_PERSONA_ID } from '../../../lib/driver';
-import { EMPTY_ENTRY } from './constants';
+import { emptyEntry, handlesKind, type ModelKind } from './constants';
 import ModelSplit from './ModelSplit';
 import PersonaMatrix from './PersonaMatrix';
 import ProviderCard from './ProviderCard';
 import ProviderEditor from './ProviderEditor';
 
+const EMPTY: Record<ModelKind, { title: string; body: string }> = {
+    language: {
+        title: 'Personas need a language model to speak.',
+        body: 'Add one (a local server, OpenRouter or Claude) and chats can start generating.',
+    },
+    decisions: {
+        title: 'No decision model yet, so a language model stands in.',
+        body: 'Every System One call is emulated on General meanwhile, which is slower and costs more. Add a model that serves /systemone (a local server or OpenRouter).',
+    },
+};
+
 export default function ModelsSection({
+    kind = 'language',
     adding = false,
     onAddClosed,
 }: {
+    kind?: ModelKind;
     adding?: boolean;
     onAddClosed?: () => void;
 }) {
@@ -44,7 +57,8 @@ export default function ModelsSection({
     }, [personasQuery.data]);
 
     const [editing, setEditing] = useState<LlmProviderEntry | null>(null);
-    const open = editing ?? (adding ? EMPTY_ENTRY : null);
+    const open = editing ?? (adding ? emptyEntry(kind) : null);
+    const mine = providers.filter((p) => handlesKind(p, kind));
     const isNew = !open?.id;
 
     const refresh = () => {
@@ -67,24 +81,24 @@ export default function ModelsSection({
 
     return (
         <Stack gap="lg" pad="lg">
-            {providers.length === 0 ? (
-                <GroupBox title="Providers">
+            {mine.length === 0 ? (
+                <GroupBox title="Models">
                     <Stack direction="row" align="center" gap="lg">
-                        <Icon name="models" size={32} />
+                        <Icon
+                            name={kind === 'decisions' ? 'scales' : 'models'}
+                            size={32}
+                        />
                         <Stack gap="xs">
-                            <strong>
-                                Personas need a language model to speak.
-                            </strong>
+                            <strong>{EMPTY[kind].title}</strong>
                             <Text as="p" tone="muted">
-                                Add a provider (a local server, OpenRouter or
-                                Claude) and chats can start generating.
+                                {EMPTY[kind].body}
                             </Text>
                         </Stack>
                     </Stack>
                 </GroupBox>
             ) : (
                 <>
-                    {providers.map((p) => (
+                    {mine.map((p) => (
                         <ProviderCard
                             key={p.id}
                             provider={p}
@@ -99,12 +113,14 @@ export default function ModelsSection({
                         />
                     ))}
                     <ModelSplit
+                        kind={kind}
                         providers={providers}
                         availability={availability}
                         assignments={assignments}
                         onSaved={refresh}
                     />
                     <PersonaMatrix
+                        kind={kind}
                         personas={personas}
                         providers={providers}
                         routes={routes}
@@ -115,7 +131,12 @@ export default function ModelsSection({
             )}
 
             {open && (
-                <ProviderEditor entry={open} isNew={isNew} onClose={close} />
+                <ProviderEditor
+                    kind={kind}
+                    entry={open}
+                    isNew={isNew}
+                    onClose={close}
+                />
             )}
         </Stack>
     );

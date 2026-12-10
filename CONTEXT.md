@@ -67,7 +67,7 @@ The dry-run result of an **Arrival**: the newcomer's Events, Recollections and S
 _Avoid_: preview, proposal, staging.
 
 **Persona Route**:
-A **Persona**'s work at one tier goes to one chosen provider instead of the shared pool: a pin on top of the split by **Share**. Admin-set in Control Panel → Language Models. A provider marked **Reserved** stays out of the pool, so only Personas routed to it use it. See [ADR 0032](docs/adr/0032-persona-models.md).
+A **Persona**'s work at one tier goes to one chosen provider instead of the shared pool: a pin on top of the split by **Share**. Admin-set in Control Panel → Language Models, or → Decision Models for the **Decisions** tier. A provider marked **Reserved** stays out of the pool, so only Personas routed to it use it. See [ADR 0032](docs/adr/0032-persona-models.md).
 _Avoid_: model override, persona provider.
 
 **Share**:
@@ -397,7 +397,7 @@ An action an App offers *this* Persona *now* — "reply to Denise's DM", "say so
 _Avoid_: action, option, tool, command.
 
 **System One judge**:
-The fast, calibrated *weighing* half of a Relevance Realization call: state + typed questions → probabilities, no prose (Jev, a local decision model, or an LLM emulation). Served by providers on the **Decisions** tier. The *voicing* half stays with the LLM. Initiative samples from its distribution rather than taking the top pick. See [ADR 0019](docs/adr/0019-system-one-judge.md) and [ADR 0034](docs/adr/0034-system-one-through-providers.md).
+The fast, calibrated *weighing* half of a Relevance Realization call: state + typed questions → probabilities, no prose (Jev, a local decision model, or an LLM emulation). Served by providers on the **Decisions** tier, set in Control Panel → Decision Models. The *voicing* half stays with the LLM. Initiative samples from its distribution rather than taking the top pick. See [ADR 0019](docs/adr/0019-system-one-judge.md) and [ADR 0034](docs/adr/0034-system-one-through-providers.md).
 _Avoid_: classifier, scorer, router.
 
 **Happening**:

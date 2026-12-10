@@ -18,10 +18,12 @@ import {
 import type { LlmProviderEntry } from '../../../api/model/llmProviderEntry';
 import {
     DECISIONS,
-    JOB_COMPLEXITIES,
+    type ModelKind,
     PROVIDER_TYPES,
     providerType,
     REASONING_EFFORTS,
+    tiersOf,
+    toggleLanguageTier,
 } from './constants';
 import ProviderModal from './ProviderModal';
 import { DEFAULT_SHARE } from './split';
@@ -31,10 +33,12 @@ const CLAUDE_EFFORTS = REASONING_EFFORTS.filter((r) =>
 );
 
 export default function ProviderEditor({
+    kind = 'language',
     entry,
     isNew,
     onClose,
 }: {
+    kind?: ModelKind;
     entry: LlmProviderEntry;
     isNew: boolean;
     onClose: () => void;
@@ -64,8 +68,10 @@ export default function ProviderEditor({
     const set = (patch: Partial<LlmProviderEntry>) =>
         setForm((prev) => ({ ...prev, ...patch }));
 
-    const kind = providerType(form.type);
+    const preset = providerType(form.type);
     const isClaude = form.type === 'anthropic';
+    const deciding = kind === 'decisions';
+    const noun = deciding ? 'Decision Model' : 'Language Model';
 
     const handleTypeChange = (type: string) => {
         const next = providerType(type);
@@ -86,10 +92,13 @@ export default function ProviderEditor({
         });
     };
 
-    const toggleComplexity = (value: number) => {
-        const current = form.supportedComplexities ?? 0;
-        set({ supportedComplexities: current ^ value || 1 });
-    };
+    const toggleComplexity = (value: number) =>
+        set({
+            supportedComplexities: toggleLanguageTier(
+                form.supportedComplexities ?? 0,
+                value,
+            ),
+        });
 
     const handleSave = () => {
         if (isNew) {
@@ -103,7 +112,7 @@ export default function ProviderEditor({
 
     return (
         <ProviderModal
-            title={isNew ? 'Add Provider' : 'Edit Provider'}
+            title={isNew ? `Add ${noun}` : `Edit ${noun}`}
             onClose={onClose}
             buttons={
                 <>
@@ -130,9 +139,14 @@ export default function ProviderEditor({
                     <ComboBox
                         value={form.type}
                         onChange={(e) => handleTypeChange(e.target.value)}
-                        options={Object.entries(PROVIDER_TYPES).map(
-                            ([value, t]) => ({ value, label: t.option }),
-                        )}
+                        options={Object.entries(PROVIDER_TYPES)
+                            .filter(
+                                ([value]) => !deciding || value !== 'anthropic',
+                            )
+                            .map(([value, t]) => ({
+                                value,
+                                label: t.option,
+                            }))}
                     />
                 </FieldRow>
 
@@ -161,7 +175,7 @@ export default function ProviderEditor({
                     </FieldRow>
                 )}
 
-                {kind.keyHint && (
+                {preset.keyHint && (
                     <FieldRow label="API Key">
                         <TextBox
                             type="password"
@@ -169,7 +183,7 @@ export default function ProviderEditor({
                             onChange={(e) =>
                                 set({ apiKey: e.target.value || null })
                             }
-                            placeholder={kind.keyHint}
+                            placeholder={preset.keyHint}
                         />
                     </FieldRow>
                 )}
@@ -181,7 +195,7 @@ export default function ProviderEditor({
                         onChange={(e) =>
                             set({ modelName: e.target.value || null })
                         }
-                        placeholder={kind.modelHint}
+                        placeholder={deciding ? 'e.g. d1:3b' : preset.modelHint}
                     />
                     {entry.id && (
                         <datalist id={`models-list-${entry.id}`}>
@@ -192,7 +206,7 @@ export default function ProviderEditor({
                     )}
                 </FieldRow>
 
-                {(form.type === 'ollama' || isClaude) && (
+                {!deciding && (form.type === 'ollama' || isClaude) && (
                     <FieldRow label="Reasoning">
                         <ComboBox
                             aria-label="Reasoning"
@@ -230,14 +244,16 @@ export default function ProviderEditor({
                             set({ reserved: v === 'reserved' })
                         }
                     >
-                        <RadioButton value="all">All personas</RadioButton>
+                        <RadioButton value="all">
+                            {deciding ? 'Every decision' : 'All personas'}
+                        </RadioButton>
                         <RadioButton value="reserved">
                             Only personas pinned to it
                         </RadioButton>
                     </RadioGroup>
                 </FieldRow>
 
-                {!form.reserved && (
+                {!deciding && !form.reserved && (
                     <FieldRow label="Handles" controlId={handlesId}>
                         <Stack
                             as="fieldset"
@@ -250,9 +266,7 @@ export default function ProviderEditor({
                             aria-label="Handles"
                             title="Which kinds of generation jobs this provider is trusted with — heavier jobs need a stronger model"
                         >
-                            {JOB_COMPLEXITIES.filter(
-                                (c) => !isClaude || c.value !== DECISIONS,
-                            ).map((c) => (
+                            {tiersOf('language').map((c) => (
                                 <CheckBox
                                     key={c.value}
                                     title={c.hint}
@@ -280,7 +294,7 @@ export default function ProviderEditor({
                             onChange={(e) =>
                                 set({ share: Number(e.target.value) })
                             }
-                            title="Its part of the personas, next to the other models at the same priority: 50 and 50 is half each"
+                            title={`Its part of the ${deciding ? 'calls' : 'personas'}, next to the other models at the same priority: 50 and 50 is half each`}
                         />
                     </FieldRow>
                 )}
@@ -293,7 +307,7 @@ export default function ProviderEditor({
                             onChange={(e) =>
                                 set({ priority: Number(e.target.value) })
                             }
-                            title="Lower goes first; equal priorities split personas by share"
+                            title={`Lower goes first; equal priorities split ${deciding ? 'calls' : 'personas'} by share`}
                         />
                     </FieldRow>
                 )}
