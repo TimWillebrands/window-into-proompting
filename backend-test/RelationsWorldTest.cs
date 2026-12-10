@@ -290,7 +290,7 @@ public partial class PlacesTest
 
     private LifeContext Life(Guid partyId, Guid self, params (Guid Id, string Name)[] cast) => new(
         partyId, new CastMember { Id = self, Name = cast.Single(c => c.Id == self).Name },
-        cast.Select(c => new CastMember { Id = c.Id, Name = c.Name }).ToList(), new HashSet<Guid>(), new List<ChatGroupInfo>(),
+        cast.Select(c => new CastMember { Id = c.Id, Name = c.Name }).ToList(), new List<ChatGroupInfo>(),
         new List<WorldActivity>(), _fx.Time.GetUtcNow(), new Dictionary<Guid, PartyTown.World.Self.AttentionLook>());
 
     [Fact]

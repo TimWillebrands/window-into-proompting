@@ -58,7 +58,7 @@ public sealed class RelationsApp(IGrainFactory grains, WorldMemory? memory = nul
         var theirs = await theirTies.GetTieAsync(ctx.Self.Id);
         var mutual = await myTies.GetClosestAsync() == other && await theirTies.GetClosestAsync() == ctx.Self.Id;
         var name = ctx.NameOf(other);
-        var offers = RelationRules.Askable(book, ctx.Self.Id, other, mine, theirs, ctx.IsHuman(other), mutual, now)
+        var offers = RelationRules.Askable(book, ctx.Self.Id, other, mine, theirs, mutual, now)
             .Select(k => new Affordance(Id, RelationRules.Label(k, name), 1, other, k.ToString()))
             .ToList();
         if (RelationRules.MayBreakUp(book, ctx.Self.Id, other, mine)) offers.Add(new Affordance(Id, $"Break up with {name}", 0, other, BreakUp));
@@ -71,7 +71,7 @@ public sealed class RelationsApp(IGrainFactory grains, WorldMemory? memory = nul
         var offers = new List<Affordance>();
         var acquired = (await grains.GetGrain<IDesiresGrain>(WorldKeys.Life(ctx.PartyId, self)).GetAsync()).Acquired;
         var ties = grains.GetGrain<IPersonaTiesGrain>(WorldKeys.Life(ctx.PartyId, self));
-        var here = snapshot.Bodies.Where(b => b.ParticipantId != self && b.PlaceId == me.PlaceId && !b.IsWalking && !b.Asleep && !ctx.IsHuman(b.ParticipantId)).Select(b => b.ParticipantId).ToHashSet();
+        var here = snapshot.Bodies.Where(b => b.ParticipantId != self && b.PlaceId == me.PlaceId && !b.IsWalking && !b.Asleep).Select(b => b.ParticipantId).ToHashSet();
         var closed = snapshot.Places.Where(p => p.Keyed()).ToList();
 
         foreach (var place in closed.Where(p => p.Keyholders.Contains(self)))

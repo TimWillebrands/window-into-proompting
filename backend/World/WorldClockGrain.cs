@@ -122,10 +122,10 @@ public sealed class WorldClockGrain(
         await SaveAsync();
     }
 
-    public async Task<bool> TrySpendAsync(bool forHuman)
+    public async Task<bool> TrySpendAsync()
     {
         var now = DateTimeOffset.UtcNow;
-        if (!forHuman && !ClockPolicy.WithinBudget(state.State.ActionTimes, state.State.MaxActionsPerHour, now)) return false;
+        if (!ClockPolicy.WithinBudget(state.State.ActionTimes, state.State.MaxActionsPerHour, now)) return false;
         state.State.ActionTimes.Add(now.ToUnixTimeMilliseconds());
         await SaveAsync();
         return true;
@@ -226,7 +226,7 @@ public sealed class WorldClockGrain(
         var humans = info.Participants.Where(p => p.Driver == DriverKind.User && p.Id != Narrator.PersonaId).ToList();
         var id = Guid.NewGuid();
         await GrainFactory.GetGrain<IPersonaRootGrain>(Guid.Empty).AddPersona(
-            new Persona(id, name, PlayerAuto.HumanSheet, "A real person, not a character."));
+            new Persona(id, name, PlayerAuto.HumanSheet, string.Empty));
         await party.AddParticipantsAsync(new List<PartyParticipant> { new() { Id = id, Name = name, Driver = DriverKind.User } });
 
         state.State.PlayersByClerkId[clerkUserId] = id;
@@ -514,7 +514,7 @@ public interface IWorldClockGrain : IGrainWithGuidKey
     [Alias("AnnounceAsync")] Task<WorldActivity> AnnounceAsync(string text, Guid? placeId = null);
     [Alias("NotifyAsync")] Task NotifyAsync(List<Guid> personaIds);
     [Alias("RemindAsync")] Task RemindAsync(Guid personaId, long? at);
-    [Alias("TrySpendAsync")] Task<bool> TrySpendAsync(bool forHuman);
+    [Alias("TrySpendAsync")] Task<bool> TrySpendAsync();
 }
 
 [GenerateSerializer, Alias("PartyTown.World.WorldClockState")]

@@ -37,8 +37,8 @@ public class ReflexWorldTest(ReflexWorldTest.Fixture fx) : IClassFixture<ReflexW
 
     private IPersonaReflexGrain Reflex(Guid party, Guid who) => Grains.GetGrain<IPersonaReflexGrain>(WorldKeys.Life(party, who));
 
-    private static Percept Dm(Guid from, Guid room, bool human = false, string text = "you around?", string name = "Hana")
-        => new(PerceptKind.Direct, from, name, human, text, room);
+    private static Percept Dm(Guid from, Guid room, string text = "you around?", string name = "Hana")
+        => new(PerceptKind.Direct, from, name, text, room);
 
     [Fact]
     public async Task PausedWorld_LeavesEveryMessageToTheNormalPath()
@@ -67,31 +67,18 @@ public class ReflexWorldTest(ReflexWorldTest.Fixture fx) : IClassFixture<ReflexW
     }
 
     [Fact]
-    public async Task Soon_BecomesAnIntention_AndTheHumanIsOwedByADeadline()
+    public async Task Soon_BecomesAnIntention_WhoeverWrote()
     {
         var (party, denise, hana) = await WorldAsync(hanaHuman: true);
         var room = Guid.NewGuid();
         ScriptedJudge.Pick(ReflexOptions.Soon);
 
-        var verdict = await Reflex(party, denise).PerceiveAsync(Dm(hana, room, human: true));
+        var verdict = await Reflex(party, denise).PerceiveAsync(Dm(hana, room));
 
         Assert.False(verdict.Proceed);
         var held = Assert.Single(await Reflex(party, denise).GetIntentionsAsync());
         Assert.Equal(room, held.RoomId);
-        Assert.NotNull(held.OwedBy);
-        Assert.True(held.DueAt <= held.OwedBy);
         Assert.Contains("get back to Hana", await Reflex(party, denise).GetMindAsync());
-    }
-
-    [Fact]
-    public async Task PersonaToPersona_NobodyIsOwed_SoItCanSlipTheirMind()
-    {
-        var (party, denise, hana) = await WorldAsync();
-        ScriptedJudge.Pick(ReflexOptions.Soon);
-
-        await Reflex(party, denise).PerceiveAsync(Dm(hana, Guid.NewGuid()));
-
-        Assert.Null(Assert.Single(await Reflex(party, denise).GetIntentionsAsync()).OwedBy);
     }
 
     [Fact]
@@ -154,24 +141,8 @@ public class ReflexWorldTest(ReflexWorldTest.Fixture fx) : IClassFixture<ReflexW
         Assert.Equal(asked + 1, ScriptedJudge.Asked);
     }
 
-    [Fact]
-    public async Task MidConversation_AHumansLine_HoldsThemEvenWhenWindingDown()
-    {
-        var (party, denise, hana) = await WorldAsync(hanaHuman: true);
-        var room = Guid.NewGuid();
-        ScriptedJudge.Pick(ReflexOptions.Brief);
-        await Reflex(party, denise).NoteSpokeAsync(room);
-        var asked = ScriptedJudge.Asked;
-
-        var verdict = await Reflex(party, denise).PerceiveAsync(Dm(hana, room, human: true, text: "haha ok, thanks!") with { WindingDown = true, Thermostat = "This conversation is winding down." });
-
-        Assert.True(verdict.Proceed);
-        Assert.Equal("mid-conversation", verdict.Note);
-        Assert.Equal(asked, ScriptedJudge.Asked);
-    }
-
     private static Percept Said(PerceptKind kind, Guid from, string name, Guid room, string text, bool named = false)
-        => new(kind, from, name, false, text, room, Named: named);
+        => new(kind, from, name, text, room, Named: named);
 
     [Theory]
     [InlineData(PerceptKind.Line)]
@@ -226,7 +197,7 @@ public class ReflexWorldTest(ReflexWorldTest.Fixture fx) : IClassFixture<ReflexW
         var asked = ScriptedJudge.Asked;
 
         for (var i = 0; i < 6; i++)
-            await Reflex(party, denise).PerceiveAsync(new Percept(PerceptKind.Line, hana, "Hana", false, "anyway", Guid.NewGuid()));
+            await Reflex(party, denise).PerceiveAsync(new Percept(PerceptKind.Line, hana, "Hana", "anyway", Guid.NewGuid()));
 
         Assert.True(ScriptedJudge.Asked - asked < 6);
     }
@@ -367,7 +338,7 @@ public class ReflexWorldTest(ReflexWorldTest.Fixture fx) : IClassFixture<ReflexW
         var dm = await Grains.GetGrain<IPartyGrain>(party).GetOrCreateDirectChatAsync(hana, denise);
         ScriptedJudge.Pick(ReflexOptions.Brief);
 
-        var verdict = await Reflex(party, denise).PerceiveAsync(Dm(hana, dm.Id, human: true));
+        var verdict = await Reflex(party, denise).PerceiveAsync(Dm(hana, dm.Id));
 
         Assert.False(verdict.Proceed);
         Assert.StartsWith(ReflexVerdict.Holding, verdict.Note);
@@ -376,26 +347,9 @@ public class ReflexWorldTest(ReflexWorldTest.Fixture fx) : IClassFixture<ReflexW
     }
 
     [Fact]
-    public async Task Soon_TowardAHuman_StillSendsTheQuickLine_AndKeepsTheIntention()
+    public async Task Soon_SendsNothing_WhoeverWrote()
     {
         var (party, denise, hana) = await WorldAsync(hanaHuman: true);
-        var dm = await Grains.GetGrain<IPartyGrain>(party).GetOrCreateDirectChatAsync(hana, denise);
-        ScriptedJudge.Pick(ReflexOptions.Soon);
-
-        var verdict = await Reflex(party, denise).PerceiveAsync(Dm(hana, dm.Id, human: true));
-
-        Assert.False(verdict.Proceed);
-        Assert.StartsWith(ReflexVerdict.Holding, verdict.Note);
-        var held = Assert.Single(await Reflex(party, denise).GetIntentionsAsync());
-        Assert.NotNull(held.OwedBy);
-        await TestWait.UntilAsync(() => SpokeAsync(dm.Id, denise), TimeSpan.FromSeconds(5));
-        Assert.Single(await Reflex(party, denise).GetIntentionsAsync());
-    }
-
-    [Fact]
-    public async Task Soon_BetweenPersonas_SendsNothing()
-    {
-        var (party, denise, hana) = await WorldAsync();
         var dm = await Grains.GetGrain<IPartyGrain>(party).GetOrCreateDirectChatAsync(hana, denise);
         ScriptedJudge.Pick(ReflexOptions.Soon);
 
@@ -412,7 +366,7 @@ public class ReflexWorldTest(ReflexWorldTest.Fixture fx) : IClassFixture<ReflexW
         var (party, denise, hana) = await WorldAsync(hanaHuman: true);
         var dm = await Grains.GetGrain<IPartyGrain>(party).GetOrCreateDirectChatAsync(hana, denise);
         ScriptedJudge.Pick(ReflexOptions.Brief);
-        await Reflex(party, denise).PerceiveAsync(Dm(hana, dm.Id, human: true));
+        await Reflex(party, denise).PerceiveAsync(Dm(hana, dm.Id));
 
         await Reflex(party, denise).NoteSpokeAsync(dm.Id, 1, initiated: true);
 
@@ -427,15 +381,16 @@ public class ReflexWorldTest(ReflexWorldTest.Fixture fx) : IClassFixture<ReflexW
         var (party, denise, hana) = await WorldAsync(hanaHuman: true);
         var dm = await Grains.GetGrain<IPartyGrain>(party).GetOrCreateDirectChatAsync(hana, denise);
         ScriptedJudge.Pick(ReflexOptions.Soon);
-        await Reflex(party, denise).PerceiveAsync(Dm(hana, dm.Id, human: true));
-        await TestWait.UntilAsync(async () => await TurnsAsync(dm.Id, denise) == 1, TimeSpan.FromSeconds(5));
+        await Reflex(party, denise).PerceiveAsync(Dm(hana, dm.Id));
 
-        fx.Time.Advance(ReflexMath.OwedWithin);
+        fx.Time.Advance(LongestPutOff);
         await Reflex(party, denise).SurfaceAsync();
 
         Assert.Empty(await Reflex(party, denise).GetIntentionsAsync());
-        await TestWait.UntilAsync(async () => await TurnsAsync(dm.Id, denise) == 2, TimeSpan.FromSeconds(5));
+        await TestWait.UntilAsync(async () => await TurnsAsync(dm.Id, denise) == 1, TimeSpan.FromSeconds(5));
     }
+
+    private static readonly TimeSpan LongestPutOff = TimeSpan.FromMinutes(46);
 
     private async Task<int> TurnsAsync(Guid room, Guid who)
         => (await Grains.GetGrain<IChatGroupGrain>(room).GetMessagesUntilAsync(int.MaxValue)).Count(m => m.SenderId == who);
@@ -446,8 +401,8 @@ public class ReflexWorldTest(ReflexWorldTest.Fixture fx) : IClassFixture<ReflexW
         var (party, denise, hana) = await WorldAsync(hanaHuman: true);
         var dm = await Grains.GetGrain<IPartyGrain>(party).GetOrCreateDirectChatAsync(hana, denise);
         ScriptedJudge.Pick(ReflexOptions.Soon);
-        await Reflex(party, denise).PerceiveAsync(Dm(hana, dm.Id, human: true));
-        fx.Time.Advance(ReflexMath.OwedWithin);
+        await Reflex(party, denise).PerceiveAsync(Dm(hana, dm.Id));
+        fx.Time.Advance(LongestPutOff);
 
         await Grains.GetGrain<IWorldClockGrain>(party).RemindAsync(denise, 1);
         await Grains.GetGrain<IWorldClockGrain>(party).PulseAsync();

@@ -41,7 +41,7 @@ public sealed class TogetherApp(IGrainFactory grains) : IWorldApp
             var name = ctx.NameOf(other.ParticipantId);
             var nowMs = ctx.Now.ToUnixTimeMilliseconds();
             var moment = Touch.Moment(nowMs, me.ArrivedAt, other.ArrivedAt, Math.Max(mine.LastAt, theirs.LastAt));
-            foreach (var p in Touch.Offered(allowed, mine, theirs, ctx.IsHuman(other.ParticipantId), mutual, book.Partners(ctx.Self.Id, other.ParticipantId)))
+            foreach (var p in Touch.Offered(allowed, mine, theirs, mutual, book.Partners(ctx.Self.Id, other.ParticipantId)))
             {
                 var offer = new Affordance(Id, Touch.Label(p, name), 0, other.ParticipantId, p);
                 if (Touch.Fits(p, moment, Touch.LastDone(offer.Key, ctx.RecentOwn), nowMs)) affordances.Add(offer);
@@ -68,9 +68,9 @@ public sealed class TogetherApp(IGrainFactory grains) : IWorldApp
 
 public static class Touch
 {
-    public static List<string> Offered(IReadOnlyCollection<string> allowed, TieRead mine, TieRead theirs, bool otherIsHuman, bool mutualClosest, bool partners = false)
+    public static List<string> Offered(IReadOnlyCollection<string> allowed, TieRead mine, TieRead theirs, bool mutualClosest, bool partners = false)
         => allowed.Where(p => (partners ? !Strained(mine) && !Strained(theirs) : Allows(p, mine) && Allows(p, theirs))
-            && !(Intimate(p) && (otherIsHuman || !(mutualClosest || partners)))).ToList();
+            && !(Intimate(p) && !(mutualClosest || partners))).ToList();
 
     private static bool Strained(TieRead tie) => tie.Warmth <= RelationRules.Strained;
 

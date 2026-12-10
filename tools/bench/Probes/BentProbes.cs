@@ -179,14 +179,14 @@ public static class BentProbes
 
     private static readonly (string Key, Percept Percept)[] Percepts =
     {
-        ("a friend's bad news, not said to them", new Percept(PerceptKind.Line, Guid.NewGuid(), "Sem", false,
+        ("a friend's bad news, not said to them", new Percept(PerceptKind.Line, Guid.NewGuid(), "Sem",
             "sorry im quiet, got the call about my dad this morning. not great", Guid.NewGuid(),
             Context: new[] { "Lotte: noor that playlist you made for saturday was SO good", "Daan: fr best part of the night" })),
-        ("praise for someone else", new Percept(PerceptKind.Line, Guid.NewGuid(), "Lotte", false,
+        ("praise for someone else", new Percept(PerceptKind.Line, Guid.NewGuid(), "Lotte",
             "daan your talk last night was the best thing i've seen all year, everyone's still on about it", Guid.NewGuid())),
-        ("an odd idea thrown out", new Percept(PerceptKind.Line, Guid.NewGuid(), "Daan", false,
+        ("an odd idea thrown out", new Percept(PerceptKind.Line, Guid.NewGuid(), "Daan",
             "ok hear me out. what if nobody remembers being a baby because language overwrites it", Guid.NewGuid())),
-        ("a detail that's wrong", new Percept(PerceptKind.Line, Guid.NewGuid(), "Lotte", false,
+        ("a detail that's wrong", new Percept(PerceptKind.Line, Guid.NewGuid(), "Lotte",
             "the 8:12 is late because of the weather, it's always the weather", Guid.NewGuid())),
     };
 

@@ -106,11 +106,10 @@ public sealed class FollowThrough(ISystemOneJudge judge, IGrainFactory grains, I
                 }
                 else if (made.Answer && !answerSettled && PromiseRules.GetBackAt(when, local, Random.Shared.NextDouble(), day) is { } due)
                 {
-                    var human = (await grains.HumansAsync(partyId)).Contains(other);
-                    if (!human && await ReflexOf(partyId, other).GotBackAsync(roomId))
+                    if (await ReflexOf(partyId, other).GotBackAsync(roomId))
                         logger.LogInformation("Follow-through {Speaker} → {Other}: they just got back to them here, so this is the talk, not one more get-back", Name(speakerId), Name(other));
                     else
-                        await reflex.PromisedAsync(new Reflex.Promised(roomId, other, Name(other), human,
+                        await reflex.PromisedAsync(new Reflex.Promised(roomId, other, Name(other),
                             asked is null ? string.Empty : WorldStream.Clip(asked, 160), made.Id, due, recent[^1].MessageId));
                 }
             }

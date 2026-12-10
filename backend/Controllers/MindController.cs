@@ -47,5 +47,5 @@ public sealed record MindEntryRead(long Ts, string Kind, string Side, string Tex
     public const string World = "world";
 
     public static MindEntryRead Of(MindEntry e)
-        => new(e.Ts, e.Kind, MindKinds.Own(e.Kind) ? Own : World, e.Text, e.Intent, e.Heard, e.Where, e.Privy is not null, e.Action, e.Declined);
+        => new(e.Ts, e.Kind, MindKinds.Own(e.Kind) ? Own : World, e.Text, e.Intent, e.Heard, e.Where, MindRules.Bound(e), e.Action, e.Declined);
 }

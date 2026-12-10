@@ -853,18 +853,18 @@ public class SpeakingSessionTest
     [Fact]
     public void IntentIsOwn_OnlyTheirFreshLastThought_InTheTurnsTheyGet()
     {
-        var thought = MindEntries.Thought("she might have forgotten", "Ask whether Sunday still stands.", null, false, Ago(1));
+        var thought = MindEntries.Thought("she might have forgotten", "Ask whether Sunday still stands.", false, Ago(1));
         var mind = new MindSnapshot { Entries = new List<MindEntry> { thought } };
         var room = Guid.NewGuid();
-        var turns = MindView.Speech(mind, room, null, null, Now);
-        var hidden = new MindSnapshot { Entries = new List<MindEntry> { thought with { Privy = "elsewhere" } } };
+        var turns = MindView.Speech(mind, room, null, Now);
+        var hidden = new MindSnapshot { Entries = new List<MindEntry> { thought with { Declined = true } } };
         var stale = new MindSnapshot { Entries = new List<MindEntry> { thought with { Ts = Ago(3) } } };
 
         Assert.True(MindSpeech.IntentIsOwn(mind, turns, "  Ask whether Sunday still stands. ", Now));
         Assert.False(MindSpeech.IntentIsOwn(mind, turns, "Ask about the bakery.", Now));
         Assert.False(MindSpeech.IntentIsOwn(mind, turns, null, Now));
-        Assert.False(MindSpeech.IntentIsOwn(hidden, MindView.Speech(hidden, room, null, null, Now), "Ask whether Sunday still stands.", Now));
-        Assert.False(MindSpeech.IntentIsOwn(stale, MindView.Speech(stale, room, null, null, Now), "Ask whether Sunday still stands.", Now));
+        Assert.False(MindSpeech.IntentIsOwn(hidden, MindView.Speech(hidden, room, null, Now), "Ask whether Sunday still stands.", Now));
+        Assert.False(MindSpeech.IntentIsOwn(stale, MindView.Speech(stale, room, null, Now), "Ask whether Sunday still stands.", Now));
     }
 
     [Fact]

@@ -267,7 +267,7 @@ public class InitiativeHandleTest
     private static LifeContext Ctx(IReadOnlyDictionary<Guid, Desire>? wanted)
     {
         var self = new CastMember { Id = Guid.NewGuid(), Name = "Justin" };
-        return new LifeContext(Guid.Empty, self, new List<CastMember> { self }, new HashSet<Guid>(), new List<ChatGroupInfo>(), new List<WorldActivity>(),
+        return new LifeContext(Guid.Empty, self, new List<CastMember> { self }, new List<ChatGroupInfo>(), new List<WorldActivity>(),
             DateTimeOffset.UtcNow, new Dictionary<Guid, AttentionLook>(), wanted);
     }
 

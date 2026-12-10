@@ -44,8 +44,8 @@ public sealed class KeyWants(ISystemOneJudge judge, IGrainFactory grains, IWorld
         try
         {
             var cast = await grains.GetGrain<IPartyGrain>(partyId).GetCastAsync();
-            if (cast.FirstOrDefault(c => c.Id == door.VisitorId) is not { DefaultDriver: DriverKind.LLM } visitor) return;
-            if (cast.FirstOrDefault(c => c.Id == door.HostId) is not { DefaultDriver: DriverKind.LLM } host) return;
+            if (cast.FirstOrDefault(c => c.Id == door.VisitorId) is not { } visitor) return;
+            if (cast.FirstOrDefault(c => c.Id == door.HostId) is not { } host) return;
             var book = await grains.GetGrain<IRelationsGrain>(partyId).GetAsync();
             var mine = await Ties(partyId, visitor.Id).GetTieAsync(host.Id);
             var theirs = await Ties(partyId, host.Id).GetTieAsync(visitor.Id);
@@ -53,10 +53,10 @@ public sealed class KeyWants(ISystemOneJudge judge, IGrainFactory grains, IWorld
 
             var standing = RelationRules.Standing(book, visitor.Id, host.Id);
             var (v, h) = (First(visitor), First(host));
-            await WantAsync(partyId, door, visitor, host, DesireKind.Having, standing,
+            if (visitor.DefaultDriver == DriverKind.LLM) await WantAsync(partyId, door, visitor, host, DesireKind.Having, standing,
                 $"{v} wishes they didn't have to knock at {door.PlaceName} any more.",
                 $"You put in one short line, second person, what {v} wants: to stop being kept outside {door.PlaceName}, {h}'s place to open or not. Their words, not a slogan.");
-            await WantAsync(partyId, door, host, visitor, DesireKind.Being, standing,
+            if (host.DefaultDriver == DriverKind.LLM) await WantAsync(partyId, door, host, visitor, DesireKind.Being, standing,
                 $"{h} would rather hand {v} a key to {door.PlaceName} than keep opening the door, being who they are.",
                 $"You put in one short line, second person, what {h} wants: to give {v} their own way into {door.PlaceName}, and what letting them in would mean. Their words, not a slogan.");
         }

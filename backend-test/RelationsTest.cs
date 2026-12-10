@@ -26,8 +26,8 @@ public class RelationsTest
 
     private static string? First(Guid id) => id == Justin ? "Justin" : id == Anne ? "Anne" : id == Denise ? "Denise" : null;
 
-    private static List<AskKind> Askable(RelationBook book, TieRead mine, TieRead theirs, bool human = false, bool mutual = true)
-        => RelationRules.Askable(book, Justin, Anne, mine, theirs, human, mutual, Now);
+    private static List<AskKind> Askable(RelationBook book, TieRead mine, TieRead theirs, bool mutual = true)
+        => RelationRules.Askable(book, Justin, Anne, mine, theirs, mutual, Now);
 
     [Fact]
     public void AskingOut_TakesMutualClosenessBothWays()
@@ -36,9 +36,6 @@ public class RelationsTest
         Assert.Empty(Askable(Book(), Close, Cool));
         Assert.Empty(Askable(Book(), Close, Close, mutual: false));
     }
-
-    [Fact]
-    public void NobodyAsksAHuman() => Assert.Empty(Askable(Book(), Close, Close, human: true));
 
     [Fact]
     public void SomeoneTaken_IsNotAskedOut()
@@ -199,22 +196,22 @@ public class RelationsTest
     {
         var pair = new[] { Poses.HoldHands, Poses.SlowDance };
         var stranger = new TieRead(0, 0);
-        Assert.Equal(pair, Touch.Offered(pair, stranger, stranger, false, false, partners: true));
-        Assert.Empty(Touch.Offered(pair, stranger, stranger, false, false));
+        Assert.Equal(pair, Touch.Offered(pair, stranger, stranger, false, partners: true));
+        Assert.Empty(Touch.Offered(pair, stranger, stranger, false));
     }
 
     [Fact]
-    public void Partners_StillDontWhenItsSour_OrInitiateTowardAHuman()
+    public void Partners_StillDontWhenItsSour()
     {
         var pair = new[] { Poses.HoldHands };
-        Assert.Empty(Touch.Offered(pair, Sour, Close, false, true, partners: true));
-        Assert.Empty(Touch.Offered(pair, Close, Close, otherIsHuman: true, true, partners: true));
+        Assert.Empty(Touch.Offered(pair, Sour, Close, true, partners: true));
+        Assert.Equal(pair, Touch.Offered(pair, Close, Close, true, partners: true));
     }
 
     [Fact]
     public void Reflex_KnowsYourSpouseEvenBeforeYouTalked()
     {
-        var percept = new Percept(PerceptKind.Arrival, Anne, "Anne", false);
+        var percept = new Percept(PerceptKind.Arrival, Anne, "Anne");
         var sense = new Sense("Justin", null, null, null, 0, 1, new Bond(0, 0, null), Array.Empty<string>(), "you're married");
         var state = ReflexWeighing.State(percept, sense);
         Assert.Contains("Justin and Anne: you're married.", state);

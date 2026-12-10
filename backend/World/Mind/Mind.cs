@@ -96,7 +96,6 @@ public static class MindRules
     public static readonly TimeSpan Horizon = TimeSpan.FromHours(12);
     public static readonly TimeSpan ElsewhereWithin = TimeSpan.FromMinutes(20);
     public static readonly TimeSpan SaidSlack = TimeSpan.FromSeconds(5);
-    public const string Sealed = "sealed";
     public const int ElsewhereExchanges = 3;
     public const int SpeechShown = 24;
     public const int LifeShown = 30;
@@ -169,12 +168,14 @@ public static class MindRules
 
     public static string PrivyOf(Guid roomId) => roomId.ToString("N");
 
-    public static bool Visible(MindEntry entry, string? audience) => entry.Privy is null || (entry.Privy != Sealed && entry.Privy == audience);
+    public static bool Bound(MindEntry entry) => entry.Kind == MindKinds.Recalled && entry.Privy is not null;
+
+    public static bool Visible(MindEntry entry) => !Bound(entry);
 
     public static bool Recent(MindEntry entry, DateTimeOffset now) => now.ToUnixTimeMilliseconds() - entry.Ts <= (long)Horizon.TotalMilliseconds;
 
-    public static List<MindEntry> Shown(MindSnapshot mind, string? audience, int count, DateTimeOffset now)
-        => mind.Entries.Where(e => Visible(e, audience) && Recent(e, now)).OrderBy(e => e.Ts).TakeLast(count).ToList();
+    public static List<MindEntry> Shown(MindSnapshot mind, int count, DateTimeOffset now)
+        => mind.Entries.Where(e => Visible(e) && Recent(e, now)).OrderBy(e => e.Ts).TakeLast(count).ToList();
 
     public static string At(long ts, DateTimeOffset now)
     {
@@ -197,23 +198,23 @@ You've come to a stop, and the last stretch is about to slip away from you. Befo
 
 public static class MindEntries
 {
-    public static MindEntry Thought(string thought, string? intent, string? privy, bool declined, long ts, Guid? roomId = null, string? where = null)
-        => new() { Kind = MindKinds.Thought, Text = thought, Intent = intent, Privy = privy, Declined = declined, Ts = ts, RoomId = roomId, Where = where };
+    public static MindEntry Thought(string thought, string? intent, bool declined, long ts, Guid? roomId = null, string? where = null)
+        => new() { Kind = MindKinds.Thought, Text = thought, Intent = intent, Declined = declined, Ts = ts, RoomId = roomId, Where = where };
 
-    public static MindEntry Deed(WorldActivity activity, string? privy)
-        => new() { Kind = MindKinds.Deed, Text = activity.Summary, Action = activity.Action, Ts = activity.Ts, Key = activity.Id.ToString("N"), Privy = privy };
+    public static MindEntry Deed(WorldActivity activity)
+        => new() { Kind = MindKinds.Deed, Text = activity.Summary, Action = activity.Action, Ts = activity.Ts, Key = activity.Id.ToString("N") };
 
-    public static MindEntry Said(Guid roomId, string? where, string line, string? heard, string? privy, long ts)
-        => new() { Kind = MindKinds.Said, RoomId = roomId, Where = where, Text = line, Heard = heard, Privy = privy, Ts = ts };
+    public static MindEntry Said(Guid roomId, string? where, string line, string? heard, long ts)
+        => new() { Kind = MindKinds.Said, RoomId = roomId, Where = where, Text = line, Heard = heard, Ts = ts };
 
-    public static MindEntry Aside(Guid roomId, string? where, string text, string? privy, long ts)
-        => new() { Kind = MindKinds.Aside, RoomId = roomId, Where = where, Text = text, Privy = privy, Ts = ts };
+    public static MindEntry Aside(Guid roomId, string? where, string text, long ts)
+        => new() { Kind = MindKinds.Aside, RoomId = roomId, Where = where, Text = text, Ts = ts };
 
-    public static MindEntry Recalled(Guid roomId, string snippet, string? privy, long ts)
-        => new() { Kind = MindKinds.Recalled, RoomId = roomId, Text = snippet, Privy = privy, Ts = ts };
+    public static MindEntry Recalled(Guid roomId, string snippet, long ts)
+        => new() { Kind = MindKinds.Recalled, RoomId = roomId, Text = snippet, Privy = MindRules.PrivyOf(roomId), Ts = ts };
 
-    public static MindEntry Stayed(Guid roomId, string? where, string text, string? privy, long ts, string key)
-        => new() { Kind = MindKinds.Stayed, RoomId = roomId, Where = where, Text = text, Privy = privy, Ts = ts, Key = key };
+    public static MindEntry Stayed(Guid roomId, string? where, string text, long ts, string key)
+        => new() { Kind = MindKinds.Stayed, RoomId = roomId, Where = where, Text = text, Ts = ts, Key = key };
 
     public static MindEntry Mull(string text, long ts) => new() { Kind = MindKinds.Mull, Text = text, Ts = ts };
 

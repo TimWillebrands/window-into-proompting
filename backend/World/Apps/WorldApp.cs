@@ -6,7 +6,6 @@ public sealed record LifeContext(
     Guid PartyId,
     CastMember Self,
     IReadOnlyList<CastMember> Cast,
-    IReadOnlySet<Guid> PlayerIds,
     IReadOnlyList<ChatGroupInfo> Threads,
     IReadOnlyList<WorldActivity> RecentOwn,
     DateTimeOffset Now,
@@ -28,8 +27,6 @@ public sealed record LifeContext(
 
     public Task LookAsync(IGrainFactory grains, Guid target, int? fromMessageId = null)
         => grains.GetGrain<PartyTown.World.Self.IPersonaAttentionGrain>(WorldKeys.Life(PartyId, Self.Id)).LookAsync(target, fromMessageId);
-
-    public bool IsHuman(Guid id) => PlayerIds.Contains(id);
 
     public string NameOf(Guid id) => Cast.FirstOrDefault(c => c.Id == id)?.Name ?? "someone";
 

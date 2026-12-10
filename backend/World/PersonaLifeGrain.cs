@@ -106,7 +106,6 @@ public sealed class PersonaLifeGrain(
         var ripe = TakingStock.Ripeness(mine, deeds, now);
         var ctx = new LifeContext(
             partyId, self, cast,
-            cast.Where(c => c.DefaultDriver == DriverKind.User).Select(c => c.Id).ToHashSet(),
             threads,
             own.Take(12).Where(a => a.Action is not ("fizzle" or "error" or Desires.Lack.Action or OwnHappenings.Action)).Take(8).ToList(),
             now,
@@ -244,9 +243,9 @@ public sealed class PersonaLifeGrain(
         }
 
         var decided = options[choice - 1];
-        var audience = mind is null ? null : await AudienceAsync(partyId, personaId, decided, threads);
+        var hidden = mind is not null && await HiddenAsync(partyId, personaId, decided, threads);
         if (decided.Look)
-            return await ActOnAsync(personaId, self, ctx, decided, decided.Label, null, mind is not null, audience, ct);
+            return await ActOnAsync(personaId, self, ctx, decided, decided.Label, null, mind is not null, hidden, ct);
 
         var where = perceptions.FirstOrDefault(p => p.AppId == decided.AppId)?.Title ?? decided.AppId;
         var knack = Skills.SkillRules.Render(Skills.SkillRules.Match(skills, decided.Label));
@@ -254,7 +253,7 @@ public sealed class PersonaLifeGrain(
         var asked = $"{voicedWorld}\n{knack}# What you've decided\n{decided.Label} ({where})";
         var voiced = mind is null
             ? await llm.For(personaId).CompleteJsonAsync(JobComplexity.General, voicing, asked, ct, 0.8, [LifeChoice.Aside, "intent"], ["decline"], LifeChoice.Refuse)
-            : await llm.For(personaId).CompleteJsonAsync(JobComplexity.General, voicing, MindView.Life(mind, audience, now), asked, ct, 0.8, [LifeChoice.Aside, "intent"], ["decline"], LifeChoice.Refuse);
+            : await llm.For(personaId).CompleteJsonAsync(JobComplexity.General, voicing, MindView.Life(mind, now), asked, ct, 0.8, [LifeChoice.Aside, "intent"], ["decline"], LifeChoice.Refuse);
         var thought = voiced?[LifeChoice.Aside]?.ToString();
         var intent = voiced?["intent"]?.ToString() ?? string.Empty;
         if (LifeChoice.Declined(voiced))
@@ -262,7 +261,7 @@ public sealed class PersonaLifeGrain(
             var day = now.ToLocalTime().Date;
             var ateToday = own.Any(a => a.Action == "eat" && DateTimeOffset.FromUnixTimeMilliseconds(a.Ts).LocalDateTime.Date == day);
             WorldActivity declined;
-            var shown = audience is null ? thought : null;
+            var shown = hidden ? null : thought;
             if (decided.Meets == Bio.Food && !ateToday)
             {
                 logger.LogInformation("Food declined {Persona}: {Label} | {Reason}", self.Name, decided.Label, shown);
@@ -274,20 +273,20 @@ public sealed class PersonaLifeGrain(
                 declined = Activity(personaId, self.Name, "life", "rest", $"thought better of it ({decided.Label})", shown, affordance: decided.Key);
             }
             if (mind is not null)
-                await NoteAsync(partyId, personaId, Thought(thought, intent, audience, true, decided, threads, declined.Ts - 1), MindEntries.Deed(declined, audience));
+                await NoteAsync(partyId, personaId, Thought(thought, intent, true, decided, threads, declined.Ts - 1), MindEntries.Deed(declined));
             return (declined, false);
         }
 
-        if (mind is not null) await NoteAsync(partyId, personaId, Thought(thought, intent, audience, false, decided, threads, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
-        return await ActOnAsync(personaId, self, ctx, decided, intent, thought, mind is not null, audience, ct);
+        if (mind is not null) await NoteAsync(partyId, personaId, Thought(thought, intent, false, decided, threads, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+        return await ActOnAsync(personaId, self, ctx, decided, intent, thought, mind is not null, hidden, ct);
     }
 
     private async Task<(WorldActivity Activity, bool Looked)> ActOnAsync(
-        Guid personaId, CastMember self, LifeContext ctx, Affordance picked, string intent, string? thought, bool minded, string? privy, CancellationToken ct)
+        Guid personaId, CastMember self, LifeContext ctx, Affordance picked, string intent, string? thought, bool minded, bool hidden, CancellationToken ct)
     {
         var (activity, looked) = await ActAsync(personaId, self, ctx, picked, intent, thought, ct);
-        if (privy is not null && activity.Action is "fizzle" or "error") activity = activity with { Thought = null };
-        if (minded) await NoteAsync(ctx.PartyId, personaId, MindEntries.Deed(activity, await DeedPrivyAsync(ctx, activity, privy)));
+        if (hidden && activity.Action is "fizzle" or "error") activity = activity with { Thought = null };
+        if (minded) await NoteAsync(ctx.PartyId, personaId, MindEntries.Deed(activity));
         return (activity, looked);
     }
 
@@ -311,8 +310,8 @@ public sealed class PersonaLifeGrain(
         }
     }
 
-    private static MindEntry Thought(string? thought, string intent, string? privy, bool declined, Affordance decided, IReadOnlyList<ChatGroupInfo> threads, long at)
-        => MindEntries.Thought(thought ?? string.Empty, string.IsNullOrWhiteSpace(intent) ? null : intent, privy, declined, at,
+    private static MindEntry Thought(string? thought, string intent, bool declined, Affordance decided, IReadOnlyList<ChatGroupInfo> threads, long at)
+        => MindEntries.Thought(thought ?? string.Empty, string.IsNullOrWhiteSpace(intent) ? null : intent, declined, at,
             decided.TargetId is { } target && threads.Any(t => t.Id == target) ? target : null);
 
     private async Task NoteAsync(Guid partyId, Guid personaId, params MindEntry[] entries)
@@ -348,32 +347,24 @@ public sealed class PersonaLifeGrain(
         }
     }
 
-    private async Task<string?> AudienceAsync(Guid partyId, Guid personaId, Affordance option, IReadOnlyList<ChatGroupInfo> threads)
+    private async Task<bool> HiddenAsync(Guid partyId, Guid personaId, Affordance option, IReadOnlyList<ChatGroupInfo> threads)
     {
-        if (minds is null) return null;
         try
         {
-            if (option.TargetId is { } room && threads.Any(t => t.Id == room)) return await minds.PrivyAsync(partyId, room);
-            if (option.AppId != LifeMind.Messenger) return null;
+            if (option.TargetId is { } room && threads.Any(t => t.Id == room)) return await GrainFactory.PrivateRoomAsync(partyId, room);
+            if (option.AppId != LifeMind.Messenger) return false;
             var people = option.With is { Count: > 0 } with ? with.ToList() : option.TargetId is { } person ? new List<Guid> { person } : new List<Guid>();
-            if (people.Count == 0) return null;
+            if (people.Count == 0) return false;
             if (people.Count == 1 && threads.FirstOrDefault(t => t.Kind == ChatGroupKinds.Direct && t.MemberIds?.Contains(personaId) == true && t.MemberIds.Contains(people[0])) is { } dm)
-                return await minds.PrivyAsync(partyId, dm.Id);
+                return await GrainFactory.PrivateRoomAsync(partyId, dm.Id);
             var humans = await GrainFactory.HumansAsync(partyId);
-            return people.Any(humans.Contains) ? LifeMind.Sealed : null;
+            return people.Any(humans.Contains);
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Privacy of {Label} unknown; treating it as private", option.Label);
-            return LifeMind.Sealed;
+            logger.LogWarning(ex, "Privacy of {Label} unknown; keeping its thought out of the feed", option.Label);
+            return true;
         }
-    }
-
-    private async Task<string?> DeedPrivyAsync(LifeContext ctx, WorldActivity activity, string? privy)
-    {
-        if (minds is null || activity.TargetId is not { } room) return privy;
-        if (activity.App != LifeMind.Messenger && ctx.Threads.All(t => t.Id != room)) return privy;
-        return await minds.PrivyAsync(ctx.PartyId, room) ?? privy;
     }
 
     private async Task<WorldActivity?> MullAsync(Guid partyId, CastMember self, MindSnapshot mind, SystemOneAnswers answers,

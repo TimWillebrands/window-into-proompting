@@ -33,8 +33,8 @@ public abstract class PromiseScenes(IGrainFactory grains)
 
     protected IDesiresGrain Desires(Guid party, Guid who) => Grains.GetGrain<IDesiresGrain>(WorldKeys.Life(party, who));
 
-    protected static Promised Promise(Guid room, Guid to, bool human = false, Guid? id = null)
-        => new(room, to, "Hana", human, "what time does the market close?", id ?? Guid.NewGuid(), Noon.Instance.GetUtcNow().AddMinutes(40).ToUnixTimeMilliseconds());
+    protected static Promised Promise(Guid room, Guid to, Guid? id = null)
+        => new(room, to, "Hana", "what time does the market close?", id ?? Guid.NewGuid(), Noon.Instance.GetUtcNow().AddMinutes(40).ToUnixTimeMilliseconds());
 
     protected static long Overdue => Noon.Instance.GetUtcNow().AddMinutes(-13).ToUnixTimeMilliseconds();
 
@@ -108,7 +108,6 @@ public class PromiseIntentionsTest(ReflexWorldTest.Fixture fx) : PromiseScenes(f
 
         var held = Assert.Single(await Reflex(party, denise).GetIntentionsAsync());
         Assert.Equal((promise.PromiseId, promise.DueAt, "what time does the market close?"), (held.PromiseId, held.DueAt, held.Gist));
-        Assert.Null(held.OwedBy);
         Assert.Equal(string.Empty, await Reflex(party, denise).GetMindAsync());
     }
 
@@ -125,18 +124,6 @@ public class PromiseIntentionsTest(ReflexWorldTest.Fixture fx) : PromiseScenes(f
     }
 
     [Fact]
-    public async Task AHuman_IsOwedThePromise_ShortlyAfterItsDue()
-    {
-        var (party, denise, hana) = await WorldAsync();
-        var promise = Promise(Guid.NewGuid(), hana, human: true);
-
-        await Reflex(party, denise).PromisedAsync(promise);
-
-        var held = Assert.Single(await Reflex(party, denise).GetIntentionsAsync());
-        Assert.Equal(promise.DueAt + (long)ReflexMath.OwedWithin.TotalMilliseconds, held.OwedBy);
-    }
-
-    [Fact]
     public async Task AHeldPromise_DoesntSwallowTheirNextLine_AndSpeakingSettlesOnlyReflexsOwnHold()
     {
         var (party, denise, hana) = await WorldAsync();
@@ -145,10 +132,10 @@ public class PromiseIntentionsTest(ReflexWorldTest.Fixture fx) : PromiseScenes(f
         await Reflex(party, denise).PromisedAsync(Promise(room, hana));
 
         ReflexWorldTest.ScriptedJudge.Pick(ReflexOptions.Now);
-        Assert.True((await Reflex(party, denise).PerceiveAsync(new Percept(PerceptKind.Direct, hana, "Hana", false, "thanks!", room))).Proceed);
+        Assert.True((await Reflex(party, denise).PerceiveAsync(new Percept(PerceptKind.Direct, hana, "Hana", "thanks!", room))).Proceed);
 
         ReflexWorldTest.ScriptedJudge.Pick(ReflexOptions.Soon);
-        await Reflex(party, denise).PerceiveAsync(new Percept(PerceptKind.Direct, hana, "Hana", false, "also, are you coming tonight?", room));
+        await Reflex(party, denise).PerceiveAsync(new Percept(PerceptKind.Direct, hana, "Hana", "also, are you coming tonight?", room));
         Assert.Equal(2, (await Reflex(party, denise).GetIntentionsAsync()).Count);
 
         await Reflex(party, denise).NoteSpokeAsync(room);
@@ -246,7 +233,7 @@ public class PromiseIntentionsTest(ReflexWorldTest.Fixture fx) : PromiseScenes(f
         var (party, denise, hana) = await WorldAsync();
         var dm = (await Grains.GetGrain<IPartyGrain>(party).GetOrCreateDirectChatAsync(denise, hana)).Id;
         var hanas = await Desires(party, hana).AddAsync(PromiseRules.Make(denise, false, "I'll ask", "is the stall open sunday?", PromiseRules.Soon, DateTimeOffset.Now, answer: true));
-        await Reflex(party, hana).PromisedAsync(new Promised(dm, denise, "Denise", true, "is the stall open sunday?", hanas.Id, Overdue));
+        await Reflex(party, hana).PromisedAsync(new Promised(dm, denise, "Denise", "is the stall open sunday?", hanas.Id, Overdue));
         await Reflex(party, hana).SurfaceAsync();
         await TestWait.UntilAsync(() => Reflex(party, hana).GotBackAsync(dm), TimeSpan.FromSeconds(10));
         Assert.False(await Reflex(party, hana).GotBackAsync(Guid.NewGuid()));
@@ -265,7 +252,7 @@ public class PromiseIntentionsTest(ReflexWorldTest.Fixture fx) : PromiseScenes(f
         var (party, denise, hana) = await WorldAsync();
         var room = (await Grains.GetGrain<IPartyGrain>(party).GetOrCreateDirectChatAsync(denise, hana)).Id;
         var owed = await Desires(party, denise).AddAsync(PromiseRules.Make(hana, false, "I'll check", "what time?", PromiseRules.Soon, DateTimeOffset.Now, answer: true));
-        await Reflex(party, denise).PromisedAsync(Promise(room, hana, human: true, id: owed.Id) with { DueAt = Overdue });
+        await Reflex(party, denise).PromisedAsync(Promise(room, hana, id: owed.Id) with { DueAt = Overdue });
         await Reflex(party, denise).SurfaceAsync();
         Assert.Empty(await Reflex(party, denise).GetIntentionsAsync());
         await TestWait.UntilAsync(async () => (await Grains.GetGrain<IChatGroupGrain>(room).GetMessagesUntilAsync(int.MaxValue)).Any(m => m.SenderId == denise), TimeSpan.FromSeconds(10));
@@ -277,11 +264,11 @@ public class PromiseIntentionsTest(ReflexWorldTest.Fixture fx) : PromiseScenes(f
     }
 
     [Fact]
-    public async Task ADuePromise_WaitsOutTheConversationTheyreIn_DeadlineAndAll()
+    public async Task ADuePromise_WaitsOutTheConversationTheyreIn()
     {
         var (party, denise, hana) = await WorldAsync();
         var room = Guid.NewGuid();
-        await Reflex(party, denise).PromisedAsync(Promise(room, hana, human: true) with { DueAt = Overdue });
+        await Reflex(party, denise).PromisedAsync(Promise(room, hana) with { DueAt = Overdue });
         await Reflex(party, denise).NoteSpokeAsync(room);
 
         await Reflex(party, denise).SurfaceAsync();
@@ -289,7 +276,6 @@ public class PromiseIntentionsTest(ReflexWorldTest.Fixture fx) : PromiseScenes(f
         var held = Assert.Single(await Reflex(party, denise).GetIntentionsAsync());
         var now = Noon.Instance.GetUtcNow().ToUnixTimeMilliseconds();
         Assert.True(held.DueAt > now);
-        Assert.True(held.OwedBy >= held.DueAt);
     }
 
     [Fact]
@@ -302,7 +288,7 @@ public class PromiseIntentionsTest(ReflexWorldTest.Fixture fx) : PromiseScenes(f
         ReflexWorldTest.ScriptedJudge.Released = 0.9;
         try
         {
-            await Reflex(party, denise).PromisedAsync(Promise(room, hana, human: true, id: owed.Id) with { DueAt = Overdue, SaidId = said });
+            await Reflex(party, denise).PromisedAsync(Promise(room, hana, id: owed.Id) with { DueAt = Overdue, SaidId = said });
             await Reflex(party, denise).SurfaceAsync();
             Assert.Empty(await Reflex(party, denise).GetIntentionsAsync());
             await TestWait.UntilAsync(async () => (await Desires(party, denise).GetAsync()).Acquired.Single(d => d.Id == owed.Id).Status == DesireStatus.Abandoned, TimeSpan.FromSeconds(10));
@@ -323,7 +309,7 @@ public class PromiseIntentionsTest(ReflexWorldTest.Fixture fx) : PromiseScenes(f
         ReflexWorldTest.ScriptedJudge.Released = 0.9;
         try
         {
-            await Reflex(party, denise).PromisedAsync(Promise(room, hana, human: true, id: owed.Id) with { DueAt = Overdue, SaidId = said });
+            await Reflex(party, denise).PromisedAsync(Promise(room, hana, id: owed.Id) with { DueAt = Overdue, SaidId = said });
             await Reflex(party, denise).SurfaceAsync();
             await TestWait.UntilAsync(() => Reflex(party, denise).GotBackAsync(room), TimeSpan.FromSeconds(10));
         }

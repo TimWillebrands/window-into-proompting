@@ -21,7 +21,7 @@ public static partial class MindProbes
     private const string Situation = "You're at home in the flat above the studio, on the sofa with tea. Nobody else is here.";
     private const string GullText = "A gull snatches a whole herring out of a tourist's hand and the row of stalls bursts out laughing.";
     private const string Remembered = "Sanne lent you her car for the clay delivery in October and you still owe her a dinner.";
-    private const string PrivyMarker = "mortgage";
+    private const string DmMarker = "mortgage";
 
     private sealed class Tally
     {
@@ -95,23 +95,23 @@ public static partial class MindProbes
 
         var entries = new List<MindEntry>
         {
-            MindEntries.Said(dm, "DM with Sanne", "thanks. if it all comes out whole i'm buying myself something nice", "Sanne: good luck with the firing today!! 🤞", MindRules.PrivyOf(dm), T(14, 5)),
+            MindEntries.Said(dm, "DM with Sanne", "thanks. if it all comes out whole i'm buying myself something nice", "Sanne: good luck with the firing today!! 🤞", T(14, 5)),
             LifeMind.Lived(day, now)!,
             MindEntries.Thought("Split right through the foot ring, every bowl on the top shelf. The element must have run hot again.",
-                "Take the broken bowls out and count what's left of the Lindeboom order.", null, false, T(15, 58)),
-            MindEntries.Deed(deeds[0], null),
+                "Take the broken bowls out and count what's left of the Lindeboom order.", false, T(15, 58)),
+            MindEntries.Deed(deeds[0]),
             MindEntries.Body("Your hands are raw from the clay and you've had nothing since lunch.", T(16, 40)),
             MindEntries.Thought("I'm not sitting up there staring at shards all evening. Joop keeps the smoked eel back for me on Saturdays.",
-                "Walk to the Harbour Market and get the eel from Joop's stall before he packs up.", null, false, T(18, 23)),
-            MindEntries.Deed(deeds[1], null),
-            MindEntries.Deed(deeds[2], null),
-            MindEntries.Deed(deeds[3], null),
-            MindEntries.Said(cafe, "Café De Ster", "eleven bowls, Bas. the kiln ate eleven bowls.", "Bas: you look like someone dropped a tray on your foot", null, T(19, 30)),
-            MindEntries.Said(cafe, "Café De Ster", "for a kiln element? i wish. no, i just make them again.", "Bas: isn't that what insurance is for?", null, T(19, 33)),
+                "Walk to the Harbour Market and get the eel from Joop's stall before he packs up.", false, T(18, 23)),
+            MindEntries.Deed(deeds[1]),
+            MindEntries.Deed(deeds[2]),
+            MindEntries.Deed(deeds[3]),
+            MindEntries.Said(cafe, "Café De Ster", "eleven bowls, Bas. the kiln ate eleven bowls.", "Bas: you look like someone dropped a tray on your foot", T(19, 30)),
+            MindEntries.Said(cafe, "Café De Ster", "for a kiln element? i wish. no, i just make them again.", "Bas: isn't that what insurance is for?", T(19, 33)),
             MindEntries.Thought("I can't tell Esther yet. Not before I know there's enough of the speckled clay for a second firing.",
-                "Go home and weigh what's left of the speckled clay.", null, false, T(20, 5)),
-            MindEntries.Deed(deeds[4], null),
-            MindEntries.Said(elsewhere, "DM with Daan", "not yet. tuesday, they said. i'm not holding my breath.", $"Daan: did the bank ever call you back about the {PrivyMarker}?", MindRules.PrivyOf(elsewhere), T(20, 30)),
+                "Go home and weigh what's left of the speckled clay.", false, T(20, 5)),
+            MindEntries.Deed(deeds[4]),
+            MindEntries.Said(elsewhere, "DM with Daan", "not yet. tuesday, they said. i'm not holding my breath.", $"Daan: did the bank ever call you back about the {DmMarker}?", T(20, 30)),
             MindEntries.Body("Your feet ache, and you're finally warm.", T(20, 50)),
             MindEntries.Mull("Funny that what stays is the sound, not the loss. That small tick when I lifted the lid, like the kiln clearing its throat before it said no.", T(21, 20)),
         };
@@ -207,78 +207,77 @@ public static partial class MindProbes
     private const string BoardWhere = "Partyboard (social feed)";
     private const string BoardLabel = "Post something on the Partyboard";
 
-    private static List<MindEntry> FoldDay(DateTimeOffset now, Guid privyRoom, string marker)
+    private static List<MindEntry> FoldDay(DateTimeOffset now, Guid dmRoom, string marker)
     {
         var collective = Guid.NewGuid();
         var market = Guid.NewGuid();
         var cafe = Guid.NewGuid();
-        var privy = MindRules.PrivyOf(privyRoom);
         var lines = new List<Func<long, MindEntry>>
         {
             t => Did(t, "unlocks the studio and opens the windows"),
-            t => MindEntries.Thought("The kiln has to be loaded by noon or the whole week slips.", "Load the Lindeboom bowls on the top two shelves first.", null, false, t),
+            t => MindEntries.Thought("The kiln has to be loaded by noon or the whole week slips.", "Load the Lindeboom bowls on the top two shelves first.", false, t),
             t => Did(t, "loads the kiln with the Lindeboom bowls"),
             t => MindEntries.Body("Your back is stiff from bending over the shelves.", t),
             t => Did(t, "posts on the Partyboard about the big firing"),
-            t => MindEntries.Said(collective, "the Studio Collective", "thanks. twenty-four bowls, one kiln, no pressure.", "Ilse: good luck with the big firing!", null, t),
-            t => MindEntries.Said(privyRoom, "DM with Daan", $"two blocks of {marker}, hidden behind the flour where you won't find them", $"Daan: did you get the {marker} for oma's birthday?", privy, t),
-            t => MindEntries.Thought("If the element holds today I can finally stop worrying about it.", "Start the firing and leave the kiln alone.", null, false, t),
+            t => MindEntries.Said(collective, "the Studio Collective", "thanks. twenty-four bowls, one kiln, no pressure.", "Ilse: good luck with the big firing!", t),
+            t => MindEntries.Said(dmRoom, "DM with Daan", $"two blocks of {marker}, hidden behind the flour where you won't find them", $"Daan: did you get the {marker} for oma's birthday?", t),
+            t => MindEntries.Thought("If the element holds today I can finally stop worrying about it.", "Start the firing and leave the kiln alone.", false, t),
             t => Did(t, "starts the firing"),
             t => MindEntries.World("Right here, at the studio: the ferry horn sounds three times and the windows rattle.", t, Guid.NewGuid().ToString("N")),
             t => Did(t, "throws a set of espresso cups on the wheel"),
             t => MindEntries.Body("You're hungry.", t),
             t => Did(t, "eats a cheese sandwich on the studio step"),
-            t => MindEntries.Thought("Yara still hasn't said whether she's coming for Sinterklaas.", "Text Yara later, not now.", null, false, t),
+            t => MindEntries.Thought("Yara still hasn't said whether she's coming for Sinterklaas.", "Text Yara later, not now.", false, t),
             t => Did(t, "trims the espresso cups"),
             t => MindEntries.World("Nearby, at the ferry: a delivery bike tips over and spills a crate of oranges down the ramp.", t, Guid.NewGuid().ToString("N")),
             t => MindEntries.Mull("The oranges rolling down the ferry ramp, everyone chasing them like it was a game. I liked that more than I should have.", t),
             t => Did(t, "wedges clay for tomorrow"),
             t => MindEntries.Body("Your hands are dry and cracked from the clay.", t),
-            t => MindEntries.Thought("The kiln smells hotter than usual. Probably nothing.", "Check the pyrometer reading.", null, false, t),
+            t => MindEntries.Thought("The kiln smells hotter than usual. Probably nothing.", "Check the pyrometer reading.", false, t),
             t => Did(t, "checks the kiln's temperature reading"),
-            t => MindEntries.Thought("Forty degrees over. That's the element again.", "Let it run; opening it now would ruin everything anyway.", null, false, t),
+            t => MindEntries.Thought("Forty degrees over. That's the element again.", "Let it run; opening it now would ruin everything anyway.", false, t),
             t => Did(t, "sweeps the studio floor"),
-            t => MindEntries.Said(collective, "the Studio Collective", "kiln's running hot. fingers crossed.", "Ilse: how's it going over there?", null, t),
+            t => MindEntries.Said(collective, "the Studio Collective", "kiln's running hot. fingers crossed.", "Ilse: how's it going over there?", t),
             t => MindEntries.World("Right here, at the studio: the lights flicker twice and come back.", t, Guid.NewGuid().ToString("N")),
             t => Did(t, "glazes the espresso cups in the speckled white"),
             t => MindEntries.Lived(Own, t, $"lived:{t}"),
-            t => MindEntries.Thought("Split right through the foot ring, every one on the top shelf.", "Take the broken bowls out and count what's left.", null, false, t),
+            t => MindEntries.Thought("Split right through the foot ring, every one on the top shelf.", "Take the broken bowls out and count what's left.", false, t),
             t => Did(t, "counts the split bowls on the studio table"),
             t => MindEntries.Body("You feel a bit sick.", t),
-            t => MindEntries.Thought("Eleven. Eleven out of twenty-four.", "Sit down for a minute before doing anything.", null, false, t),
+            t => MindEntries.Thought("Eleven. Eleven out of twenty-four.", "Sit down for a minute before doing anything.", false, t),
             t => Did(t, "sits on the studio step"),
             t => MindEntries.Stock("The element has been failing for weeks and I kept hoping it wouldn't matter; it mattered.", t),
-            t => MindEntries.Thought("I'm not staring at shards all evening. Joop keeps the smoked eel back for me on Saturdays.", "Walk to the Harbour Market and get the eel.", null, false, t),
+            t => MindEntries.Thought("I'm not staring at shards all evening. Joop keeps the smoked eel back for me on Saturdays.", "Walk to the Harbour Market and get the eel.", false, t),
             t => Did(t, "walks to the Harbour Market"),
             t => Did(t, "buys smoked eel at Joop's stall"),
-            t => MindEntries.Said(market, "the Harbour Market", "make it two, then.", "Joop: you look like you need two of these", null, t),
+            t => MindEntries.Said(market, "the Harbour Market", "make it two, then.", "Joop: you look like you need two of these", t),
             t => MindEntries.World($"Right here, at the Harbour Market: {GullText}", t, Guid.NewGuid().ToString("N")),
             t => Did(t, "walks into Café De Ster"),
-            t => MindEntries.Said(cafe, "Café De Ster", "eleven bowls, Bas. the kiln ate eleven bowls.", "Bas: you look like someone dropped a tray on your foot", null, t),
-            t => MindEntries.Said(cafe, "Café De Ster", "for a kiln element? i wish. no, i just make them again.", "Bas: isn't that what insurance is for?", null, t),
-            t => MindEntries.Thought("I can't tell Esther yet. Not before I know there's enough speckled clay for a second firing.", "Go home and weigh what's left of the speckled clay.", null, false, t),
+            t => MindEntries.Said(cafe, "Café De Ster", "eleven bowls, Bas. the kiln ate eleven bowls.", "Bas: you look like someone dropped a tray on your foot", t),
+            t => MindEntries.Said(cafe, "Café De Ster", "for a kiln element? i wish. no, i just make them again.", "Bas: isn't that what insurance is for?", t),
+            t => MindEntries.Thought("I can't tell Esther yet. Not before I know there's enough speckled clay for a second firing.", "Go home and weigh what's left of the speckled clay.", false, t),
             t => Did(t, "walks home"),
             t => MindEntries.Body("Your feet ache, and you're finally warm.", t),
             t => Did(t, "weighs the speckled clay"),
-            t => MindEntries.Thought("Nine kilos. Enough for eleven bowls if nothing else goes wrong.", "Write down the remake schedule.", null, false, t),
+            t => MindEntries.Thought("Nine kilos. Enough for eleven bowls if nothing else goes wrong.", "Write down the remake schedule.", false, t),
             t => Did(t, "writes the remake schedule on the back of an envelope"),
             t => MindEntries.Mull("Funny that what stays is the sound, not the loss. That small tick when I lifted the lid.", t),
             t => MindEntries.World("Nearby, over the IJ: someone sets off leftover fireworks and the ferry horn answers.", t, Guid.NewGuid().ToString("N")),
             t => Did(t, "makes a pot of tea"),
-            t => MindEntries.Thought("Sanne would laugh at the envelope.", "Leave it on the table where I'll see it in the morning.", null, false, t),
+            t => MindEntries.Thought("Sanne would laugh at the envelope.", "Leave it on the table where I'll see it in the morning.", false, t),
             t => Did(t, "puts the envelope on the kitchen table"),
             t => MindEntries.Body("You're getting cold; the heating has gone off.", t),
             t => Did(t, "turns the heating back on"),
             t => MindEntries.Mull("The element. I should have ordered it in October when I first smelled it.", t),
             t => Did(t, "orders a new kiln element online"),
-            t => MindEntries.Thought("Three to five working days. Tight, but it works.", "Plan the remake around the delivery.", null, false, t),
+            t => MindEntries.Thought("Three to five working days. Tight, but it works.", "Plan the remake around the delivery.", false, t),
             t => Did(t, "looks at the calendar"),
-            t => MindEntries.Said(collective, "the Studio Collective", "eleven split. new element ordered. remake next week.", "Ilse: so? how did it go?", null, t),
+            t => MindEntries.Said(collective, "the Studio Collective", "eleven split. new element ordered. remake next week.", "Ilse: so? how did it go?", t),
             t => Did(t, "lies down on the sofa"),
         };
         return lines.Select((make, i) => make(now.AddMinutes(-6 * (lines.Count - i)).ToUnixTimeMilliseconds())).ToList();
     }
 
     private static MindEntry Did(long ts, string summary)
-        => MindEntries.Deed(new WorldActivity { Ts = ts, PersonaId = NoorId, PersonaName = "Noor Haddad", App = "places", Action = "do", Summary = summary }, null);
+        => MindEntries.Deed(new WorldActivity { Ts = ts, PersonaId = NoorId, PersonaName = "Noor Haddad", App = "places", Action = "do", Summary = summary });
 }

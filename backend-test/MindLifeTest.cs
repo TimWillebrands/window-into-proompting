@@ -233,14 +233,14 @@ public partial class WorldLifeTest
     }
 
     [Fact]
-    public async Task Mind_AMullNeverSeesAPrivyEntry()
+    public async Task Mind_AMullSeesWhatCameUpInADm_ButNotAMemoryRecalledThere()
     {
         var (partyId, id, _) = await MindWorldAsync();
         var now = DateTimeOffset.UtcNow;
-        var room = MindRules.PrivyOf(Guid.NewGuid());
         await MindOf(partyId, id).NoteAsync(new List<MindEntry>
         {
-            MindEntries.Thought("what Sparky told me about the boat", "keep it to myself", room, false, now.AddMinutes(-20).ToUnixTimeMilliseconds()),
+            MindEntries.Thought("what Sparky told me about the boat", "keep it to myself", false, now.AddMinutes(-20).ToUnixTimeMilliseconds()),
+            MindEntries.Recalled(Guid.NewGuid(), "Sparky once lost a harmonica at sea.", now.AddMinutes(-19).ToUnixTimeMilliseconds()),
             MindEntries.World("A tram breaks down outside.", now.AddMinutes(-10).ToUnixTimeMilliseconds(), Guid.NewGuid().ToString("N")),
         });
         if (!await AwakeAsync(partyId, id)) return;
@@ -252,14 +252,15 @@ public partial class WorldLifeTest
 
             var call = MullOf(id);
             Assert.Contains(call.Turns!, t => t.Content.Contains("A tram breaks down outside."));
-            Assert.DoesNotContain(call.Turns!, t => t.Content.Contains("boat"));
-            Assert.DoesNotContain("boat", call.User);
+            Assert.Contains(call.Turns!, t => t.Content.Contains("boat"));
+            Assert.DoesNotContain(call.Turns!, t => t.Content.Contains("harmonica"));
+            Assert.DoesNotContain("harmonica", call.User);
         }
         finally { Unscript(); }
     }
 
     [Fact]
-    public async Task Mind_DecidingToMessageAHuman_MakesTheThoughtAndDeedPrivyToTheirRoom()
+    public async Task Mind_DecidingToMessageAPlayer_LeavesTheThoughtAndDeedInTheMind_LikeAnyOther()
     {
         var (partyId, id, _) = await MindWorldAsync();
         var player = (await _fx.GrainFactory.GetGrain<IWorldClockGrain>(partyId).ClaimPlayerAsync($"user_{Guid.NewGuid():N}", "Sparky"))!.Value;
@@ -273,9 +274,10 @@ public partial class WorldLifeTest
 
             var mind = await MindOf(partyId, id).GetAsync();
             var thought = Assert.Single(mind.Entries, e => e.Kind == MindKinds.Thought);
-            Assert.Equal(MindRules.PrivyOf(dm.Id), thought.Privy);
+            Assert.Null(thought.Privy);
             var deed = Assert.Single(mind.Entries, e => e.Kind == MindKinds.Deed && e.Key == activity.Id.ToString("N"));
-            Assert.Equal(MindRules.PrivyOf(dm.Id), deed.Privy);
+            Assert.Null(deed.Privy);
+            Assert.Null(activity.Thought);
         }
         finally { Unscript(); }
     }
@@ -366,7 +368,7 @@ public partial class WorldLifeTest
 
 
     [Fact]
-    public async Task Mind_AMessageToAHumanThoughtBetterOf_KeepsItsThoughtOutOfTheFeed_AndPrivyInTheMind()
+    public async Task Mind_AMessageToAPlayerThoughtBetterOf_KeepsItsThoughtOutOfTheFeed_AndInTheMind()
     {
         var (partyId, id, _) = await MindWorldAsync();
         var player = (await _fx.GrainFactory.GetGrain<IWorldClockGrain>(partyId).ClaimPlayerAsync($"user_{Guid.NewGuid():N}", "Sparky"))!.Value;
@@ -387,7 +389,7 @@ public partial class WorldLifeTest
             var mind = await MindOf(partyId, id).GetAsync();
             var thought = Assert.Single(mind.Entries, e => e.Kind == MindKinds.Thought);
             Assert.True(thought.Declined);
-            Assert.Equal(MindRules.PrivyOf(dm.Id), thought.Privy);
+            Assert.Null(thought.Privy);
             Assert.Contains("boat", thought.Text);
         }
         finally { Unscript(); }

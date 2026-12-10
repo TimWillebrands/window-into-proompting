@@ -12,7 +12,7 @@ public partial class WorldLifeTest
     private async Task<AppPerception> MessengerSeenByAsync(Guid partyId, Guid who, IReadOnlySet<Guid> players)
     {
         var cast = await _fx.GrainFactory.GetGrain<IPartyGrain>(partyId).GetCastAsync();
-        var ctx = new LifeContext(partyId, cast.First(c => c.Id == who), cast, players, new List<ChatGroupInfo>(), new List<WorldActivity>(),
+        var ctx = new LifeContext(partyId, cast.First(c => c.Id == who), cast, new List<ChatGroupInfo>(), new List<WorldActivity>(),
             DateTimeOffset.UtcNow, new Dictionary<Guid, AttentionLook>());
         return (await new MessengerApp(_fx.GrainFactory).PerceiveAsync(ctx, CancellationToken.None))!;
     }

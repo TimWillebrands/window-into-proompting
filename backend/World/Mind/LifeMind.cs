@@ -4,7 +4,6 @@ namespace PartyTown.World.Mind;
 
 public static class LifeMind
 {
-    public const string Sealed = MindRules.Sealed;
     public const int Seeded = 12;
     public const string Messenger = "messenger";
     public static readonly TimeSpan OwnFor = TimeSpan.FromHours(12);
@@ -41,8 +40,8 @@ public static class LifeMind
                     seeded.Add(MindEntries.Mull(a.Thought!, a.Ts));
                     break;
                 default:
-                    seeded.Add(MindEntries.Thought(a.Thought!, null, null, SecondThoughts.Is(a), a.Ts - 1));
-                    seeded.Add(MindEntries.Deed(a, null));
+                    seeded.Add(MindEntries.Thought(a.Thought!, null, SecondThoughts.Is(a), a.Ts - 1));
+                    seeded.Add(MindEntries.Deed(a));
                     break;
             }
         }

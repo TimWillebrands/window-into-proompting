@@ -37,7 +37,6 @@ public sealed partial class PlacesGrain(
     private long _lastSleepCheck;
     private static readonly TimeSpan SleepCheckEvery = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan WindowFresh = TimeSpan.FromMinutes(30);
-    private static readonly TimeSpan GroggyFor = TimeSpan.FromMinutes(30);
     private readonly Dictionary<Guid, Voice> _voices = new();
     private readonly List<Overheard> _overheard = new();
     private static readonly TimeSpan VoiceHolds = TimeSpan.FromMinutes(2);
@@ -99,9 +98,6 @@ public sealed partial class PlacesGrain(
             if (!_rooms.TryGetValue(e.ChatGroupId, out room)) return;
         }
         var kind = room.Kind;
-        if (kind == ChatGroupKinds.Direct && state.State.Bodies[m.SenderId].IsHuman)
-            foreach (var other in room.MemberIds?.Where(id => id != m.SenderId) ?? Enumerable.Empty<Guid>())
-                await WakeGroggyAsync(other);
         if (kind == ChatGroupKinds.Place)
         {
             NoteOverheard(e.ChatGroupId, m);
@@ -139,7 +135,7 @@ public sealed partial class PlacesGrain(
         await PublishPlaceAsync(home);
         if (state.State.Bodies.TryGetValue(visitorId, out var visitor))
             foreach (var host in hosts.Where(h => !h.IsHuman))
-                Perceive(host.ParticipantId, new Reflex.Percept(Reflex.PerceptKind.Knock, visitorId, visitor.Name, visitor.IsHuman, PlaceId: homeId));
+                Perceive(host.ParticipantId, new Reflex.Percept(Reflex.PerceptKind.Knock, visitorId, visitor.Name, PlaceId: homeId));
         return true;
     }
 
@@ -337,13 +333,6 @@ public sealed partial class PlacesGrain(
         body.ActivityUntil = Now() + (long)showFor.TotalMilliseconds;
         await SaveAsync();
         await PublishAsync(body);
-    }
-
-    private async Task WakeGroggyAsync(Guid participantId)
-    {
-        if (!state.State.Bodies.TryGetValue(participantId, out var body) || !body.Asleep) return;
-        body.WokenUntil = Now() + (long)GroggyFor.TotalMilliseconds;
-        await WakeAsync(body, "woken by a message, groggy", GroggyFor);
     }
 
     private async Task DressInTurnAsync()
@@ -623,7 +612,7 @@ public sealed partial class PlacesGrain(
                 .Select(l => l.ParticipantId).ToList();
             var talkRoom = Find(record.PlaceId)?.TalkRoomId;
             foreach (var heard in listeners.Where(l => !l.IsHuman && !l.Asleep && record.NameHeardBy.Contains(l.ParticipantId)))
-                Perceive(heard.ParticipantId, new Reflex.Percept(Reflex.PerceptKind.Overheard, record.SpeakerId, record.SpeakerName, state.State.Bodies.GetValueOrDefault(record.SpeakerId)?.IsHuman == true,
+                Perceive(heard.ParticipantId, new Reflex.Percept(Reflex.PerceptKind.Overheard, record.SpeakerId, record.SpeakerName,
                     record.Tone, talkRoom, Named: true, Near: !record.NextDoor.Contains(heard.ParticipantId), PlaceId: record.PlaceId, SpotId: record.SpotId));
         }
         catch (Exception ex)
@@ -1049,7 +1038,7 @@ public sealed partial class PlacesGrain(
         foreach (var watcher in Occupants(arrived.PlaceId).Where(o => o.ParticipantId != arrived.ParticipantId && !o.IsHuman && !o.Asleep && !o.IsWalking))
         {
             var near = watcher.SpotId == arrived.SpotId;
-            Perceive(watcher.ParticipantId, new Reflex.Percept(Reflex.PerceptKind.Arrival, arrived.ParticipantId, arrived.Name, arrived.IsHuman,
+            Perceive(watcher.ParticipantId, new Reflex.Percept(Reflex.PerceptKind.Arrival, arrived.ParticipantId, arrived.Name,
                 RoomId: talkRoom, Near: near, PlaceId: arrived.PlaceId, SpotId: arrived.SpotId, FromAura: near ? arrived.Aura : null));
         }
     }

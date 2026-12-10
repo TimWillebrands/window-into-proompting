@@ -38,26 +38,26 @@ public class ReflexRoomTest
         => ResponsePipeline.PerceptOf(history[^1], Cast(kind), Me, history, new ResponseUrge(0.5, named ? 1 : 0, 0, 0, 0, 0), Guid.NewGuid(), thermostat);
 
     [Fact]
-    public void PerceptOf_CountsTheLinesTradedSinceSomeoneElseSpoke_AndWhoTradedThem()
+    public void PerceptOf_CountsTheLinesTraded_AndWhoTradedThem_WhoeverTypedThem()
     {
         var history = Talk((Sam, "morning"), (Me, "hey"), (Ada, "seen the show?"), (Bo, "yes!"), (Ada, "the receptionist"), (Bo, "haha right?"));
 
         var p = Of(history);
 
-        Assert.Equal(5, p.Traded);
-        Assert.Equal(new[] { "Mara", "Ada", "Bo" }, p.Traders);
+        Assert.Equal(6, p.Traded);
+        Assert.Equal(new[] { "Sam", "Mara", "Ada", "Bo" }, p.Traders);
         Assert.Equal(1, p.Own);
         Assert.Equal(6, p.Recent);
         Assert.Equal(PerceptKind.Line, p.Kind);
     }
 
     [Fact]
-    public void PerceptOf_AHumansLine_TradesNothing()
+    public void PerceptOf_ATypedLine_IsTradedLikeAnyOther()
     {
         var p = Of(Talk((Ada, "hi"), (Sam, "goedemorgen allemaal")));
 
-        Assert.Equal(0, p.Traded);
-        Assert.True(p.FromHuman);
+        Assert.Equal(2, p.Traded);
+        Assert.Equal(new[] { "Ada", "Sam" }, p.Traders);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public class ReflexRoomTest
     [InlineData(null, "What Mara is doing right now: nothing in particular.")]
     public void State_SaysWhatTheyAreDoing_InAFrameAnyBeatFits(string? doing, string line)
     {
-        var state = ReflexWeighing.State(new Percept(PerceptKind.Line, Sam, "Sam", true, "hiya", Guid.NewGuid()), Mara with { Doing = doing });
+        var state = ReflexWeighing.State(new Percept(PerceptKind.Line, Sam, "Sam", "hiya", Guid.NewGuid()), Mara with { Doing = doing });
 
         Assert.Contains($"{line} Mara is free to be distracted.", state);
         Assert.DoesNotContain("Mara is Starts", state);
@@ -108,7 +108,7 @@ public class ReflexRoomTest
     [Fact]
     public void State_SaysWhatTheRoomHasBeenLike_AsFacts()
     {
-        var p = new Percept(PerceptKind.Line, Bo, "Bo", false, "haha right?", Guid.NewGuid(), Named: true,
+        var p = new Percept(PerceptKind.Line, Bo, "Bo", "haha right?", Guid.NewGuid(), Named: true,
             Traded: 5, Traders: new List<string> { "Ada", "Bo" }, Own: 0, Recent: 8, Thermostat: "This conversation is winding down.");
 
         var state = ReflexWeighing.State(p, Mara);
@@ -123,7 +123,7 @@ public class ReflexRoomTest
     [Fact]
     public void State_OneVoiceAndTheirOwnShare()
     {
-        var p = new Percept(PerceptKind.Line, Bo, "Bo", false, "and another thing", Guid.NewGuid(),
+        var p = new Percept(PerceptKind.Line, Bo, "Bo", "and another thing", Guid.NewGuid(),
             Traded: 3, Traders: new List<string> { "Bo" }, Own: 3, Recent: 8);
 
         var state = ReflexWeighing.State(p, Mara);
@@ -137,7 +137,7 @@ public class ReflexRoomTest
     [Fact]
     public void State_AQuietRoomSaysNothingAboutIt()
     {
-        var state = ReflexWeighing.State(new Percept(PerceptKind.Line, Sam, "Sam", true, "hiya", Guid.NewGuid(), Recent: 1), Mara);
+        var state = ReflexWeighing.State(new Percept(PerceptKind.Line, Sam, "Sam", "hiya", Guid.NewGuid(), Recent: 1), Mara);
 
         Assert.DoesNotContain("traded", state);
         Assert.DoesNotContain("lines here were", state);
@@ -147,7 +147,7 @@ public class ReflexRoomTest
     public void State_SaysWhatTheyMadeUpTheirMindTo_WhenTheyTookStock_BeforeTheRoomAndTheMessage()
     {
         const string told = "Mara thought over how they've been going about things 2 h ago and made up their mind: \"I'll stop saying I'll get back to people.\"";
-        var p = new Percept(PerceptKind.Direct, Ada, "Ada", false, "how's your back?", Guid.NewGuid());
+        var p = new Percept(PerceptKind.Direct, Ada, "Ada", "how's your back?", Guid.NewGuid());
 
         var state = ReflexWeighing.State(p, Mara with { Upshot = told });
 
@@ -162,16 +162,16 @@ public class ReflexRoomTest
         var told = Mara with { Upshot = "Mara thought over how they've been going about things 2 h ago and made up their mind: \"I'll stop saying I'll get back to people.\"" };
         var room = Guid.NewGuid();
 
-        Assert.Contains("made up their mind", ReflexWeighing.State(new Percept(PerceptKind.Line, Ada, "Ada", false, "Mara, coming?", room, Named: true), told));
-        Assert.DoesNotContain("made up their mind", ReflexWeighing.State(new Percept(PerceptKind.Line, Ada, "Ada", false, "anyone coming?", room), told));
-        Assert.DoesNotContain("made up their mind", ReflexWeighing.State(new Percept(PerceptKind.Speech, Ada, "Ada", false, "nice weather", room), told));
-        Assert.DoesNotContain("made up their mind", ReflexWeighing.State(new Percept(PerceptKind.Arrival, Ada, "Ada", false), told));
+        Assert.Contains("made up their mind", ReflexWeighing.State(new Percept(PerceptKind.Line, Ada, "Ada", "Mara, coming?", room, Named: true), told));
+        Assert.DoesNotContain("made up their mind", ReflexWeighing.State(new Percept(PerceptKind.Line, Ada, "Ada", "anyone coming?", room), told));
+        Assert.DoesNotContain("made up their mind", ReflexWeighing.State(new Percept(PerceptKind.Speech, Ada, "Ada", "nice weather", room), told));
+        Assert.DoesNotContain("made up their mind", ReflexWeighing.State(new Percept(PerceptKind.Arrival, Ada, "Ada"), told));
     }
 
     [Fact]
     public void Options_StayAsTheyWere_ForANamedHumansLine()
     {
-        var options = ReflexWeighing.Options(new Percept(PerceptKind.Line, Sam, "Sam", true, "Mara?", Guid.NewGuid(), Named: true, Traded: 4), "Mara");
+        var options = ReflexWeighing.Options(new Percept(PerceptKind.Line, Sam, "Sam", "Mara?", Guid.NewGuid(), Named: true, Traded: 4), "Mara");
 
         Assert.Equal(new[] { ReflexOptions.Now, ReflexOptions.Brief, ReflexOptions.Soon, ReflexOptions.Leave }, options.Keys.ToArray());
     }

@@ -118,16 +118,14 @@ public class PassingTest
     }
 
     [Theory]
-    [InlineData(false, false, false, false, false, false, true)]
-    [InlineData(false, false, true, false, false, false, false)]
-    [InlineData(false, false, true, false, true, false, true)]
-    [InlineData(false, false, true, false, false, true, true)]
-    [InlineData(false, true, false, false, false, false, false)]
-    [InlineData(false, true, false, false, true, false, true)]
-    [InlineData(false, false, false, true, false, false, true)]
-    [InlineData(false, false, true, true, true, true, false)]
-    [InlineData(false, true, false, true, true, true, false)]
-    [InlineData(true, false, false, false, true, true, false)]
-    public void Allowed_WhereTheyMayLetItGo(bool owed, bool direct, bool named, bool human, bool torn, bool windingDown, bool allowed)
-        => Assert.Equal(allowed, Passing.Allowed(owed, direct, named, human, torn, windingDown));
+    [InlineData(false, false, false, false, false, true)]
+    [InlineData(false, false, true, false, false, false)]
+    [InlineData(false, false, true, true, false, true)]
+    [InlineData(false, false, true, false, true, true)]
+    [InlineData(false, true, false, false, false, false)]
+    [InlineData(false, true, false, true, false, true)]
+    [InlineData(false, true, false, false, true, true)]
+    [InlineData(true, false, false, true, true, false)]
+    public void Allowed_WhereTheyMayLetItGo(bool owed, bool direct, bool named, bool torn, bool windingDown, bool allowed)
+        => Assert.Equal(allowed, Passing.Allowed(owed, direct, named, torn, windingDown));
 }

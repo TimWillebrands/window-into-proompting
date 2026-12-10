@@ -45,6 +45,6 @@ public static class Residue
             : $"Still with you from {where}: {BentRules.First(speaker)} saying \"{said}\"";
     }
 
-    public static MindEntry Entry(Moment moment, MomentLine line, string where, string speaker, bool own, string? privy, long ts)
-        => MindEntries.Stayed(moment.ThreadId, where, Text(where, speaker, own, line.Text), privy, ts, $"stayed:{moment.ThreadId:N}:{Appraisal.Key(line)}");
+    public static MindEntry Entry(Moment moment, MomentLine line, string where, string speaker, bool own, long ts)
+        => MindEntries.Stayed(moment.ThreadId, where, Text(where, speaker, own, line.Text), ts, $"stayed:{moment.ThreadId:N}:{Appraisal.Key(line)}");
 }

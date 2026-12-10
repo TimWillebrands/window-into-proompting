@@ -16,7 +16,6 @@ public sealed record Percept(
     [property: Id(0)] PerceptKind Kind,
     [property: Id(1)] Guid FromId,
     [property: Id(2)] string FromName,
-    [property: Id(3)] bool FromHuman,
     [property: Id(4)] string Text = "",
     [property: Id(5)] Guid? RoomId = null,
     [property: Id(6)] bool Named = false,
@@ -77,7 +76,6 @@ public sealed class Intention
     [Id(4)] public string Doing { get; set; } = string.Empty;
     [Id(5)] public long HeldAt { get; set; }
     [Id(6)] public long DueAt { get; set; }
-    [Id(7)] public long? OwedBy { get; set; }
     [Id(8)] public long ForgetAt { get; set; }
     [Id(9)] public bool Acking { get; set; }
     [Id(10)] public int Tries { get; set; }
@@ -92,7 +90,6 @@ public sealed record Promised(
     [property: Id(0)] Guid RoomId,
     [property: Id(1)] Guid ToId,
     [property: Id(2)] string ToName,
-    [property: Id(3)] bool ToHuman,
     [property: Id(4)] string Asked,
     [property: Id(5)] Guid PromiseId,
     [property: Id(6)] long DueAt,

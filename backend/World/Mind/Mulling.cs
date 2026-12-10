@@ -65,7 +65,7 @@ public static class Mulling
             : null;
 
         var stayed = mind.Entries
-            .Where(e => e.Kind == MindKinds.Stayed && e.Privy is null && MindRules.Recent(e, now) && !string.IsNullOrWhiteSpace(e.Text))
+            .Where(e => e.Kind == MindKinds.Stayed && MindRules.Recent(e, now) && !string.IsNullOrWhiteSpace(e.Text))
             .OrderByDescending(e => e.Ts)
             .Select(e => new MullOffer($"stayed:{Norm(e.Text)}", Line(e.Text)))
             .FirstOrDefault(Open);

@@ -67,7 +67,7 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
         return await SheetAsync(await grains.GetGrain<IPersonaGrain>(participantId).GetPersona());
     });
 
-    [McpServerTool(Name = "get_mind", ReadOnly = true), Description("Admins: someone's Mind in this World, their train of thought: the gist of what was folded away, then what they thought, said, did and lived through, newest last. [privy] lines came from a private room and only go back there.")]
+    [McpServerTool(Name = "get_mind", ReadOnly = true), Description("Admins: someone's Mind in this World, their train of thought: the gist of what was folded away, then what they thought, said, did and lived through, newest last.")]
     public Task<string> GetMindAsync(ClaimsPrincipal user, [Description(Whom)] Guid participantId) => Guard(async () =>
     {
         RequireAdmin(user);
@@ -158,7 +158,7 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
 
     private static string MindLine(MindEntryRead e, DateTimeOffset now)
     {
-        var marks = (e.Privy ? " [privy]" : string.Empty) + (e.Declined ? " [declined]" : string.Empty);
+        var marks = e.Declined ? " [declined]" : string.Empty;
         var text = e.Kind switch
         {
             MindKinds.Thought when !string.IsNullOrWhiteSpace(e.Intent) => $"{e.Text} → {e.Intent}",

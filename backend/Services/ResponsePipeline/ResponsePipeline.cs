@@ -223,9 +223,8 @@ public sealed class ResponsePipeline(
             turnSpan?.SetTag("stance.line_count", stanceLines.Count);
             turnSpan?.SetTag("stance.ambivalence_count", ambivalenceCount);
 
-            var fromHuman = roomCast.EffectiveOf(triggeringMessage.SenderId) == DriverKind.User;
-            var mayPass = Passing.Allowed(answer, roomCast.IsDirect, weighing.Named, fromHuman, weighing.Torn, windingDown: false);
-            if (!mayPass && !Passing.Forbidden(answer, roomCast.IsDirect, weighing.Named, fromHuman))
+            var mayPass = Passing.Allowed(answer, roomCast.IsDirect, weighing.Named, weighing.Torn, windingDown: false);
+            if (!mayPass && !Passing.Forbidden(answer))
                 mayPass = await WindingDownAsync(chatGroupId);
             turnSpan?.SetTag("speech.may_pass", mayPass);
 
@@ -510,10 +509,10 @@ public sealed class ResponsePipeline(
         var said = history.Where(h => !string.IsNullOrWhiteSpace(h.Content)).ToList();
         var context = said.Where(h => h.MessageId != m.MessageId).TakeLast(5)
             .Select(h => $"{Name(h.SenderId)}: {WorldStream.Clip(h.Content, 160)}").ToList();
-        var traded = UrgeMath.CountExchangeRounds(said);
+        var traded = UrgeMath.CountTraded(said);
         var traders = said.TakeLast(traded).Select(h => Name(h.SenderId)).Distinct().ToList();
         var recent = said.TakeLast(RecentLines).ToList();
-        return new World.Reflex.Percept(kind, m.SenderId, Name(m.SenderId), cast.EffectiveOf(m.SenderId) == DriverKind.User,
+        return new World.Reflex.Percept(kind, m.SenderId, Name(m.SenderId),
             m.Content ?? string.Empty, roomId, Named: !cast.IsDirect && urge.MentionScore > 0, Context: context,
             Traded: traded, Traders: traders, Own: recent.Count(h => h.SenderId == selfId), Recent: recent.Count,
             Thermostat: thermostat is { } read ? Thermostat.Cue(read.HeavyStreak, read.Circling, read.Fizzling, read.Reconfirming) : null,
@@ -723,7 +722,7 @@ public sealed class ResponsePipeline(
         return new Spoken(result!, memory, autoDeployed, remember);
     }
 
-    private sealed record SpeechMind(Guid PartyId, MindSnapshot Snapshot, string? Privy);
+    private sealed record SpeechMind(Guid PartyId, MindSnapshot Snapshot);
 
     private async Task<SpeechMind?> MindOfAsync(IChatGroupGrain chatGroupGrain, Guid personaId, Guid chatGroupId)
     {
@@ -732,8 +731,7 @@ public sealed class ResponsePipeline(
         {
             var partyId = await chatGroupGrain.GetPartyIdAsync();
             if (!await minds.OnAsync(partyId)) return null;
-            var privy = minds.PrivyAsync(partyId, chatGroupId);
-            return await minds.ReadAsync(partyId, personaId) is { } snapshot ? new SpeechMind(partyId, snapshot, await privy) : null;
+            return await minds.ReadAsync(partyId, personaId) is { } snapshot ? new SpeechMind(partyId, snapshot) : null;
         }
         catch (Exception ex)
         {
@@ -748,7 +746,7 @@ public sealed class ResponsePipeline(
         try
         {
             var now = DateTimeOffset.UtcNow;
-            var turns = MindView.Speech(mind.Snapshot, chatGroupId, mind.Privy, MindSpeech.HeldFrom(held), now);
+            var turns = MindView.Speech(mind.Snapshot, chatGroupId, MindSpeech.HeldFrom(held), now);
             return (turns, MindSpeech.IntentIsOwn(mind.Snapshot, turns, intent, now));
         }
         catch (Exception ex)
@@ -766,9 +764,8 @@ public sealed class ResponsePipeline(
         {
             var roomName = roomKind == ChatGroupKinds.Place ? await RoomNameAsync(mind.PartyId, chatGroupId) : null;
             var where = MindSpeech.Where(roomKind, personaId, present, roomName);
-            var privy = mind.Privy ?? await minds!.PrivyAsync(mind.PartyId, chatGroupId);
             await minds!.NoteAsync(mind.PartyId, personaId, MindSpeech.Left(
-                chatGroupId, where, privy, result.Message!, MindSpeech.Heard(answering, present), result.Aside, recalled, ts));
+                chatGroupId, where, result.Message!, MindSpeech.Heard(answering, present), result.Aside, recalled, ts));
         }
         catch (Exception ex)
         {
@@ -852,7 +849,7 @@ public sealed class ResponsePipeline(
         try
         {
             var trigger = history.LastOrDefault(m => m.SenderId != self.Id && !string.IsNullOrWhiteSpace(m.Content));
-            if (trigger is null || participants.Any(p => p.Id == trigger.SenderId && p.Driver == DriverKind.User)) return false;
+            if (trigger is null) return false;
             var partyId = await chatGroupGrain.GetPartyIdAsync();
             return await grainFactory.GetGrain<World.Places.IPlacesGrain>(partyId).IsAsleepAsync(self.Id);
         }

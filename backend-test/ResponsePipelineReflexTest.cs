@@ -8,7 +8,7 @@ namespace BackendTest;
 
 public class ReflexGateTest
 {
-    private static readonly Percept Line = new(PerceptKind.Direct, Guid.NewGuid(), "Hana", false, "hi", Guid.NewGuid());
+    private static readonly Percept Line = new(PerceptKind.Direct, Guid.NewGuid(), "Hana", "hi", Guid.NewGuid());
 
     private static ReflexGate Gate(Mock<IPersonaReflexGrain> grain)
     {

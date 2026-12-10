@@ -292,7 +292,7 @@ public partial class CduWorldTest : IClassFixture<CduWorldTest.Fixture>
     {
         var party = _fx.GrainFactory.GetGrain<IPartyGrain>(partyId);
         var cast = await party.GetCastAsync();
-        var ctx = new LifeContext(partyId, cast.First(c => c.Id == who), cast, new HashSet<Guid>(), new List<ChatGroupInfo>(), new List<WorldActivity>(),
+        var ctx = new LifeContext(partyId, cast.First(c => c.Id == who), cast, new List<ChatGroupInfo>(), new List<WorldActivity>(),
             new Noon().GetUtcNow(), new Dictionary<Guid, PartyTown.World.Self.AttentionLook>());
         return await _fx.Service<IEnumerable<IWorldApp>>().OfType<CduApp>().Single().PerceiveAsync(ctx, CancellationToken.None);
     }
@@ -328,7 +328,7 @@ public partial class CduWorldTest : IClassFixture<CduWorldTest.Fixture>
         var company = await HireAsync(partyId, denise);
         var party = _fx.GrainFactory.GetGrain<IPartyGrain>(partyId);
         var cast = await party.GetCastAsync();
-        var ctx = new LifeContext(partyId, cast.First(c => c.Id == denise), cast, new HashSet<Guid>(), new List<ChatGroupInfo>(), new List<WorldActivity>(),
+        var ctx = new LifeContext(partyId, cast.First(c => c.Id == denise), cast, new List<ChatGroupInfo>(), new List<WorldActivity>(),
             new Noon().GetUtcNow(), new Dictionary<Guid, PartyTown.World.Self.AttentionLook>());
 
         var work = await _fx.Service<IEnumerable<IWorldApp>>().OfType<WorkApp>().Single().PerceiveAsync(ctx, CancellationToken.None);
@@ -345,7 +345,7 @@ public partial class CduWorldTest : IClassFixture<CduWorldTest.Fixture>
         await HireAsync(partyId, denise);
         var party = _fx.GrainFactory.GetGrain<IPartyGrain>(partyId);
         var cast = await party.GetCastAsync();
-        var ctx = new LifeContext(partyId, cast.First(c => c.Id == denise), cast, new HashSet<Guid>(), new List<ChatGroupInfo>(), new List<WorldActivity>(),
+        var ctx = new LifeContext(partyId, cast.First(c => c.Id == denise), cast, new List<ChatGroupInfo>(), new List<WorldActivity>(),
             new Noon().GetUtcNow(), new Dictionary<Guid, PartyTown.World.Self.AttentionLook>());
 
         var desk = _fx.Service<IEnumerable<IWorldApp>>().OfType<DeskApp>().Single();

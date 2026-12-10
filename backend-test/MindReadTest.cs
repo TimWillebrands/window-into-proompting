@@ -17,8 +17,8 @@ public partial class WorldLifeTest
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         await mind.NoteAsync(new List<MindEntry>
         {
-            MindEntries.Said(room, "DM with Sparky", "Of course I'll keep it to myself.", "Sparky: don't tell anyone", MindRules.PrivyOf(room), now - 3_000),
-            MindEntries.Thought("Pieter looked tired.", "ask him how he is", null, true, now - 2_000),
+            MindEntries.Said(room, "DM with Sparky", "Of course I'll keep it to myself.", "Sparky: don't tell anyone", now - 3_000),
+            MindEntries.Thought("Pieter looked tired.", "ask him how he is", true, now - 2_000),
             MindEntries.Mull("The kettle again.\nWho takes a kettle?", now - 1_000),
         });
         await mind.MulledAsync(now - 1_000, true, new List<string> { "kettle" });
@@ -26,7 +26,7 @@ public partial class WorldLifeTest
     }
 
     [Fact]
-    public async Task GetMind_ByAnAdmin_ReadsTheEntriesOldestFirst_PrivyAsAFlag()
+    public async Task GetMind_ByAnAdmin_ReadsTheEntriesOldestFirst_ADmsLikeAnyOther()
     {
         var (partyId, _, denise, _) = await PlayerWorldAsync();
         await MindWithAPastAsync(partyId, denise, Guid.NewGuid());
@@ -37,7 +37,7 @@ public partial class WorldLifeTest
         Assert.Equal(("Denise", true, 1, (string?)null), (mind.Name, mind.On, mind.MullFruitless, mind.Gist));
         Assert.NotNull(mind.MulledAt);
         Assert.Equal(new[] { MindKinds.Said, MindKinds.Thought, MindKinds.Mull }, mind.Entries.Select(e => e.Kind));
-        Assert.Equal(new[] { true, false, false }, mind.Entries.Select(e => e.Privy));
+        Assert.Equal(new[] { false, false, false }, mind.Entries.Select(e => e.Privy));
         Assert.All(mind.Entries, e => Assert.Equal(MindEntryRead.Own, e.Side));
         Assert.Equal(("ask him how he is", true), (mind.Entries[1].Intent, mind.Entries[1].Declined));
         Assert.Equal("Sparky: don't tell anyone", mind.Entries[0].Heard);
@@ -80,7 +80,7 @@ public partial class WorldLifeTest
         Assert.Equal(4, text.Length);
         Assert.StartsWith("Denise's Mind is on · last mull ", text[0]);
         Assert.EndsWith(" · 1 fruitless in a row", text[0]);
-        Assert.EndsWith(" said [privy]: Of course I'll keep it to myself. ↩ Sparky: don't tell anyone", text[1]);
+        Assert.EndsWith(" said: Of course I'll keep it to myself. ↩ Sparky: don't tell anyone", text[1]);
         Assert.EndsWith(" thought [declined]: Pieter looked tired. → ask him how he is", text[2]);
         Assert.EndsWith(" mull: The kettle again. Who takes a kettle?", text[3]);
     }

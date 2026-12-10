@@ -11,7 +11,7 @@ public class PersonaMindGrainTest(WorldLifeTest.Fixture fx) : IClassFixture<Worl
     public async Task Note_RoundTrips_InTimeOrder_Clipped()
     {
         var mind = Fresh();
-        await mind.NoteAsync(new List<MindEntry> { MindEntries.Mull("second", 20), MindEntries.Thought(new string('t', 1000), "go", null, false, 10) });
+        await mind.NoteAsync(new List<MindEntry> { MindEntries.Mull("second", 20), MindEntries.Thought(new string('t', 1000), "go", false, 10) });
         await mind.NoteAsync(new List<MindEntry> { MindEntries.Body("between", 15) });
 
         var got = await mind.GetAsync();

@@ -53,7 +53,7 @@ public static partial class PromiseProbes
     private static string ReflexState(Noticed s, double load, string arm, DateTimeOffset now)
     {
         var self = new SelfState { Upshot = s.Upshot, StockNotesAt = now.AddHours(-2).ToUnixTimeMilliseconds() };
-        var percept = new Percept(PerceptKind.Direct, s.From, NameOf(s.From), false, s.Text, RoomId, Context: s.Context);
+        var percept = new Percept(PerceptKind.Direct, s.From, NameOf(s.From), s.Text, RoomId, Context: s.Context);
         var sense = new Sense(s.Self.Name, s.Self.Bio, s.Doing, "tired", load, 0.8, new Bond(80, 0.5, 1), Array.Empty<string>(), null, TakingStock.Told(self, s.Self.Name, now));
         var state = ReflexWeighing.State(percept, sense);
         if (arm == "none") return state;
@@ -86,8 +86,8 @@ public static partial class PromiseProbes
         {
             var (s, load, arm) = triple;
             var state = ReflexState(s, load, arm, now);
-            var question = ReflexWeighing.Ask(new Percept(PerceptKind.Direct, s.From, NameOf(s.From), false, s.Text), s.Self.Name);
-            var landscape = new Landscape(s.Self.Impulsivity, s.Self.Chattiness, false);
+            var question = ReflexWeighing.Ask(new Percept(PerceptKind.Direct, s.From, NameOf(s.From), s.Text), s.Self.Name);
+            var landscape = new Landscape(s.Self.Impulsivity, s.Self.Chattiness);
             var raws = new List<Dictionary<string, double>>();
             var picks = new List<Dictionary<string, double>>();
             await Task.WhenAll(Enumerable.Range(0, samples).Select(async _ =>

@@ -28,7 +28,7 @@ public static partial class MindProbes
         ("pointed", "ok random but serious: my cousin opens her wine bar on the 18th and wants 30 small plates from you. could you take it on? she'd pay properly"),
     };
 
-    [Probe("The Mind in a reply (ADR 0073): Noor's evening (the kiln split the Lindeboom bowls, eel from Joop, Bas at Café De Ster, a mull) as Mind entries, one private line from another DM; a human DMs 'how was your evening?' and a pointed question the evening bears on. Arms: no Mind; Mind woven in; each again with the longest line drawn (with the Mind that asks for a thought first). BENCH_MIND_REPLY samples per scene per arm (default 3, so 6 an arm). Counts lines naming the evening, lines naming what only the Mind holds, <thought past the gate, asides, mean words.")]
+    [Probe("The Mind in a reply (ADR 0073): Noor's evening (the kiln split the Lindeboom bowls, eel from Joop, Bas at Café De Ster, a mull) as Mind entries, one line from another DM; someone DMs 'how was your evening?' and a pointed question the evening bears on. Arms: no Mind; Mind woven in; each again with the longest line drawn (with the Mind that asks for a thought first). BENCH_MIND_REPLY samples per scene per arm (default 3, so 6 an arm). Counts lines naming the evening, lines naming what only the Mind holds, <thought past the gate, asides, mean words.")]
     public static async Task Mind_Reply(Bench bench)
     {
         var e = Stage();
@@ -51,9 +51,9 @@ public static partial class MindProbes
         foreach (var scene in ReplyScenes)
         {
             var history = e.Earlier.Append(Line(3, SanneId, scene.Text, e.Now.AddMinutes(-1).ToUnixTimeMilliseconds(), e.Dm)).ToList();
-            var turns = MindView.Speech(snapshot, e.Dm, MindRules.PrivyOf(e.Dm), MindSpeech.HeldFrom(history), e.Now);
+            var turns = MindView.Speech(snapshot, e.Dm, MindSpeech.HeldFrom(history), e.Now);
             var view = string.Join("\n", turns.Select(t => $"[{(t.Own ? "own" : "world")}] {t.Text}"));
-            bench.Observe($"{scene.Key} · speech view", new { turns = view, privyLeak = view.Contains(PrivyMarker, StringComparison.OrdinalIgnoreCase) });
+            bench.Observe($"{scene.Key} · speech view", new { turns = view, dmLineShown = view.Contains(DmMarker, StringComparison.OrdinalIgnoreCase) });
             string? baseline = null;
             foreach (var arm in arms)
             {
@@ -129,7 +129,7 @@ public static partial class MindProbes
         var snapshot = Snapshot(e.Entries);
         var voicing = LifeChoice.Voicing(WorldLlm.Identity(e.Self), BoardWhere, e.Self.Name);
         string Asked(bool mind) => $"{LifeWorld(e, recent: !mind)}\n# What you've decided\n{BoardLabel} ({BoardWhere})";
-        var view = MindView.Life(snapshot, null, e.Now);
+        var view = MindView.Life(snapshot, e.Now);
         var earlier = snapshot.Entries.Where(x => x.Kind == MindKinds.Thought).Select(x => x.Text).ToList();
         var baseline = $"{voicing}\n{Asked(false)}";
         var only = MindOnly(baseline);
@@ -139,7 +139,7 @@ public static partial class MindProbes
         bench.Observe("voicing system prompt (LifeChoice.Voicing)", voicing);
         bench.Observe("asked, no Mind", Asked(false));
         bench.Observe("asked, with the Mind", Asked(true));
-        bench.Observe("Life view (turns before the asked message)", new { viewText, privyLeak = viewText.Contains(PrivyMarker, StringComparison.OrdinalIgnoreCase) });
+        bench.Observe("Life view (turns before the asked message)", new { viewText, dmLineShown = viewText.Contains(DmMarker, StringComparison.OrdinalIgnoreCase) });
         bench.Observe("evening markers absent from the no-Mind prompt (Mind-only)", only);
 
         var runs = new List<Voiced>();
@@ -193,7 +193,7 @@ public static partial class MindProbes
         {
             1 => MindEntries.World("Right here, at home: the upstairs neighbour starts hoovering, at this hour.", ts, $"new:{step}"),
             2 => MindEntries.Body("You're getting cold; the heating has gone off.", ts),
-            3 => MindEntries.Deed(new WorldActivity { Ts = ts, PersonaId = NoorId, PersonaName = e.Self.Name, App = "places", Action = "do", Summary = "makes a second pot of tea" }, null),
+            3 => MindEntries.Deed(new WorldActivity { Ts = ts, PersonaId = NoorId, PersonaName = e.Self.Name, App = "places", Action = "do", Summary = "makes a second pot of tea" }),
             _ => MindEntries.World("Nearby, over the IJ: someone sets off leftover fireworks and the ferry horn answers.", ts, $"new:{step}"),
         };
 
@@ -263,21 +263,21 @@ public static partial class MindProbes
         bench.Observe("calls", new { tally.Total, tally.Lost });
     }
 
-    [Probe("Folding (ADR 0073): a 60-entry Mind spanning six hours in a real PersonaMindGrain, one Privy entry from a DM with a human carrying a marker word among the oldest. Tries Minds.TidyAsync at rest; when the bench can't read the World switch it makes the same calls TidyAsync makes. Reports the gist, its length, what was kept, and that the marker is in neither the gist nor any prompt the recorder saw.")]
+    [Probe("Folding (ADR 0073): a 60-entry Mind spanning six hours in a real PersonaMindGrain, one line from a DM carrying a marker word among the oldest (theirs like any other since ADR 0076). Tries Minds.TidyAsync at rest; when the bench can't read the World switch it makes the same calls TidyAsync makes. Reports the gist, its length, what was kept, and whether the marker reached the fold and the gist.")]
     public static async Task Mind_Fold(Bench bench)
     {
         const string marker = "marzipan";
         var tally = new Tally();
         var self = Noor;
         var party = Guid.NewGuid();
-        var privyRoom = Guid.NewGuid();
+        var dmRoom = Guid.NewGuid();
         var llm = new WorldLlm(bench.Grains, bench.LoggerFactory.CreateLogger<WorldLlm>());
         var grain = bench.Grains.GetGrain<IPersonaMindGrain>(WorldKeys.Life(party, self.Id));
-        var day = FoldDay(DateTimeOffset.UtcNow, privyRoom, marker);
+        var day = FoldDay(DateTimeOffset.UtcNow, dmRoom, marker);
         await grain.NoteAsync(day);
         var before = await grain.GetAsync();
         bench.Observe("routes", await BenchRouting.DescribeAsync(bench.Grains));
-        bench.Observe("before", new { entries = before.Entries.Count, privy = before.Entries.Count(x => x.Privy is not null), markerAt = before.Entries.FindIndex(x => x.Text.Contains(marker) || (x.Heard ?? string.Empty).Contains(marker)) });
+        bench.Observe("before", new { entries = before.Entries.Count, bound = before.Entries.Count(MindRules.Bound), markerAt = before.Entries.FindIndex(x => x.Text.Contains(marker) || (x.Heard ?? string.Empty).Contains(marker)) });
 
         var start = LastSeq();
         var minds = new Minds(bench.Grains, llm, bench.LoggerFactory.CreateLogger<Minds>());
@@ -297,13 +297,13 @@ public static partial class MindProbes
             if (upTo is { } cut)
             {
                 var folded = mind.Entries.Where(x => x.Ts <= cut).ToList();
-                var foldable = folded.Where(x => x.Privy is null).ToList();
+                var foldable = folded.Where(MindRules.Visible).ToList();
                 material = MindRules.FoldMaterial(mind.Gist, foldable, now);
                 said = await Within(bench, tally, "fold", c => llm.For(self.Id).CompleteAsync(JobComplexity.CharacterThoughts,
                     MindRules.FoldBrief(WorldLlm.Identity(self)), material, c, MindRules.FoldTemperature));
                 var gist = MindRules.ClipGist(said);
                 if (gist is not null || mind.Entries.Count >= MindRules.FoldAlways) await grain.FoldAsync(cut, gist, mind.Epoch);
-                bench.Observe("fold point", new { folded = folded.Count, foldable = foldable.Count, droppedPrivate = folded.Count - foldable.Count });
+                bench.Observe("fold point", new { folded = folded.Count, foldable = foldable.Count, droppedBound = folded.Count - foldable.Count });
             }
         }
 
@@ -327,7 +327,7 @@ public static partial class MindProbes
         };
         Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(result));
         bench.Observe("fold", result);
-        bench.Observe("Life view after the fold (first turns)", MindView.Life(after, null, now2).Take(2).Select(m => $"[{m.Role}] {m.Content}").ToList());
+        bench.Observe("Life view after the fold (first turns)", MindView.Life(after, now2).Take(2).Select(m => $"[{m.Role}] {m.Content}").ToList());
         bench.Observe("calls", new { tally.Total, tally.Lost });
     }
 }

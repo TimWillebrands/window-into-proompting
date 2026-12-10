@@ -70,7 +70,7 @@ public sealed class MomentAppraisal(
                 p => (SystemOneQuestion)Appraisal.Mood(p.Name));
             foreach (var (p, q) in pairs)
                 questions[$"{p.Id:N}-{q.Id:N}"] = Appraisal.Toward(p.Name, q.Name);
-            var mimetic = mimesis is null ? new() : await mimesis.EligibleAsync(moment.PartyId, pairs.Where(x => x.q.Driver == DriverKind.LLM), DateTimeOffset.UtcNow);
+            var mimetic = mimesis is null ? new() : await mimesis.EligibleAsync(moment.PartyId, pairs, DateTimeOffset.UtcNow);
             foreach (var (p, q) in mimetic) questions[Desires.Mimesis.Key(p, q)] = Desires.Mimesis.Question(p, q);
             var now = DateTimeOffset.UtcNow;
             var sayable = shown.Where(l => moment.Present.Any(q => q.Id == l.SenderId && q.Driver != DriverKind.System)).ToList();
@@ -105,15 +105,14 @@ public sealed class MomentAppraisal(
         Moment moment, IReadOnlyList<ParticipantView> staying, IReadOnlyList<MomentLine> sayable, IReadOnlyDictionary<Guid, string> names,
         SystemOneAnswers answers, string where, DateTimeOffset now)
     {
-        var privy = moment.Source == MomentSources.Board ? null : await minds!.PrivyAsync(moment.PartyId, moment.ThreadId);
         foreach (var p in staying)
         {
             if (Residue.Pick(answers, Residue.Key(p.Id), sayable.Count) is not { } at) continue;
             var line = sayable[at];
             stayed[(moment.PartyId, p.Id)] = now.ToUnixTimeMilliseconds();
-            var entry = Residue.Entry(moment, line, where, names.GetValueOrDefault(line.SenderId, "Someone"), line.SenderId == p.Id, privy, now.ToUnixTimeMilliseconds());
-            await minds.NoteAsync(moment.PartyId, p.Id, entry);
-            logger.LogInformation("Residue for {Persona}{Privy}: {Text}", p.Name, privy is null ? string.Empty : " (privy)", entry.Text);
+            var entry = Residue.Entry(moment, line, where, names.GetValueOrDefault(line.SenderId, "Someone"), line.SenderId == p.Id, now.ToUnixTimeMilliseconds());
+            await minds!.NoteAsync(moment.PartyId, p.Id, entry);
+            logger.LogInformation("Residue for {Persona}: {Text}", p.Name, entry.Text);
         }
     }
 }

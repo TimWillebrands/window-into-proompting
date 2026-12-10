@@ -64,7 +64,7 @@ public class MullingTest
     {
         var since = Ago(30);
         Assert.False(Mulling.Fresh(new MindSnapshot { MulledAt = since }));
-        Assert.False(Mulling.Fresh(Mind(MindEntries.Thought("hm", "go", null, false, Ago(10)), MindEntries.Mull("hm", Ago(5))) with { MulledAt = since }));
+        Assert.False(Mulling.Fresh(Mind(MindEntries.Thought("hm", "go", false, Ago(10)), MindEntries.Mull("hm", Ago(5))) with { MulledAt = since }));
         Assert.False(Mulling.Fresh(Mind(MindEntries.Body("hungry", Ago(40))) with { MulledAt = since }));
         Assert.True(Mulling.Fresh(Mind(MindEntries.Body("hungry", Ago(10))) with { MulledAt = since }));
         Assert.True(Mulling.Fresh(Mind(MindEntries.World("a tram breaks down", Ago(10), "k")) with { MulledAt = since }));

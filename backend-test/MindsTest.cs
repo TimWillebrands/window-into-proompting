@@ -33,11 +33,13 @@ public class MindsTest(WorldLifeTest.Fixture fx) : IClassFixture<WorldLifeTest.F
 
     private IPersonaMindGrain MindOf(Guid partyId, Guid personaId) => fx.GrainFactory.GetGrain<IPersonaMindGrain>(WorldKeys.Life(partyId, personaId));
 
-    private static MindEntry[] Stretch(int count, Func<int, string?>? privy = null)
+    private static MindEntry[] Stretch(int count, Func<int, bool>? recalled = null)
     {
         var now = DateTimeOffset.UtcNow;
+        var room = Guid.NewGuid();
         return Enumerable.Range(0, count)
-            .Select(i => MindEntries.Thought($"thought {i}", null, privy?.Invoke(i), false, now.AddMinutes(-(count - i)).ToUnixTimeMilliseconds()))
+            .Select(i => (Text: $"thought {i}", Ts: now.AddMinutes(-(count - i)).ToUnixTimeMilliseconds(), Recalled: recalled?.Invoke(i) == true))
+            .Select(e => e.Recalled ? MindEntries.Recalled(room, e.Text, e.Ts) : MindEntries.Thought(e.Text, null, false, e.Ts))
             .ToArray();
     }
 
@@ -71,12 +73,12 @@ public class MindsTest(WorldLifeTest.Fixture fx) : IClassFixture<WorldLifeTest.F
     }
 
     [Fact]
-    public async Task Tidy_AtRestWithFifty_FoldsThroughTheModel_AndKeepsPrivateEntriesFromIt()
+    public async Task Tidy_AtRestWithFifty_FoldsThroughTheModel_AndKeepsRecalledMemoriesFromIt()
     {
         var partyId = Guid.NewGuid();
         var llm = new Folder(() => "A slow morning; Mirjam still owes me a book.");
         var minds = MindsWith(llm);
-        await MindOf(partyId, Denise.Id).NoteAsync(Stretch(50, i => i % 10 == 3 ? "dmroom" : null).ToList());
+        await MindOf(partyId, Denise.Id).NoteAsync(Stretch(50, i => i % 10 == 3).ToList());
 
         await minds.TidyAsync(partyId, Denise, atRest: true);
 
@@ -153,11 +155,11 @@ public class MindsTest(WorldLifeTest.Fixture fx) : IClassFixture<WorldLifeTest.F
     }
 
     [Fact]
-    public async Task Tidy_OnlyPrivateToFold_DropsThemWithoutAsking()
+    public async Task Tidy_OnlyRecalledMemoriesToFold_DropsThemWithoutAsking()
     {
         var partyId = Guid.NewGuid();
         var llm = new Folder(() => "gist");
-        await MindOf(partyId, Denise.Id).NoteAsync(Stretch(50, i => i < 30 ? "dmroom" : null).ToList());
+        await MindOf(partyId, Denise.Id).NoteAsync(Stretch(50, i => i < 30).ToList());
 
         await MindsWith(llm).TidyAsync(partyId, Denise, atRest: true);
 
@@ -168,7 +170,7 @@ public class MindsTest(WorldLifeTest.Fixture fx) : IClassFixture<WorldLifeTest.F
     }
 
     [Fact]
-    public async Task Privy_DmWithAHumanIsPrivate_BetweenPersonasIsNot_UnknownIsPrivate()
+    public async Task TheFeed_ADmWithAPlayerIsPrivate_BetweenPersonasIsNot_UnknownIsPrivate()
     {
         var partyId = Guid.NewGuid();
         var (ann, bo, tim) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
@@ -183,52 +185,8 @@ public class MindsTest(WorldLifeTest.Fixture fx) : IClassFixture<WorldLifeTest.F
         await party.SetParticipants(participants);
         var human = await party.GetOrCreateDirectChatAsync(ann, tim);
         var personas = await party.GetOrCreateDirectChatAsync(ann, bo);
-        var minds = MindsWith(new Folder(() => null));
-        var unknown = Guid.NewGuid();
-
-        Assert.Equal(human.Id.ToString("N"), await minds.PrivyAsync(partyId, human.Id));
-        Assert.Null(await minds.PrivyAsync(partyId, personas.Id));
-        Assert.Equal(unknown.ToString("N"), await minds.PrivyAsync(partyId, unknown));
-    }
-
-
-    [Fact]
-    public async Task Privy_APublicRoomIsAskedEveryTime_SoAHumanJoiningCountsAtOnce_AndPrivateIsRemembered()
-    {
-        var partyId = Guid.NewGuid();
-        var room = Guid.NewGuid();
-        var (ann, bo, tim) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        var members = new List<Guid> { ann, bo };
-        var party = new Mock<IPartyGrain>();
-        party.Setup(p => p.GetChatGroups()).ReturnsAsync(() => new List<ChatGroupInfo> { new() { Id = room, Name = "the three of us", Kind = ChatGroupKinds.Group } });
-        party.Setup(p => p.GetParty()).ReturnsAsync(new PartyInfo
-        {
-            Id = partyId,
-            Participants = new List<PartyParticipant>
-            {
-                new() { Id = ann, Name = "Ann", Driver = DriverKind.LLM },
-                new() { Id = bo, Name = "Bo", Driver = DriverKind.LLM },
-                new() { Id = tim, Name = "Tim", Driver = DriverKind.User },
-            },
-        });
-        var clock = new Mock<IWorldClockGrain>();
-        clock.Setup(c => c.GetClaimedAsync()).ReturnsAsync(new List<Guid>());
-        var chat = new Mock<IChatGroupGrain>();
-        chat.Setup(c => c.GetParticipantIdsAsync()).Returns(() => Task.FromResult<IReadOnlySet<Guid>>(members.ToHashSet()));
-        var grains = new Mock<IGrainFactory>();
-        grains.Setup(f => f.GetGrain<IPartyGrain>(partyId, null)).Returns(party.Object);
-        grains.Setup(f => f.GetGrain<IWorldClockGrain>(partyId, null)).Returns(clock.Object);
-        grains.Setup(f => f.GetGrain<IChatGroupGrain>(room, null)).Returns(chat.Object);
-        var minds = new Minds(grains.Object, new Folder(() => null), NullLogger<Minds>.Instance);
-
-        var amongPersonas = await minds.PrivyAsync(partyId, room);
-        members.Add(tim);
-        var joined = await minds.PrivyAsync(partyId, room);
-        members.Remove(tim);
-        var left = await minds.PrivyAsync(partyId, room);
-
-        Assert.Null(amongPersonas);
-        Assert.Equal(MindRules.PrivyOf(room), joined);
-        Assert.Equal(MindRules.PrivyOf(room), left);
+        Assert.True(await fx.GrainFactory.PrivateRoomAsync(partyId, human.Id));
+        Assert.False(await fx.GrainFactory.PrivateRoomAsync(partyId, personas.Id));
+        Assert.True(await fx.GrainFactory.PrivateRoomAsync(partyId, Guid.NewGuid()));
     }
 }

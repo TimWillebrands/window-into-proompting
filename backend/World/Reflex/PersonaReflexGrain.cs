@@ -74,7 +74,7 @@ public sealed class PersonaReflexGrain(
             return ReflexVerdict.Through;
         }
 
-        var shaped = ReflexMath.Shape(weighed.Choices[ReflexWeighing.Key], new Landscape(self.Impulsivity, self.Chattiness, p.FromHuman));
+        var shaped = ReflexMath.Shape(weighed.Choices[ReflexWeighing.Key], new Landscape(self.Impulsivity, self.Chattiness));
         weighed.Choices[ReflexWeighing.Key] = shaped;
         var torn = ReflexMath.Torn(shaped);
         var picked = weighed.SampleChoice(ReflexWeighing.Key, ChoiceTemperature) ?? ReflexOptions.CarryOn;
@@ -256,8 +256,7 @@ public sealed class PersonaReflexGrain(
             case ReflexOptions.Now or ReflexOptions.Speak:
                 return ReflexVerdict.Reply(Lag(p, sense.Load), torn, picked);
             case ReflexOptions.Soon:
-                await HoldAsync(p, sense, ms, acking: p.FromHuman);
-                if (p.FromHuman) Spawn(() => AckAsync(p, sense), "ack");
+                await HoldAsync(p, sense, ms);
                 Log(p, self, "hold", $"saw {Ref(p)}, and is finishing up first");
                 return ReflexVerdict.Taken($"{ReflexVerdict.Holding} finishing up first");
             case ReflexOptions.Brief:
@@ -275,13 +274,12 @@ public sealed class PersonaReflexGrain(
     private async Task HoldAsync(Percept p, Sense sense, long ms, bool acking = false)
     {
         if (p.RoomId is not { } room) return;
-        var off = ReflexMath.PutOff(sense.Load, p.FromHuman, Random.Shared.NextDouble(), Random.Shared.NextDouble());
+        var off = ReflexMath.PutOff(sense.Load, Random.Shared.NextDouble(), Random.Shared.NextDouble());
         state.State.Intentions.RemoveAll(i => i.RoomId == room && i.FromId == p.FromId && i.PromiseId is null);
         state.State.Intentions.Add(new Intention
         {
             RoomId = room, FromId = p.FromId, FromName = p.FromName, Gist = WorldStream.Clip(p.Text, 160),
             Doing = sense.Doing ?? "busy", HeldAt = ms, DueAt = ms + (long)off.TotalMilliseconds,
-            OwedBy = p.FromHuman ? ms + (long)ReflexMath.OwedWithin.TotalMilliseconds : null,
             ForgetAt = ms + (long)ReflexMath.ForgottenAfter.TotalMilliseconds,
             Acking = acking,
         });
@@ -293,7 +291,7 @@ public sealed class PersonaReflexGrain(
     {
         try
         {
-            if (p.RoomId is { } room && await Clock.TrySpendAsync(p.FromHuman))
+            if (p.RoomId is { } room && await Clock.TrySpendAsync())
             {
                 await Persona.InitiateAsync(room, ReflexVoice.Ack(sense.Doing), null);
             }
@@ -313,7 +311,7 @@ public sealed class PersonaReflexGrain(
         var first = ReflexWeighing.First(p.FromName);
         switch (picked)
         {
-            case ReflexOptions.Greet when p.RoomId is { } talk && await Clock.TrySpendAsync(p.FromHuman):
+            case ReflexOptions.Greet when p.RoomId is { } talk && await Clock.TrySpendAsync():
                 await Persona.InitiateAsync(talk, ReflexVoice.Greet(first), null);
                 Log(p, self, "greet", $"said hello to {first}");
                 break;
@@ -329,7 +327,7 @@ public sealed class PersonaReflexGrain(
                 await Places.MoveAsync(self.Id, place, p.SpotId);
                 Log(p, self, "walk", $"went over to {first}");
                 break;
-            case ReflexOptions.CallOut when p.RoomId is { } room && await Clock.TrySpendAsync(p.FromHuman):
+            case ReflexOptions.CallOut when p.RoomId is { } room && await Clock.TrySpendAsync():
                 await Places.SetVoiceAsync(self.Id, Volumes.Shout, null);
                 await Persona.InitiateAsync(room, ReflexVoice.CallOver(first), null);
                 Log(p, self, "shout", $"called out to {first}");
@@ -361,12 +359,11 @@ public sealed class PersonaReflexGrain(
         {
             await Persona.InitiateAsync(i.RoomId, ReflexVoice.GetBack(first, string.IsNullOrWhiteSpace(i.Gist) ? null : Intentions.Said(i), i.Doing), null);
         }
-        catch (Exception ex) when (i.OwedBy is not null && i.Tries + 1 < ReflexMath.MaxTries)
+        catch (Exception ex) when (i.Tries + 1 < ReflexMath.MaxTries)
         {
             logger.LogWarning(ex, "Reflex couldn't get back to {From}; trying again", i.FromName);
             i.Tries++;
             i.DueAt = UtcNow.ToUnixTimeMilliseconds() + (long)ReflexMath.BreakpointCheck.TotalMilliseconds;
-            i.OwedBy = i.DueAt;
             state.State.Intentions.Add(i);
             await SaveAsync();
         }
@@ -421,14 +418,13 @@ public sealed class PersonaReflexGrain(
             TargetId = p.RoomId, WithPersonaId = p.Kind is PerceptKind.Direct or PerceptKind.Line ? p.FromId : null,
         };
         Spawn(() => Clock.RecordAsync(did), "log");
-        if (minds is not null) Spawn(() => NoteDeedAsync(minds, p, did), "mind");
+        if (minds is not null) Spawn(() => NoteDeedAsync(minds, did), "mind");
     }
 
-    private async Task NoteDeedAsync(Mind.Minds minds, Percept p, WorldActivity did)
+    private async Task NoteDeedAsync(Mind.Minds minds, WorldActivity did)
     {
         if (!await minds.OnAsync(Keys.Party)) return;
-        var privy = p.RoomId is { } room ? await minds.PrivyAsync(Keys.Party, room) : p.FromHuman ? Mind.LifeMind.Sealed : null;
-        await minds.NoteAsync(Keys.Party, Keys.Persona, Mind.MindEntries.Deed(did, privy));
+        await minds.NoteAsync(Keys.Party, Keys.Persona, Mind.MindEntries.Deed(did));
     }
 
     private void Spawn(Func<Task> work, string what)

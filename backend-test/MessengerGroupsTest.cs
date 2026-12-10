@@ -37,7 +37,7 @@ public partial class WorldLifeTest
     {
         var party = _fx.GrainFactory.GetGrain<IPartyGrain>(partyId);
         var cast = await party.GetCastAsync();
-        var ctx = new LifeContext(partyId, cast.First(c => c.Id == who), cast, new HashSet<Guid> { player }, await party.GetChatGroups(),
+        var ctx = new LifeContext(partyId, cast.First(c => c.Id == who), cast, await party.GetChatGroups(),
             new List<WorldActivity>(), DateTimeOffset.UtcNow, new Dictionary<Guid, AttentionLook>());
         return ((await new MessengerApp(_fx.GrainFactory).PerceiveAsync(ctx, CancellationToken.None))!, ctx);
     }
@@ -286,7 +286,7 @@ public partial class WorldLifeTest
         await Conversations.StartAsync(_fx.GrainFactory, partyId, player, new[] { denise, pieter });
         var party = _fx.GrainFactory.GetGrain<IPartyGrain>(partyId);
         var cast = await party.GetCastAsync();
-        var ctx = new LifeContext(partyId, cast.First(c => c.Id == denise), cast, new HashSet<Guid> { player }, await party.GetChatGroups(),
+        var ctx = new LifeContext(partyId, cast.First(c => c.Id == denise), cast, await party.GetChatGroups(),
             new List<WorldActivity>(), DateTimeOffset.UtcNow, new Dictionary<Guid, AttentionLook>());
 
         var seen = await new CalendarApp(_fx.GrainFactory, new ScriptedLlm()).PerceiveAsync(ctx, CancellationToken.None);

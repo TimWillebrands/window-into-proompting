@@ -2,18 +2,14 @@ using System.Collections.Concurrent;
 using PartyTown.Grains;
 using PartyTown.Grains.Generation;
 using PartyTown.Model;
-using PartyTown.Services.Auth;
-using PartyTown.World.Apps;
 
 namespace PartyTown.World.Mind;
 
 public sealed class Minds(IGrainFactory grains, IWorldLlm llm, ILogger<Minds> logger)
 {
     public static readonly TimeSpan SwitchFor = TimeSpan.FromSeconds(30);
-    public static readonly TimeSpan PrivyFor = TimeSpan.FromSeconds(30);
 
     private readonly ConcurrentDictionary<Guid, (bool On, DateTimeOffset At)> _switches = new();
-    private readonly ConcurrentDictionary<Guid, (string? Privy, DateTimeOffset At)> _rooms = new();
     private readonly ConcurrentDictionary<string, byte> _folding = new();
 
     private IPersonaMindGrain Grain(Guid partyId, Guid personaId) => grains.GetGrain<IPersonaMindGrain>(WorldKeys.Life(partyId, personaId));
@@ -64,29 +60,6 @@ public sealed class Minds(IGrainFactory grains, IWorldLlm llm, ILogger<Minds> lo
         }
     }
 
-    public async Task<string?> PrivyAsync(Guid partyId, Guid chatGroupId)
-    {
-        if (chatGroupId == Guid.Empty) return null;
-        var key = MindRules.PrivyOf(chatGroupId);
-        var now = DateTimeOffset.UtcNow;
-        if (_rooms.TryGetValue(chatGroupId, out var known) && now - known.At < PrivyFor) return known.Privy;
-        try
-        {
-            var group = (await grains.GetGrain<IPartyGrain>(partyId).GetChatGroups()).FirstOrDefault(g => g.Id == chatGroupId);
-            if (group is null) return key;
-            if (group.Kind is ChatGroupKinds.Direct or ChatGroupKinds.Group)
-                group = group with { MemberIds = await Conversations.MembersAsync(grains, group) };
-            if (AccessRules.PrivateMembers(group, await grains.HumansAsync(partyId)) is null) return null;
-            _rooms[chatGroupId] = (key, now);
-            return key;
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Privacy of room {ChatGroupId} unknown; treating it as private", chatGroupId);
-            return key;
-        }
-    }
-
     public async Task MulledAsync(Guid partyId, Guid personaId, long at, bool fruitless, IEnumerable<string> offered)
     {
         try
@@ -109,7 +82,7 @@ public sealed class Minds(IGrainFactory grains, IWorldLlm llm, ILogger<Minds> lo
             var now = DateTimeOffset.UtcNow;
             if (MindRules.FoldUpTo(mind, atRest, now) is not { } upTo) return;
             var folded = mind.Entries.Where(e => e.Ts <= upTo).ToList();
-            var foldable = folded.Where(e => e.Privy is null).ToList();
+            var foldable = folded.Where(MindRules.Visible).ToList();
             if (foldable.Count == 0)
             {
                 await grain.FoldAsync(upTo, null, mind.Epoch);

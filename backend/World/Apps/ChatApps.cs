@@ -55,7 +55,7 @@ public sealed class MessengerApp(IGrainFactory grains) : IWorldApp
             var lastAt = DateTimeOffset.FromUnixTimeMilliseconds(last.SendAt ?? 0);
             if (ctx.Now - lastAt < FreshThread) recentlyTalked.Add(otherId);
 
-            var who = $"{other}{(ctx.IsHuman(otherId) ? " (a real human)" : "")}{(afk.Contains(otherId) ? " (AFK: away from the keyboard, won't see it for a while)" : "")}";
+            var who = $"{other}{(afk.Contains(otherId) ? " (away, won't see it for a while)" : "")}";
             if (glance.Held.Count > 0)
             {
                 sb.AppendLine($"Chat with {who} ({(glance.InExchange ? "you're in the middle of it" : "you just scrolled back through it")}, last message {WorldStream.Ago(last.SendAt ?? 0, ctx.Now)}):");
@@ -72,10 +72,10 @@ public sealed class MessengerApp(IGrainFactory grains) : IWorldApp
                 sb.AppendLine($"  (you're already answering {other})");
             else if (last.SenderId != ctx.Self.Id)
             {
-                var done = !ctx.IsHuman(otherId) && (await grains.GetGrain<Self.IConversationThermostatGrain>(dm.Id).GetReadAsync()).Stale;
+                var done = (await grains.GetGrain<Self.IConversationThermostatGrain>(dm.Id).GetReadAsync()).Stale;
                 if (done) sb.AppendLine("  (this chat has run its course; it's fine to leave it here)");
                 affordances.Add(new Affordance(Id, $"Reply to {other} in Messenger (they wrote {WorldStream.Ago(last.SendAt ?? 0, ctx.Now)})",
-                    nearby.Contains(otherId) || done ? 0 : ctx.IsHuman(otherId) && !afk.Contains(otherId) ? 4 : 1, dm.Id, "reply"));
+                    nearby.Contains(otherId) || done ? 0 : 1, dm.Id, "reply"));
             }
             else
             {
@@ -84,7 +84,7 @@ public sealed class MessengerApp(IGrainFactory grains) : IWorldApp
                 sb.AppendLine($"  (you're waiting on {other}{(unanswered >= 2 ? "; you've already followed up, so leave it with them" : "")})");
                 if (MessengerManners.MayFollowUp(unanswered, ctx.Now - lastAt) && !nearby.Contains(otherId) && !afk.Contains(otherId))
                 {
-                    var settled = !ctx.IsHuman(otherId) && (await grains.GetGrain<Self.IConversationThermostatGrain>(dm.Id).GetReadAsync()).Stale;
+                    var settled = (await grains.GetGrain<Self.IConversationThermostatGrain>(dm.Id).GetReadAsync()).Stale;
                     if (MessengerManners.Chase(settled, ctx.Owes(otherId)))
                         affordances.Add(new Affordance(Id, $"Follow up with {other} (no answer to your message from {WorldStream.Ago(last.SendAt ?? 0, ctx.Now)})", 0, otherId, "open"));
                     else
@@ -101,13 +101,12 @@ public sealed class MessengerApp(IGrainFactory grains) : IWorldApp
         var known = await Acquaintances.KnownAsync(grains, ctx.PartyId, ctx.Self.Id);
         var newContacts = ctx.Others
             .Where(c => known.Contains(c.Id) && !recentlyTalked.Contains(c.Id) && !nearby.Contains(c.Id) && !waitingOn.Contains(c.Id) && !afk.Contains(c.Id))
-            .OrderByDescending(c => ctx.IsHuman(c.Id))
-            .ThenByDescending(c => ctx.WantAbout(c.Id) is not null)
+            .OrderByDescending(c => ctx.WantAbout(c.Id) is not null)
             .ThenBy(_ => Random.Shared.Next())
             .Take(3);
         var openers = (await grains.GetGrain<Self.IPersonaSelfGrain>(WorldKeys.Life(ctx.PartyId, ctx.Self.Id)).GetStateAsync()).Openers;
         foreach (var c in newContacts)
-            affordances.Add(new Affordance(Id, Self.Hooks.Message(c.Name, Self.Hooks.Pick(openers)), ctx.IsHuman(c.Id) ? 2 : 1, c.Id, "open"));
+            affordances.Add(new Affordance(Id, Self.Hooks.Message(c.Name, Self.Hooks.Pick(openers)), 1, c.Id, "open"));
 
         var people = ctx.Others.Where(c => known.Contains(c.Id) && !afk.Contains(c.Id)).ToList();
         if (await StartingAsync(ctx, groups, people) is { } start) affordances.Add(start);

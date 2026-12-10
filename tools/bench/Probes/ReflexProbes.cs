@@ -21,8 +21,8 @@ public static class ReflexProbes
     private static Sense S(double load = 0.1, string? doing = "having a slow morning at home", string mood = "fine", double battery = 0.9, Bond? bond = null, params string[] between)
         => new("Denise", Bio, doing, mood, load, battery, bond ?? new Bond(60, 0.3, 20), between);
 
-    private static Percept P(PerceptKind kind, string text = "", bool human = false, bool named = false, bool near = true, string from = "Hana", string[]? context = null)
-        => new(kind, Friend, from, human, text, Room, named, near, RoomName: "kitchen", Context: context);
+    private static Percept P(PerceptKind kind, string text = "", bool named = false, bool near = true, string from = "Hana", string[]? context = null)
+        => new(kind, Friend, from, text, Room, named, near, RoomName: "kitchen", Context: context);
 
     private static readonly Bond Stranger = Bond.None;
     private static readonly Bond Strained = new(45, -0.7, 30);
@@ -35,8 +35,8 @@ public static class ReflexProbes
         new("dm friend, in a client meeting, casual", P(PerceptKind.Direct, "lol did you see what sam posted"), S(0.85, "in a client meeting at work")),
         new("dm friend, in a client meeting, urgent", P(PerceptKind.Direct, "im at the hospital with my dad, can you call me"), S(0.85, "in a client meeting at work")),
         new("dm stranger, working", P(PerceptKind.Direct, "hey", from: "Ruben"), S(0.6, "finishing a logo at her desk", bond: Stranger)),
-        new("dm human, free", P(PerceptKind.Direct, "hey what are you up to?", human: true, from: "Tim"), S(bond: new Bond(12, 0.2, 5))),
-        new("dm human, on shift", P(PerceptKind.Direct, "hey what are you up to?", human: true, from: "Tim"), S(0.85, "on shift at the print shop", bond: new Bond(12, 0.2, 5))),
+        new("dm acquaintance, free", P(PerceptKind.Direct, "hey what are you up to?", from: "Tim"), S(bond: new Bond(12, 0.2, 5))),
+        new("dm acquaintance, on shift", P(PerceptKind.Direct, "hey what are you up to?", from: "Tim"), S(0.85, "on shift at the print shop", bond: new Bond(12, 0.2, 5))),
         new("dm strained, free", P(PerceptKind.Direct, "we need to talk about what you said"), S(bond: Strained, between: "She still hasn't apologised for the party.")),
         new("dm friend, peopled out", P(PerceptKind.Direct, "look at this cat"), S(battery: 0.12, mood: "drained")),
         new("room chatter, idle", P(PerceptKind.Line, "anyone seen the new bakery on the corner", context: new[] { "Sam: i want bread", "Pieter: bread is good" }), S()),
@@ -48,7 +48,7 @@ public static class ReflexProbes
         new("arrival stranger, reading", P(PerceptKind.Arrival, from: "Ruben"), S(0.35, "reading on a bench", bond: Stranger)),
         new("arrival strained, tired", P(PerceptKind.Arrival), S(battery: 0.3, mood: "tired", bond: Strained, between: "She still hasn't apologised for the party.")),
         new("arrival colleague just seen, working", P(PerceptKind.Arrival), S(0.6, "working at the café counter", bond: Colleague)),
-        new("arrival human, idle", P(PerceptKind.Arrival, human: true, from: "Tim"), S(bond: new Bond(12, 0.2, 20))),
+        new("arrival acquaintance, idle", P(PerceptKind.Arrival, from: "Tim"), S(bond: new Bond(12, 0.2, 20))),
         new("arrival across the room, friend", P(PerceptKind.Arrival, near: false), S(bond: AbsentFriend)),
         new("overheard, arguing", P(PerceptKind.Overheard, "arguing", named: true), S()),
         new("overheard, laughing", P(PerceptKind.Overheard, "laughing", named: true, near: false), S()),
@@ -78,7 +78,7 @@ public static class ReflexProbes
                 Console.WriteLine($"{s.Name,-42} (no answer)");
                 continue;
             }
-            var shaped = ReflexMath.Shape(raw, new Landscape(0.5, 0.5, s.Percept.FromHuman));
+            var shaped = ReflexMath.Shape(raw, new Landscape(0.5, 0.5));
             var strength = ReflexMath.Strength(s.Percept, s.Sense.Bond, 0);
             var noticed = strength >= ReflexMath.Threshold(s.Sense.Load);
             string Fmt(IReadOnlyDictionary<string, double> d) => string.Join(" ", d.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key}={kv.Value:F2}"));

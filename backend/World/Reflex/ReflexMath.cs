@@ -7,7 +7,7 @@ public readonly record struct Bond(double Exchanges, double Warmth, double? Hour
     public static readonly Bond None = new(0, 0, null);
 }
 
-public readonly record struct Landscape(double Impulsivity, double Chattiness, bool Human);
+public readonly record struct Landscape(double Impulsivity, double Chattiness);
 
 public static class ReflexMath
 {
@@ -21,7 +21,6 @@ public static class ReflexMath
     public const double BreakpointLoad = 0.6;
     public const double ConflictMargin = 0.08;
 
-    public static readonly TimeSpan OwedWithin = TimeSpan.FromMinutes(12);
     public static readonly TimeSpan ForgottenAfter = TimeSpan.FromHours(6);
     public static readonly TimeSpan BreakpointCheck = TimeSpan.FromMinutes(3);
     public static readonly TimeSpan AsleepCheck = TimeSpan.FromMinutes(20);
@@ -32,7 +31,7 @@ public static class ReflexMath
     public const int MaxTries = 3;
     public static readonly TimeSpan ExchangeHolds = TimeSpan.FromMinutes(3);
 
-    public static bool FocusYields(Percept p) => p.WindingDown && !p.FromHuman;
+    public static bool FocusYields(Percept p) => p.WindingDown;
 
     public static bool Late(Percept p, long now) => p.Deadline is { } deadline && now > deadline;
 
@@ -53,7 +52,7 @@ public static class ReflexMath
 
     public static double Habit(double seen) => 1 / (1 + 0.6 * Math.Max(0, seen));
 
-    public static bool Addressed(Percept p) => p.Named || p.FromHuman || p.Kind is PerceptKind.Direct or PerceptKind.Knock;
+    public static bool Addressed(Percept p) => p.Named || p.Kind is PerceptKind.Direct or PerceptKind.Knock;
 
     public static double Recover(double seen, double minutes) => seen * Math.Pow(0.5, Math.Max(0, minutes) / HabitHalfLifeMinutes);
 
@@ -69,7 +68,7 @@ public static class ReflexMath
             PerceptKind.Knock => 0.8,
             _ => 0.2,
         };
-        var personal = 0.2 * Closeness(bond.Exchanges) + (p.FromHuman ? 0.15 : 0) + (p.Named ? NameBreakthrough : 0);
+        var personal = 0.2 * Closeness(bond.Exchanges) + (p.Named ? NameBreakthrough : 0);
         var habit = Addressed(p) ? Math.Max(0.6, Habit(seen)) : Habit(seen);
         return Math.Clamp((raw + personal) * habit, 0, 1);
     }
@@ -87,7 +86,6 @@ public static class ReflexMath
         {
             ReflexOptions.Now or ReflexOptions.GoOver => bold,
             ReflexOptions.Soon => 2 - bold,
-            ReflexOptions.Leave => l.Human ? 0 : 1,
             ReflexOptions.Speak or ReflexOptions.Greet or ReflexOptions.CallOut => talky,
             ReflexOptions.Listen or ReflexOptions.Nod or ReflexOptions.CarryOn => 2 - talky,
             _ => 1,
@@ -117,11 +115,10 @@ public static class ReflexMath
         return TimeSpan.FromSeconds(Math.Clamp(Lognormal(median, 0.5, u1, u2), 0.2, max));
     }
 
-    public static TimeSpan PutOff(double load, bool owed, double u1, double u2)
+    public static TimeSpan PutOff(double load, double u1, double u2)
     {
         var minutes = Lognormal(2 + 18 * Math.Clamp(load, 0, 1), 0.8, u1, u2);
-        var max = owed ? OwedWithin.TotalMinutes * 0.75 : 45;
-        return TimeSpan.FromMinutes(Math.Clamp(minutes, 0.75, max));
+        return TimeSpan.FromMinutes(Math.Clamp(minutes, 0.75, 45));
     }
 }
 
@@ -133,20 +130,17 @@ public static class Intentions
 {
     public static IntentionStep Step(Intention i, long now, double load, bool asleep = false, bool talking = false)
     {
-        var owed = i.OwedBy is { } by && now >= by;
-        if (!owed && now < i.DueAt) return IntentionStep.Wait;
-        if (i.OwedBy is null && now >= i.ForgetAt) return IntentionStep.Forget;
+        if (now < i.DueAt) return IntentionStep.Wait;
+        if (now >= i.ForgetAt) return IntentionStep.Forget;
         if (asleep || (talking && i.PromiseId is not null)) return IntentionStep.Postpone;
-        if (owed) return IntentionStep.Surface;
         return load > ReflexMath.BreakpointLoad ? IntentionStep.Postpone : IntentionStep.Surface;
     }
 
-    public static bool Due(Intention i, long now) => now >= i.DueAt || (i.OwedBy is { } owed && now >= owed);
+    public static bool Due(Intention i, long now) => now >= i.DueAt;
 
     public static void Postpone(Intention i, long now, bool asleep)
     {
         i.DueAt = now + (long)(asleep ? ReflexMath.AsleepCheck : ReflexMath.BreakpointCheck).TotalMilliseconds;
-        if (i.OwedBy is { } owed && owed <= now) i.OwedBy = i.DueAt;
     }
 
     public static void Renew(Intention i, string gist, long now)
@@ -164,8 +158,7 @@ public static class Intentions
         long? next = null;
         foreach (var i in held)
         {
-            var at = i.OwedBy is { } owed ? Math.Min(i.DueAt, owed) : i.DueAt;
-            if (next is null || at < next) next = at;
+            if (next is null || i.DueAt < next) next = i.DueAt;
         }
         return next;
     }
@@ -186,7 +179,6 @@ public static class Intentions
     public static Intention Hold(Promised p, string doing, long now) => new()
     {
         RoomId = p.RoomId, FromId = p.ToId, FromName = p.ToName, Gist = p.Asked, Doing = doing, HeldAt = now, DueAt = p.DueAt,
-        OwedBy = p.ToHuman ? p.DueAt + (long)ReflexMath.OwedWithin.TotalMilliseconds : null,
         ForgetAt = p.DueAt + (long)ReflexMath.ForgottenAfter.TotalMilliseconds,
         PromiseId = p.PromiseId, SaidId = p.SaidId,
     };

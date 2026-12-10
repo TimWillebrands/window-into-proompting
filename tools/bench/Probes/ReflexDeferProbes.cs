@@ -93,7 +93,7 @@ public static class ReflexDeferProbes
             [ReflexOptions.Soon] = $"{name} finishes what they're doing first, then answers",
             [ReflexOptions.Leave] = $"{name} leaves it unanswered for now",
         },
-        _ => ReflexWeighing.Options(new Percept(PerceptKind.Direct, Guid.Empty, from, false), name).ToDictionary(kv => kv.Key, kv => kv.Value),
+        _ => ReflexWeighing.Options(new Percept(PerceptKind.Direct, Guid.Empty, from), name).ToDictionary(kv => kv.Key, kv => kv.Value),
     };
 
     private static Sense SenseOf(Scene s, double load, string? upshot, string told, bool idle)
@@ -117,7 +117,7 @@ public static class ReflexDeferProbes
         return state.Insert(at, $"{TakingStock.Told(self, sense.Name, Now)}\n");
     }
 
-    private static Percept PerceptOf(Scene s) => new(PerceptKind.Direct, Guid.NewGuid(), s.From, false, s.Text, Guid.NewGuid(), Context: s.Context);
+    private static Percept PerceptOf(Scene s) => new(PerceptKind.Direct, Guid.NewGuid(), s.From, s.Text, Guid.NewGuid(), Context: s.Context);
 
     [Probe("Reflex on a Persona-to-Persona DM (taking stock, ADR 0069): three real production threads (Mara also with the beat her real plan gives and with that whole plan as one beat) and one bit of small talk at load 0.0, 0.5 and 0.8, with no upshot, their own real upshot about putting people off, or an unrelated one in the Reflex state. Mean raw p(now/brief/soon/leave) from the real judge and the pick chance after trait shaping at temperature 0.8, 8 samples a cell. BENCH_DEFER_VARIANTS picks the Direct wording (current, plain: no cost on now, named: brief says it will get back later), BENCH_DEFER_TOLD the upshot line (told: as shipped, came: the first wording, late: shipped wording just before the event), BENCH_DEFER_ARMS and BENCH_DEFER_LOADS narrow the grid, BENCH_DEFER_SCENES keeps the scenes whose name holds it, BENCH_DEFER_IDLE=1 leaves out what they are doing. Needs OPENROUTER_API_KEY.")]
     public static async Task Reflex_Defer(Bench bench)
@@ -162,7 +162,7 @@ public static class ReflexDeferProbes
                         var answers = await judge.AskAsync(state, question, cts.Token);
                         if (!answers.Choices.TryGetValue(ReflexWeighing.Key, out var raw) || raw.Count == 0) continue;
                         raws.Add(raw);
-                        var shaped = ReflexMath.Shape(raw, new Landscape(s.Impulsivity, s.Chattiness, false));
+                        var shaped = ReflexMath.Shape(raw, new Landscape(s.Impulsivity, s.Chattiness));
                         var tempered = shaped.ToDictionary(kv => kv.Key, kv => Math.Pow(Math.Max(kv.Value, 1e-6), 1 / ChoiceTemperature));
                         var sum = tempered.Values.Sum();
                         picks.Add(tempered.ToDictionary(kv => kv.Key, kv => kv.Value / sum));

@@ -320,7 +320,7 @@ public class BentTest
     [Fact]
     public void Reflex_AndGravity_ReadTheStandpoint()
     {
-        var percept = new Percept(PerceptKind.Line, Guid.NewGuid(), "Sem Bakker", false, "got the call about my dad this morning", Guid.NewGuid());
+        var percept = new Percept(PerceptKind.Line, Guid.NewGuid(), "Sem Bakker", "got the call about my dad this morning", Guid.NewGuid());
         var sense = new Sense("Noor", "Noor is 34 and runs a bar.", null, null, 0, 1, new Bond(0, 0, null), Array.Empty<string>(), null, null,
             "Noor takes on the mood of whoever she's with.");
         var state = ReflexWeighing.State(percept, sense);
@@ -394,8 +394,8 @@ public class BentTest
         var sem = Guid.NewGuid();
         var line = new MomentLine(sem, "got the call about my dad", 5);
         var moment = new Moment(Guid.NewGuid(), MomentSources.Rooms, thread, new List<MomentLine> { line }, 0, new List<ParticipantView> { new(sem, "Sem", DriverKind.LLM) });
-        var open = Residue.Entry(moment, line, "#lake", "Sem", false, null, 10);
-        var privy = Residue.Entry(moment, line, "#lake", "Sem", false, MindRules.PrivyOf(thread), 10);
+        var open = Residue.Entry(moment, line, "#lake", "Sem", false, 10);
+        var privy = Residue.Entry(moment, line, "#lake", "Sem", false, 10);
         Assert.Equal(MindKinds.Stayed, open.Kind);
         Assert.Equal(open.Key, privy.Key);
         Assert.StartsWith($"stayed:{thread:N}:", open.Key);
@@ -405,13 +405,14 @@ public class BentTest
     }
 
     [Fact]
-    public void WhatStayed_CanStartAMull_UnlessItCameFromAPrivateRoom_OrWasOfferedAlready()
+    public void WhatStayed_CanStartAMull_WhereverItCameFrom_UnlessItWasOfferedAlready()
     {
         var room = Guid.NewGuid();
-        var stayed = MindEntries.Stayed(room, "#lake", "Still with you from #lake: Sem saying \"got the call about my dad\"", null, Ago(30), "stayed:a");
-        var privy = MindEntries.Stayed(room, "your chat with Tim", "Still with you from your chat with Tim: Tim saying \"I lost the job\"", MindRules.PrivyOf(room), Ago(10), "stayed:b");
-        var mind = new MindSnapshot { Entries = new List<MindEntry> { stayed, privy } };
+        var stayed = MindEntries.Stayed(room, "#lake", "Still with you from #lake: Sem saying \"got the call about my dad\"", Ago(30), "stayed:a");
+        var chat = MindEntries.Stayed(room, "your chat with Tim", "Still with you from your chat with Tim: Tim saying \"I lost the job\"", Ago(10), "stayed:b");
+        var mind = new MindSnapshot { Entries = new List<MindEntry> { stayed } };
 
+        Assert.Equal(chat.Text, Assert.Single(Mulling.Offers(null, new MindSnapshot { Entries = new List<MindEntry> { chat } }, Now)).Line);
         var offers = Mulling.Offers(null, mind, Now);
         var offer = Assert.Single(offers);
         Assert.Equal(stayed.Text, offer.Line);
@@ -430,7 +431,7 @@ public class BentTest
     {
         var mind = new MindSnapshot
         {
-            Entries = new List<MindEntry> { MindEntries.Stayed(Guid.NewGuid(), "#lake", "Still with you from #lake: Sem saying \"not great\"", null, Ago(20), "stayed:a") },
+            Entries = new List<MindEntry> { MindEntries.Stayed(Guid.NewGuid(), "#lake", "Still with you from #lake: Sem saying \"not great\"", Ago(20), "stayed:a") },
         };
         var self = new SelfState { Preoccupation = "The boiler needs looking at." };
         var offers = Mulling.Offers(self, mind, Now);
@@ -439,19 +440,19 @@ public class BentTest
     }
 
     [Fact]
-    public void WhatStayed_ShowsInTheMind_AsSomethingThatCameToMind_AndAPrivateOneNeverInAMull()
+    public void WhatStayed_ShowsInTheMind_AsSomethingThatCameToMind_WhereverItCameFrom()
     {
         var room = Guid.NewGuid();
-        var open = MindEntries.Stayed(room, "#lake", "Still with you from #lake: Sem saying \"not great\"", null, Ago(20), "stayed:a");
-        var privy = MindEntries.Stayed(room, "your chat with Tim", "Still with you from your chat with Tim: Tim saying \"I lost the job\"", MindRules.PrivyOf(room), Ago(10), "stayed:b");
-        var mind = new MindSnapshot { Entries = new List<MindEntry> { open, privy } };
+        var open = MindEntries.Stayed(room, "#lake", "Still with you from #lake: Sem saying \"not great\"", Ago(20), "stayed:a");
+        var chat = MindEntries.Stayed(room, "your chat with Tim", "Still with you from your chat with Tim: Tim saying \"I lost the job\"", Ago(10), "stayed:b");
+        var mind = new MindSnapshot { Entries = new List<MindEntry> { open, chat } };
 
         var mull = string.Join("\n", MindView.Mull(mind, Now).Select(m => m.Content));
         Assert.Contains("<came-to-mind at=", mull);
         Assert.Contains("Sem saying", mull);
-        Assert.DoesNotContain("lost the job", mull);
+        Assert.Contains("lost the job", mull);
 
-        var speech = MindView.Speech(mind, room, MindRules.PrivyOf(room), null, Now);
+        var speech = MindView.Speech(mind, room, null, Now);
         Assert.Contains(speech, t => !t.Own && t.Text.Contains("lost the job"));
         Assert.Contains("stayed with you: Still with you from #lake", MindView.Reported(new[] { open }, Now));
     }

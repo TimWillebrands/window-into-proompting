@@ -114,6 +114,15 @@ public static class PlayerAutoExtensions
             (await grains.GetGrain<IPartyGrain>(partyId).GetParty()).Participants,
             await grains.GetGrain<IWorldClockGrain>(partyId).GetClaimedAsync());
 
+    public static async Task<bool> PrivateRoomAsync(this IGrainFactory grains, Guid partyId, Guid chatGroupId)
+    {
+        var group = (await grains.GetGrain<IPartyGrain>(partyId).GetChatGroups()).FirstOrDefault(g => g.Id == chatGroupId);
+        if (group is null) return true;
+        if (group.Kind is ChatGroupKinds.Direct or ChatGroupKinds.Group)
+            group = group with { MemberIds = await Apps.Conversations.MembersAsync(grains, group) };
+        return AccessRules.PrivateMembers(group, await grains.HumansAsync(partyId)) is not null;
+    }
+
     public static async Task<bool> IsOnAutoAsync(this IGrainFactory grains, Guid partyId, Guid playerId)
         => (await grains.GetGrain<IPartyGrain>(partyId).GetParty()).Participants.Any(p => p.Id == playerId && p.Driver == DriverKind.LLM)
             && await grains.GetGrain<IWorldClockGrain>(partyId).IsClaimedAsync(playerId);

@@ -101,10 +101,9 @@ public static class RelationRules
     public static bool MayAsk(this RelationBook book, Guid from, Guid to, AskKind kind, long now)
         => from != to && !book.Asks.Any(a => Pair(a, from, to) && (a.IsOpen(now) || (a.Kind == kind && now - a.At < AskAgainAfter.TotalMilliseconds)));
 
-    public static List<AskKind> Askable(RelationBook book, Guid me, Guid other, TieRead mine, TieRead theirs, bool otherIsHuman, bool mutualClosest, long now)
+    public static List<AskKind> Askable(RelationBook book, Guid me, Guid other, TieRead mine, TieRead theirs, bool mutualClosest, long now)
     {
         var asks = new List<AskKind>();
-        if (otherIsHuman) return asks;
         var between = book.CurrentBetween(me, other);
         if (between is null or { Kind: RelationKind.Friends or RelationKind.Other })
         {

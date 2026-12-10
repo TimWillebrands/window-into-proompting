@@ -323,7 +323,7 @@ public class ResponsePipelineTest
 
         await Handle(fx, triggering);
 
-        fx.Reflex!.Verify(r => r.PerceiveAsync(It.Is<PartyTown.World.Reflex.Percept>(p => p.Named && p.FromHuman)), Times.Once);
+        fx.Reflex!.Verify(r => r.PerceiveAsync(It.Is<PartyTown.World.Reflex.Percept>(p => p.Named)), Times.Once);
     }
 
     [Fact]
@@ -381,7 +381,7 @@ public class ResponsePipelineTest
 
         await Handle(fx, triggering);
 
-        fx.Reflex!.Verify(r => r.PerceiveAsync(It.Is<PartyTown.World.Reflex.Percept>(p => p.FromHuman && !p.Named)), Times.Once);
+        fx.Reflex!.Verify(r => r.PerceiveAsync(It.Is<PartyTown.World.Reflex.Percept>(p => !p.Named)), Times.Once);
         fx.ChatGroup.Verify(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>(), It.IsAny<double?>()), Times.Never);
         fx.ChatGroup.Verify(g => g.RecordSkippedTurnAsync(PersonaId, PersonaName, triggering.MessageId, It.IsAny<double>(), "reflex: listen"), Times.Once);
     }
@@ -403,7 +403,7 @@ public class ResponsePipelineTest
         await Handle(fx, triggering);
 
         fx.Reflex!.Verify(r => r.PerceiveAsync(It.Is<PartyTown.World.Reflex.Percept>(p =>
-            p.Traded == 3 && p.Recent == 4 && p.Own == 0 && p.WindingDown && p.Thermostat != null && p.Thermostat.Contains("winding down"))), Times.Once);
+            p.Traded == 4 && p.Recent == 4 && p.Own == 0 && p.WindingDown && p.Thermostat != null && p.Thermostat.Contains("winding down"))), Times.Once);
     }
 
     [Fact]
@@ -460,7 +460,7 @@ public class ResponsePipelineTest
     }
 
     [Fact]
-    public async Task HandleAsync_AHumanNamesThem_NoPass_EvenTornAndWindingDown()
+    public async Task HandleAsync_NamedWhileItWindsDown_MayPass_WhoeverNamedThem()
     {
         var fx = BuildFixture(PartyTown.World.Reflex.ReflexVerdict.Reply(0, deliberate: true, "now"), windingDown: true);
         var jobs = WireCapturing(fx.Router, "sure");
@@ -469,11 +469,11 @@ public class ResponsePipelineTest
 
         await Handle(fx, triggering);
 
-        Assert.DoesNotContain(Passing.Cue, Guidance(jobs.Single()));
+        Assert.Contains(Passing.Cue, Guidance(jobs.Single()));
     }
 
     [Fact]
-    public async Task HandleAsync_AHumansDm_NoPass_EvenWindingDown()
+    public async Task HandleAsync_ADmWindingDown_MayPass_WhoeverWroteIt()
     {
         var fx = BuildFixture(kind: ChatGroupKinds.Direct, windingDown: true);
         var jobs = WireCapturing(fx.Router, "sure");
@@ -482,7 +482,7 @@ public class ResponsePipelineTest
 
         await Handle(fx, triggering);
 
-        Assert.DoesNotContain(Passing.Cue, Guidance(jobs.Single()));
+        Assert.Contains(Passing.Cue, Guidance(jobs.Single()));
     }
 
     [Fact]
@@ -1175,12 +1175,12 @@ public class ResponsePipelineTest
     private static long MinutesAgo(double minutes) => DateTimeOffset.UtcNow.AddMinutes(-minutes).ToUnixTimeMilliseconds();
 
     [Fact]
-    public async Task HandleAsync_WithTheMind_ASpokenLineNotesRecalledAsideAndSaid_WithTheRoomsKey()
+    public async Task HandleAsync_WithTheMind_ASpokenLineNotesRecalledAsideAndSaid_AndOnlyTheMemoryStaysWithTheRoom()
     {
         var remembered = new[] { Memory("Sam's mother was in hospital in May.", 0.7, RecallArm.Relevant) };
         var fx = BuildFixture(kind: ChatGroupKinds.Direct, memories: remembered);
         var room = Guid.NewGuid();
-        var earlier = MindEntries.Thought("Sam has been quiet all week", "check in on Sam", room.ToString("N"), false, MinutesAgo(20));
+        var earlier = MindEntries.Thought("Sam has been quiet all week", "check in on Sam", false, MinutesAgo(20));
         var mind = await WithMind(fx, room, ChatGroupKinds.Direct, new[] { PersonaId, HumanId }, new RoomJudge(gravity: 1.0, memory: "1"),
             mind: new MindSnapshot { Entries = new List<MindEntry> { earlier } });
         var jobs = WireCapturing(fx.Router, "<aside>tired, but Sam asked properly</aside>\n\nHonestly? Tired.");
@@ -1198,7 +1198,7 @@ public class ResponsePipelineTest
         Assert.DoesNotContain(jobs.Single().Messages, m => m.Role == "assistant" && m.Content.Contains("<aside"));
         Assert.Contains(MindSpeech.MayThinkFirst(PersonaName, false), Guidance(jobs.Single()));
         Assert.Equal(new[] { MindKinds.Recalled, MindKinds.Aside, MindKinds.Said }, mind.Noted.Select(e => e.Kind));
-        Assert.All(mind.Noted, e => Assert.Equal(room.ToString("N"), e.Privy));
+        Assert.Equal(new[] { room.ToString("N"), null, null }, mind.Noted.Select(e => e.Privy));
         Assert.All(mind.Noted, e => Assert.Equal(room, e.RoomId));
         Assert.Equal("Sam's mother was in hospital in May.", mind.Noted[0].Text);
         Assert.Equal("tired, but Sam asked properly", mind.Noted[1].Text);
@@ -1364,9 +1364,9 @@ public class ResponsePipelineTest
         var dm = Guid.NewGuid();
         var entries = new List<MindEntry>
         {
-            MindEntries.Said(dm, "DM with Mirjam", "see you at the market", "Mirjam: you coming Sunday?", null, MinutesAgo(40)),
-            MindEntries.Deed(new WorldActivity { Action = "walk", Summary = "walks over to the Café", Ts = MinutesAgo(15) }, null),
-            MindEntries.Thought("Sam looks like he has news", "Ask Sam whether Sunday still stands.", null, false, MinutesAgo(0.5)),
+            MindEntries.Said(dm, "DM with Mirjam", "see you at the market", "Mirjam: you coming Sunday?", MinutesAgo(40)),
+            MindEntries.Deed(new WorldActivity { Action = "walk", Summary = "walks over to the Café", Ts = MinutesAgo(15) }),
+            MindEntries.Thought("Sam looks like he has news", "Ask Sam whether Sunday still stands.", false, MinutesAgo(0.5)),
         };
         var mind = await WithMind(fx, room, ChatGroupKinds.Place, new[] { PersonaId, HumanId }, mind: new MindSnapshot { Entries = entries });
         var old = Msg(HumanId, "zondag kom ik misschien even langs") with { SendAt = MinutesAgo(10) };
@@ -1403,7 +1403,7 @@ public class ResponsePipelineTest
     {
         var fx = BuildFixture(kind: ChatGroupKinds.Place);
         var room = Guid.NewGuid();
-        var entries = new List<MindEntry> { MindEntries.Thought("bored", "Post something on the Board.", null, false, MinutesAgo(0.5)) };
+        var entries = new List<MindEntry> { MindEntries.Thought("bored", "Post something on the Board.", false, MinutesAgo(0.5)) };
         var mind = await WithMind(fx, room, ChatGroupKinds.Place, new[] { PersonaId, HumanId }, mind: new MindSnapshot { Entries = entries });
         Hears(fx);
         var jobs = WireCapturing(fx.Router, "Sam! Sunday, still on?");
@@ -1434,7 +1434,7 @@ public class ResponsePipelineTest
     {
         var room = Guid.NewGuid();
 
-        var left = MindSpeech.Left(room, "Café", null, "you too", "Sam: take care", null, "Sam's mother was in hospital in May.", 1000);
+        var left = MindSpeech.Left(room, "Café", "you too", "Sam: take care", null, "Sam's mother was in hospital in May.", 1000);
 
         var recalled = Assert.Single(left, e => e.Kind == MindKinds.Recalled);
         Assert.Equal(MindRules.PrivyOf(room), recalled.Privy);

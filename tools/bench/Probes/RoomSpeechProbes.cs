@@ -272,8 +272,7 @@ public static class RoomSpeechProbes
             if (verdict is not null) return verdict;
         }
 
-        var fromHuman = c.Trigger.SenderId == Sam.Id;
-        t.MayPass = Passing.Allowed(answer, false, named, fromHuman, t.Torn, c.Scene.WindingDown);
+        t.MayPass = Passing.Allowed(answer, false, named, t.Torn, c.Scene.WindingDown);
         var memories = c.Scene.Memories.GetValueOrDefault(self.Id) ?? Array.Empty<RecalledMemory>();
         await SpeakAsync(c, m, t, null, null, memories, Presence(m, c.Scene), answer, opening: false, mayPass: t.MayPass == true);
         return t;
@@ -286,7 +285,7 @@ public static class RoomSpeechProbes
         var kind = c.Scene.Place ? PerceptKind.Speech : PerceptKind.Line;
         var spokeLately = c.History.Any(h => h.SenderId == self.Id && h.MessageId != c.Trigger.MessageId
             && Now.ToUnixTimeMilliseconds() - (h.SendAt ?? 0) < ReflexMath.ExchangeHolds.TotalMilliseconds);
-        if (spokeLately && !(c.Scene.WindingDown && c.Trigger.SenderId != Sam.Id))
+        if (spokeLately && !c.Scene.WindingDown)
         {
             t.Reflex = "focus (mid-conversation)";
             t.LagMs = (long)ReflexMath.ReplyLag(kind, 0, Random.Shared.NextDouble(), Random.Shared.NextDouble()).TotalMilliseconds;
@@ -312,7 +311,7 @@ public static class RoomSpeechProbes
             t.Reflex = "no view (through)";
             return null;
         }
-        var shaped = ReflexMath.Shape(raw, new Landscape(self.Impulsivity, self.Chattiness, percept.FromHuman));
+        var shaped = ReflexMath.Shape(raw, new Landscape(self.Impulsivity, self.Chattiness));
         answers.Choices[ReflexWeighing.Key] = shaped;
         t.Torn = ReflexMath.Torn(shaped);
         t.Shaped = shaped.ToDictionary(kv => kv.Key, kv => Math.Round(kv.Value, 2));
@@ -324,7 +323,6 @@ public static class RoomSpeechProbes
                 t.LagMs = (long)ReflexMath.ReplyLag(kind, load, Random.Shared.NextDouble(), Random.Shared.NextDouble()).TotalMilliseconds;
                 return null;
             case ReflexOptions.Brief:
-            case ReflexOptions.Soon when percept.FromHuman:
                 t.Kind = "ack";
                 await SpeakAsync(c, m, t, ReflexVoice.Ack(sense.Doing), null, Array.Empty<RecalledMemory>(), Presence(m, c.Scene), false, opening: true, mayPass: false);
                 return t;

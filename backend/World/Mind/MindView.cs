@@ -18,10 +18,10 @@ public static class MindView
 
     private sealed record Placed(int Index, MindTurn Turn);
 
-    public static IReadOnlyList<MindTurn> Speech(MindSnapshot mind, Guid roomId, string? audience, long? heldFrom, DateTimeOffset now)
+    public static IReadOnlyList<MindTurn> Speech(MindSnapshot mind, Guid roomId, long? heldFrom, DateTimeOffset now)
     {
         var slack = (long)MindRules.SaidSlack.TotalMilliseconds;
-        var shown = MindRules.Shown(mind, audience, MindRules.SpeechShown, now)
+        var shown = MindRules.Shown(mind, MindRules.SpeechShown, now)
             .Where(e => !(e.Kind == MindKinds.Said && e.RoomId == roomId && heldFrom is { } from && e.Ts >= from - slack))
             .Where(e => !(e.Kind == MindKinds.Thought && e.Declined))
             .ToList();
@@ -53,9 +53,9 @@ public static class MindView
         return messages;
     }
 
-    public static List<LlmChatMessage> Life(MindSnapshot mind, string? audience, DateTimeOffset now)
+    public static List<LlmChatMessage> Life(MindSnapshot mind, DateTimeOffset now)
     {
-        var shown = MindRules.Shown(mind, audience, MindRules.LifeShown, now)
+        var shown = MindRules.Shown(mind, MindRules.LifeShown, now)
             .Where(e => !(e.Kind == MindKinds.Thought && e.Declined))
             .ToList();
         return Merge(Assemble(mind, shown, now, e => e.Where, e => e.Kind switch
@@ -68,7 +68,7 @@ public static class MindView
 
     public static List<LlmChatMessage> Mull(MindSnapshot mind, DateTimeOffset now)
     {
-        var shown = MindRules.Shown(mind, null, MindRules.MullShown, now).Where(e => e.Privy is null).ToList();
+        var shown = MindRules.Shown(mind, MindRules.MullShown, now);
         return Merge(Assemble(mind, shown, now, e => e.Where, e => e.Kind switch
         {
             MindKinds.Thought => Own(e, Joined(e.Text, e.Intent)),

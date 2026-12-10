@@ -7,20 +7,20 @@ public class ReflexMathTest
 {
     private static readonly Guid Someone = Guid.NewGuid();
 
-    private static Percept P(PerceptKind kind, bool human = false, bool named = false, bool near = true)
-        => new(kind, Someone, "Hana", human, Named: named, Near: near);
+    private static Percept P(PerceptKind kind, bool named = false, bool near = true)
+        => new(kind, Someone, "Hana", Named: named, Near: near);
 
-    private static Landscape L(double impulsivity = 0.5, double chattiness = 0.5, bool human = false) => new(impulsivity, chattiness, human);
+    private static Landscape L(double impulsivity = 0.5, double chattiness = 0.5) => new(impulsivity, chattiness);
 
     [Fact]
     public void Aura_ReachesWhoeverTheyWalkUpTo_AndNobodyIsLabelledHuman()
     {
-        var near = P(PerceptKind.Arrival, human: true) with { FromAura = "the air feels older around him." };
+        var near = P(PerceptKind.Arrival) with { FromAura = "the air feels older around him." };
         var far = near with { Near = false };
 
         Assert.Equal("Hana just walked up and is now right next to Justin. Up close: the air feels older around him.", ReflexWeighing.Event(near, "Justin"));
         Assert.DoesNotContain("older", ReflexWeighing.Event(far, "Justin"));
-        Assert.DoesNotContain("real person", ReflexWeighing.Event(P(PerceptKind.Speech, human: true), "Justin"));
+        Assert.DoesNotContain("real person", ReflexWeighing.Event(P(PerceptKind.Speech), "Justin"));
     }
 
     [Fact]
@@ -104,14 +104,6 @@ public class ReflexMathTest
     }
 
     [Fact]
-    public void Human_IsNeverHabituatedAway()
-    {
-        var pestered = ReflexMath.Strength(P(PerceptKind.Direct, human: true), Bond.None, 50);
-
-        Assert.True(ReflexMath.Noticed(pestered, load: 0.3, unit: 0));
-    }
-
-    [Fact]
     public void Landscape_AverageTraits_LeaveSystemOnesWeighingAlone()
     {
         var weighed = new Dictionary<string, double> { [ReflexOptions.Now] = 0.19, [ReflexOptions.Brief] = 0.43, [ReflexOptions.Soon] = 0.37, [ReflexOptions.Leave] = 0.01 };
@@ -140,21 +132,11 @@ public class ReflexMathTest
     }
 
     [Fact]
-    public void Landscape_AHumanIsNeverLeftOnRead()
+    public void Landscape_AnyoneCanBeLeftOnRead()
     {
         var weighed = new Dictionary<string, double> { [ReflexOptions.Soon] = 0.2, [ReflexOptions.Leave] = 0.8 };
 
-        Assert.Equal(0, ReflexMath.Shape(weighed, L(human: true))[ReflexOptions.Leave]);
-    }
-
-    [Fact]
-    public void Landscape_EvenIfSystemOneSaysLeaveOutright_AHumanStillGetsAnAnswer()
-    {
-        var weighed = new Dictionary<string, double> { [ReflexOptions.Soon] = 0, [ReflexOptions.Leave] = 1 };
-
-        var shaped = ReflexMath.Shape(weighed, L(human: true));
-
-        Assert.Equal(1, shaped[ReflexOptions.Soon], 6);
+        Assert.Equal(0.8, ReflexMath.Shape(weighed, L())[ReflexOptions.Leave], 6);
     }
 
     [Fact]
@@ -172,12 +154,11 @@ public class ReflexMathTest
     {
         Assert.InRange(ReflexMath.ReplyLag(PerceptKind.Speech, 0, u1, u2).TotalSeconds, 0.2, 2);
         Assert.InRange(ReflexMath.ReplyLag(PerceptKind.Direct, 1, u1, u2).TotalSeconds, 0.2, 12);
-        Assert.InRange(ReflexMath.PutOff(1, owed: true, u1, u2).TotalMinutes, 0.75, ReflexMath.OwedWithin.TotalMinutes);
-        Assert.InRange(ReflexMath.PutOff(1, owed: false, u1, u2).TotalMinutes, 0.75, 45);
+        Assert.InRange(ReflexMath.PutOff(1, u1, u2).TotalMinutes, 0.75, 45);
     }
 
-    private static Intention Held(long due, long? owed = null, long forget = long.MaxValue)
-        => new() { DueAt = due, OwedBy = owed, ForgetAt = forget, FromName = "Hana", Gist = "lunch?" };
+    private static Intention Held(long due, long forget = long.MaxValue)
+        => new() { DueAt = due, ForgetAt = forget, FromName = "Hana", Gist = "lunch?" };
 
     [Fact]
     public void Intention_Waits_UntilDue()
@@ -191,12 +172,12 @@ public class ReflexMathTest
     }
 
     [Theory]
-    [InlineData(true, false, 200)]
-    [InlineData(false, true, 200)]
-    [InlineData(false, false, 5_500)]
-    public void APostponedIntention_NeverLooksBackInTime(bool asleep, bool talking, long owedBy)
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void APostponedIntention_NeverLooksBackInTime(bool asleep, bool talking)
     {
-        var held = Held(100, owed: owedBy, forget: 10_000_000);
+        var held = Held(100, forget: 10_000_000);
         held.PromiseId = Guid.NewGuid();
         const long now = 5_000;
 
@@ -204,7 +185,6 @@ public class ReflexMathTest
         Intentions.Postpone(held, now, asleep);
 
         Assert.True(Intentions.NextLook(new[] { held }) > now);
-        Assert.Equal(owedBy <= now ? held.DueAt : owedBy, held.OwedBy);
     }
 
     [Fact]
@@ -251,7 +231,7 @@ public class ReflexMathTest
     [Fact]
     public void Asleep_TheyLookAgainLessOften()
     {
-        var held = Held(100, owed: 200);
+        var held = Held(100);
         Intentions.Postpone(held, 5_000, asleep: true);
         Assert.Equal(5_000 + (long)ReflexMath.AsleepCheck.TotalMilliseconds, held.DueAt);
     }
@@ -259,8 +239,8 @@ public class ReflexMathTest
     [Fact]
     public void Talking_HoldsBackOnlyAPromisesGetBack()
     {
-        var hold = Held(100, owed: 200);
-        var promise = Held(100, owed: 200);
+        var hold = Held(100);
+        var promise = Held(100);
         promise.PromiseId = Guid.NewGuid();
 
         Assert.Equal(IntentionStep.Surface, Intentions.Step(hold, 300, 0, talking: true));
@@ -284,35 +264,25 @@ public class ReflexMathTest
     [Fact]
     public void Intention_Asleep_WaitsForThemToWake_ButCanStillSlipTheirMind()
     {
-        Assert.Equal(IntentionStep.Wait, Intentions.Step(Held(100, owed: 200), 50, 0, asleep: true));
-        Assert.Equal(IntentionStep.Postpone, Intentions.Step(Held(100, owed: 200), 300, 0, asleep: true));
+        Assert.Equal(IntentionStep.Wait, Intentions.Step(Held(100), 50, 0, asleep: true));
+        Assert.Equal(IntentionStep.Postpone, Intentions.Step(Held(100), 300, 0, asleep: true));
         Assert.Equal(IntentionStep.Forget, Intentions.Step(Held(100, forget: 150), 300, 0, asleep: true));
     }
 
     [Fact]
     public void APromisedGetBack_IsHeldTillItsWhen_AndForgottenOnlyAfterThat()
     {
-        var promised = new Promised(Guid.NewGuid(), Guid.NewGuid(), "Hana", false, "lunch?", Guid.NewGuid(), 10_000_000);
+        var promised = new Promised(Guid.NewGuid(), Guid.NewGuid(), "Hana", "lunch?", Guid.NewGuid(), 10_000_000);
 
         var held = Intentions.Hold(promised, "drafting", 1_000);
-        var owed = Intentions.Hold(promised with { ToHuman = true }, "", 1_000);
 
         Assert.Equal((10_000_000L, 10_000_000 + (long)ReflexMath.ForgottenAfter.TotalMilliseconds), (held.DueAt, held.ForgetAt));
-        Assert.Null(held.OwedBy);
-        Assert.Equal(10_000_000 + (long)ReflexMath.OwedWithin.TotalMilliseconds, owed.OwedBy);
         Assert.Equal(promised.PromiseId, held.PromiseId);
     }
 
     [Fact]
     public void Mind_LeavesPromisesToWhatTheyOwe()
-        => Assert.Equal(string.Empty, Intentions.Render(new[] { Intentions.Hold(new Promised(Guid.NewGuid(), Guid.NewGuid(), "Hana", false, "lunch?", Guid.NewGuid(), 5), "", 1) }));
-
-    [Fact]
-    public void Intention_OwedToAHuman_HappensByTheDeadlineHoweverBusy()
-    {
-        Assert.Equal(IntentionStep.Surface, Intentions.Step(Held(100, owed: 200), 200, 0.95));
-        Assert.Equal(IntentionStep.Postpone, Intentions.Step(Held(100, owed: 200), 150, 0.95));
-    }
+        => Assert.Equal(string.Empty, Intentions.Render(new[] { Intentions.Hold(new Promised(Guid.NewGuid(), Guid.NewGuid(), "Hana", "lunch?", Guid.NewGuid(), 5), "", 1) }));
 
     [Fact]
     public void Intention_NobodyOwed_SlipsTheirMind()
@@ -335,7 +305,7 @@ public class ReflexMathTest
     [Fact]
     public void Verdict_PastTheGatesDeadline_IsLate()
     {
-        var p = new Percept(PerceptKind.Direct, Guid.NewGuid(), "Ana", true, "hi", Deadline: 1000);
+        var p = new Percept(PerceptKind.Direct, Guid.NewGuid(), "Ana", "hi", Deadline: 1000);
 
         Assert.False(ReflexMath.Late(p, 1000));
         Assert.True(ReflexMath.Late(p, 1001));
@@ -343,10 +313,10 @@ public class ReflexMathTest
     }
 
     [Fact]
-    public void Intention_NextLook_IsTheEarliest_CountingDeadlines()
+    public void Intention_NextLook_IsTheEarliest()
     {
         Assert.Null(Intentions.NextLook(Array.Empty<Intention>()));
-        Assert.Equal(150, Intentions.NextLook(new[] { Held(300), Held(400, owed: 150) }));
+        Assert.Equal(300, Intentions.NextLook(new[] { Held(300), Held(400) }));
     }
 
     [Fact]

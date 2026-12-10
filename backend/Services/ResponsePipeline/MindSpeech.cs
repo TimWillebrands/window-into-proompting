@@ -51,12 +51,12 @@ public static class MindSpeech
             ? $"{present.Where(p => p.Id == answering.SenderId).Select(p => p.Name).FirstOrDefault() ?? "Someone"}: {said.Trim()}"
             : null;
 
-    public static MindEntry[] Left(Guid roomId, string? where, string? privy, string line, string? heard, string? aside, string? recalled, long ts)
+    public static MindEntry[] Left(Guid roomId, string? where, string line, string? heard, string? aside, string? recalled, long ts)
     {
         var entries = new List<MindEntry>();
-        if (!string.IsNullOrWhiteSpace(recalled)) entries.Add(MindEntries.Recalled(roomId, recalled, privy ?? MindRules.PrivyOf(roomId), ts - 2));
-        if (!string.IsNullOrWhiteSpace(aside)) entries.Add(MindEntries.Aside(roomId, where, aside, privy, ts - 1));
-        entries.Add(MindEntries.Said(roomId, where, line, heard, privy, ts));
+        if (!string.IsNullOrWhiteSpace(recalled)) entries.Add(MindEntries.Recalled(roomId, recalled, ts - 2));
+        if (!string.IsNullOrWhiteSpace(aside)) entries.Add(MindEntries.Aside(roomId, where, aside, ts - 1));
+        entries.Add(MindEntries.Said(roomId, where, line, heard, ts));
         return entries.ToArray();
     }
 }

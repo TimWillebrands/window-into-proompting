@@ -41,7 +41,7 @@ public class MindRulesTest
     public void Clip_KeepsParagraphsOfAMull_ButFlattensAThought()
     {
         Assert.Equal("one\ntwo", MindRules.Clip(MindEntries.Mull("one\r\ntwo", 1)).Text);
-        Assert.Equal("one two", MindRules.Clip(MindEntries.Thought("one\ntwo", null, null, false, 1)).Text);
+        Assert.Equal("one two", MindRules.Clip(MindEntries.Thought("one\ntwo", null, false, 1)).Text);
     }
 
     [Fact]
@@ -121,23 +121,22 @@ public class MindRulesTest
     }
 
     [Fact]
-    public void Shown_KeepsWhatTheAudienceMaySee_WithinTwelveHours_NewestN()
+    public void Shown_KeepsAllButARecalledMemory_WithinTwelveHours_NewestN()
     {
         var mind = new MindSnapshot
         {
             Entries = new List<MindEntry>
             {
                 MindEntries.Body("too old", Ago(13 * 60)),
+                MindEntries.Recalled(Guid.NewGuid(), "a memory", Ago(40)),
                 new() { Kind = MindKinds.Deed, Text = "dm", Privy = "room", Ts = Ago(30) },
                 MindEntries.Body("a", Ago(20)),
                 MindEntries.Body("b", Ago(10)),
             },
         };
 
-        Assert.Equal(new[] { "a", "b" }, MindRules.Shown(mind, null, 5, Now).Select(e => e.Text));
-        Assert.Equal(new[] { "dm", "a", "b" }, MindRules.Shown(mind, "room", 5, Now).Select(e => e.Text));
-        Assert.Equal(new[] { "b" }, MindRules.Shown(mind, "room", 1, Now).Select(e => e.Text));
-        Assert.Equal(new[] { "a", "b" }, MindRules.Shown(mind, "other", 5, Now).Select(e => e.Text));
+        Assert.Equal(new[] { "dm", "a", "b" }, MindRules.Shown(mind, 5, Now).Select(e => e.Text));
+        Assert.Equal(new[] { "b" }, MindRules.Shown(mind, 1, Now).Select(e => e.Text));
     }
 
     [Fact]
@@ -155,9 +154,9 @@ public class MindRulesTest
     {
         var activity = new WorldActivity { Action = "walk", Summary = "walks over to Mirjam Hoekstra", Ts = 42 };
 
-        var deed = MindEntries.Deed(activity, "room");
+        var deed = MindEntries.Deed(activity);
 
-        Assert.Equal((MindKinds.Deed, "walks over to Mirjam Hoekstra", "walk", 42L, activity.Id.ToString("N"), "room"),
+        Assert.Equal((MindKinds.Deed, "walks over to Mirjam Hoekstra", "walk", 42L, activity.Id.ToString("N"), (string?)null),
             (deed.Kind, deed.Text, deed.Action, deed.Ts, deed.Key, deed.Privy));
     }
 
@@ -172,15 +171,13 @@ public class MindRulesTest
 
 
     [Fact]
-    public void Visible_ASealedEntryIsSeenByNoCall_NotEvenOneThatIsSealedToo()
+    public void Visible_OnlyARecalledMemoryStaysWhereItCameUp()
     {
-        var entry = MindEntries.Thought("only for Carol", "message Carol", MindRules.Sealed, false, 1);
-        var room = MindRules.PrivyOf(Guid.NewGuid());
+        var room = Guid.NewGuid();
+        var thought = MindEntries.Thought("only for Carol", "message Carol", false, 1);
 
-        Assert.False(MindRules.Visible(entry, MindRules.Sealed));
-        Assert.False(MindRules.Visible(entry, null));
-        Assert.False(MindRules.Visible(entry, room));
-        Assert.True(MindRules.Visible(entry with { Privy = room }, room));
-        Assert.True(MindRules.Visible(entry with { Privy = null }, MindRules.Sealed));
+        Assert.True(MindRules.Visible(thought));
+        Assert.True(MindRules.Visible(thought with { Privy = MindRules.PrivyOf(room) }));
+        Assert.False(MindRules.Visible(MindEntries.Recalled(room, "the boat", 1)));
     }
 }

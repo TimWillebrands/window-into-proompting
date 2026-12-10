@@ -14,7 +14,7 @@ public partial class PlacesTest
     private LifeContext LifeOf(Guid partyId, Guid who, string name, Reserves reserves, params (Guid Id, string Name)[] others) => new(
         partyId, new CastMember { Id = who, Name = name },
         others.Select(o => new CastMember { Id = o.Id, Name = o.Name }).Append(new CastMember { Id = who, Name = name }).ToList(),
-        new HashSet<Guid>(), new List<ChatGroupInfo>(), new List<WorldActivity>(), _fx.Time.GetUtcNow(),
+        new List<ChatGroupInfo>(), new List<WorldActivity>(), _fx.Time.GetUtcNow(),
         new Dictionary<Guid, AttentionLook>(), Reserves: reserves);
 
     private IPersonaSelfGrain SelfOf(Guid partyId, Guid who) => _fx.GrainFactory.GetGrain<IPersonaSelfGrain>(WorldKeys.Life(partyId, who));

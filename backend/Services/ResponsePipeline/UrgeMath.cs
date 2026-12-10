@@ -57,14 +57,18 @@ public static class UrgeMath
 
     public static readonly TimeSpan ExchangeWindow = World.Self.ChatAttention.SessionGap;
 
-    public static int CountExchangeRounds(IReadOnlyList<ChatMessage> history)
+    public static int CountExchangeRounds(IReadOnlyList<ChatMessage> history) => Run(history, m => m.SenderType != "assistant");
+
+    public static int CountTraded(IReadOnlyList<ChatMessage> history) => Run(history, m => m.SenderType == "system");
+
+    private static int Run(IReadOnlyList<ChatMessage> history, Func<ChatMessage, bool> ends)
     {
         var since = ExchangeSince(history);
         var count = 0;
         for (var i = history.Count - 1; i >= 0; i--)
         {
             var msg = history[i];
-            if (msg.SenderType != "assistant") break;
+            if (ends(msg)) break;
             if (string.IsNullOrEmpty(msg.Content)) continue;
             if (msg.SendAt < since) break;
             count++;
