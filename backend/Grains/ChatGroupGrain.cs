@@ -15,12 +15,6 @@ public sealed class ChatGroupGrain(ILogger<ChatGroupGrain> logger)
 {
     private string? _kind;
 
-    private static readonly TimeSpan OwedFor = TimeSpan.FromMinutes(10);
-
-    private const string Promised = "reflex: " + World.Reflex.ReflexVerdict.Holding;
-
-    private readonly OwedAnswers _owed = new(OwedFor);
-
     public override async Task OnActivateAsync(CancellationToken cancellationToken)
     {
         await base.OnActivateAsync(cancellationToken);
@@ -78,11 +72,8 @@ public sealed class ChatGroupGrain(ILogger<ChatGroupGrain> logger)
             .TakeLast(count)
             .ToList());
 
-    public Task<int> BeginTurnAsync(Guid personaId, int? triggeredByMessageId = null, double? urge = null)
-    {
-        if (triggeredByMessageId is { } line) _owed.Urge(line, personaId, urge);
-        return ReserveSlotAsync(personaId, "assistant", triggeredByMessageId);
-    }
+    public Task<int> BeginTurnAsync(Guid personaId, int? triggeredByMessageId = null)
+        => ReserveSlotAsync(personaId, "assistant", triggeredByMessageId);
 
     public async Task EndTurnAsync(int turnId, TurnOutcome outcome)
     {
@@ -110,9 +101,6 @@ public sealed class ChatGroupGrain(ILogger<ChatGroupGrain> logger)
                 await MarkGenerationFailedAsync(turnId, f.Error);
                 break;
         }
-
-        if (trigger is { } line) _owed.Ended(line, slot.SenderId, failed: outcome is TurnOutcome.Failed);
-        await AnswerOwedAsync();
     }
 
     private static bool IsOpen(ChatMessage slot)
@@ -196,55 +184,9 @@ public sealed class ChatGroupGrain(ILogger<ChatGroupGrain> logger)
             Message = message
         });
 
-        _owed.Landed(messageId, senderId, message.HeardBy);
-        await OweAsync(message);
         _ = NotifyAllParticipantsAsync(message, ct);
 
         return message;
-    }
-
-    private async Task OweAsync(ChatMessage line)
-    {
-        try
-        {
-            var party = await GrainFactory.GetGrain<IPartyGrain>(State.PartyId).GetParty();
-            if (party.Participants.All(p => p.Id != line.SenderId)) return;
-            var claimed = await GrainFactory.GetGrain<World.IWorldClockGrain>(State.PartyId).GetClaimedAsync();
-            if (!Services.Auth.AccessRules.AtTheKeyboard(line.SenderId, party.Participants, claimed)) return;
-            var cast = await GetCastAsync();
-            _owed.Expect(line.MessageId, line.SenderId, ListenersOf(line).Where(id => cast.Speaker(id) is not null),
-                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Couldn't tell whether line {MessageId} in {ChatGroupId} is owed an answer", line.MessageId, this.GetPrimaryKey());
-        }
-    }
-
-    private async Task AnswerOwedAsync()
-    {
-        if (!_owed.AnyDue) return;
-        try
-        {
-            var cast = await GetCastAsync();
-            var present = cast.Members.Select(m => cast.Speaker(m.Id)).OfType<SelfView>().ToList();
-            foreach (var (lineId, who) in _owed.Due(TurnOpenAfter, present))
-            {
-                if (State.Messages.FirstOrDefault(m => m.MessageId == lineId) is not { } line) continue;
-                logger.LogInformation("Nobody answered line {MessageId} in {ChatGroupId}; {PersonaId} answers it", lineId, this.GetPrimaryKey(), who);
-                _ = GrainFactory.GetGrain<IPersonaGrain>(who).AnswerAsync(this.GetPrimaryKey(), line with { });
-            }
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Answering owed lines in {ChatGroupId} failed", this.GetPrimaryKey());
-        }
-    }
-
-    private bool TurnOpenAfter(int lineId)
-    {
-        var since = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - (long)OpenTurnHolds.TotalMilliseconds;
-        return State.Messages.Any(m => m.MessageId > lineId && IsOpen(m) && (m.SendAt ?? 0) >= since);
     }
 
     private async Task AppendMessageAsync(
@@ -275,7 +217,6 @@ public sealed class ChatGroupGrain(ILogger<ChatGroupGrain> logger)
             TriggeredByMessageId = triggeredByMessageId
         });
         await ConfirmEvents();
-        _owed.Landed(messageId, senderId, earshot?.HeardBy);
 
         var updatedMessage = State.Messages.FirstOrDefault(m => m.MessageId == messageId);
         if (updatedMessage is not null)
@@ -359,7 +300,6 @@ public sealed class ChatGroupGrain(ILogger<ChatGroupGrain> logger)
         var updated = State.Messages.FirstOrDefault(m => m.MessageId == messageId);
         if (updated is not null)
         {
-            _owed.Landed(messageId, updated.SenderId, updated.HeardBy);
             await PublishPartyEvent(new PartyStreamEvent
             {
                 Type = "message",
@@ -461,11 +401,6 @@ public sealed class ChatGroupGrain(ILogger<ChatGroupGrain> logger)
 
         if (State.SkippedTurns.LastOrDefault() is { } skipped)
             await PublishPartyEvent(new PartyStreamEvent { Type = "skippedTurn", ChatGroupId = this.GetPrimaryKey(), SkippedTurn = skipped });
-
-        _owed.Urge(triggeredByMessageId, personaId, urgeTotal);
-        if (reason.StartsWith(Promised, StringComparison.Ordinal)) _owed.Answered(triggeredByMessageId);
-        else _owed.Ended(triggeredByMessageId, personaId);
-        await AnswerOwedAsync();
     }
 
     public Task<IReadOnlyList<SkippedTurn>> GetSkippedTurnsAsync()
@@ -569,7 +504,7 @@ public interface IChatGroupGrain : IGrainWithGuidKey
     Task<IReadOnlyList<ChatMessage>> GetMessagesAsync();
 
     [Alias("BeginTurnAsync")]
-    Task<int> BeginTurnAsync(Guid personaId, int? triggeredByMessageId = null, double? urge = null);
+    Task<int> BeginTurnAsync(Guid personaId, int? triggeredByMessageId = null);
 
     [Alias("EndTurnAsync")]
     Task EndTurnAsync(int turnId, TurnOutcome outcome);

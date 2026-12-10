@@ -112,7 +112,7 @@ public class GravityTest
             Line(1, Sam, "hey"), Line(2, Me, "hey you"), Line(3, Sam, new string('x', 400)), asked,
         };
 
-        var state = Gravity.State("Denise", "CTO of a small software company.", Me, present, history, asked, "Tell Sam how the year went.", owed: true, inPerson: false);
+        var state = Gravity.State("Denise", "CTO of a small software company.", Me, present, history, asked, "Tell Sam how the year went.", inPerson: false);
 
         Assert.Contains("# Denise\nCTO of a small software company.", state);
         Assert.Contains("a private chat, with Sam", state);
@@ -121,7 +121,6 @@ public class GravityTest
         Assert.Contains("# The line Denise is answering\nSam: how do you feel about your life?", state);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(state, "how do you feel"));
         Assert.Contains("# What Denise means to get across\nTell Sam how the year went.", state);
-        Assert.Contains("Denise put this off earlier to answer it properly.", state);
     }
 
     [Fact]
@@ -129,14 +128,13 @@ public class GravityTest
     {
         var present = new[] { new ParticipantView(Me, "Mara", DriverKind.LLM), new ParticipantView(Sam, "Sanne", DriverKind.LLM), new ParticipantView(Guid.NewGuid(), "Dan", DriverKind.LLM) };
 
-        var state = Gravity.State("Mara", null, Me, present, Array.Empty<ChatMessage>(), null, null, owed: false, inPerson: true);
+        var state = Gravity.State("Mara", null, Me, present, Array.Empty<ChatMessage>(), null, null, inPerson: true);
 
         Assert.Contains("(no bio)", state);
         Assert.Contains("talking in person, with Sanne, Dan", state);
         Assert.Contains("(nothing yet)", state);
         Assert.DoesNotContain("answering", state);
         Assert.DoesNotContain("means to get across", state);
-        Assert.DoesNotContain("put this off", state);
     }
 
     [Fact]

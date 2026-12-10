@@ -251,30 +251,27 @@ public static class RoomSpeechProbes
 
     private sealed record Ctx(Bench Bench, Tally Tally, ISystemOneJudge Judge, Scene Scene, Guid Room, IReadOnlyList<ParticipantView> Present, List<ChatMessage> History, ChatMessage Trigger);
 
-    private static async Task<Turn> ReplyAsync(Ctx c, Member m, bool answer)
+    private static async Task<Turn> ReplyAsync(Ctx c, Member m)
     {
         var self = m.Self;
-        var t = new Turn { Persona = self.Name, Kind = answer ? "owed" : "reply" };
+        var t = new Turn { Persona = self.Name, Kind = "reply" };
         var rounds = UrgeMath.CountExchangeRounds(c.History);
         var urge = UrgeMath.CalculateResponseUrge(self, c.History, rounds);
         t.Urge = Math.Round(urge.Total, 2);
         var named = urge.MentionScore > 0;
-        if (!answer)
+        var recentSelf = UrgeMath.CountRecentSelfMessages(c.History, self.Id);
+        if (UrgeMath.IsObviousSkip(urge, rounds, recentSelf))
         {
-            var recentSelf = UrgeMath.CountRecentSelfMessages(c.History, self.Id);
-            if (UrgeMath.IsObviousSkip(urge, rounds, recentSelf))
-            {
-                t.Skipped = true;
-                t.Reflex = "pre-gate skip";
-                return t;
-            }
-            var verdict = await ReflexAsync(c, m, urge, t);
-            if (verdict is not null) return verdict;
+            t.Skipped = true;
+            t.Reflex = "pre-gate skip";
+            return t;
         }
+        var verdict = await ReflexAsync(c, m, urge, t);
+        if (verdict is not null) return verdict;
 
-        t.MayPass = Passing.Allowed(answer, false, named, t.Torn, c.Scene.WindingDown);
+        t.MayPass = Passing.Allowed(false, named, t.Torn, c.Scene.WindingDown);
         var memories = c.Scene.Memories.GetValueOrDefault(self.Id) ?? Array.Empty<RecalledMemory>();
-        await SpeakAsync(c, m, t, null, null, memories, Presence(m, c.Scene), answer, opening: false, mayPass: t.MayPass == true);
+        await SpeakAsync(c, m, t, null, null, memories, Presence(m, c.Scene), opening: false, mayPass: t.MayPass == true);
         return t;
     }
 
@@ -324,7 +321,7 @@ public static class RoomSpeechProbes
                 return null;
             case ReflexOptions.Brief:
                 t.Kind = "ack";
-                await SpeakAsync(c, m, t, ReflexVoice.Ack(sense.Doing), null, Array.Empty<RecalledMemory>(), Presence(m, c.Scene), false, opening: true, mayPass: false);
+                await SpeakAsync(c, m, t, ReflexVoice.Ack(sense.Doing), null, Array.Empty<RecalledMemory>(), Presence(m, c.Scene), opening: true, mayPass: false);
                 return t;
             default:
                 t.Skipped = true;
@@ -332,11 +329,11 @@ public static class RoomSpeechProbes
         }
     }
 
-    private static async Task SpeakAsync(Ctx c, Member m, Turn t, string? instruction, string? feeling, IReadOnlyList<RecalledMemory> memories, string presence, bool owed, bool opening, bool mayPass)
+    private static async Task SpeakAsync(Ctx c, Member m, Turn t, string? instruction, string? feeling, IReadOnlyList<RecalledMemory> memories, string presence, bool opening, bool mayPass)
     {
         var self = m.Self;
         var answering = opening ? null : c.Trigger;
-        var state = Gravity.State(self.Name, Gravity.Bio(self, null), self.Id, c.Present, c.History, answering, instruction, owed, c.Scene.Place);
+        var state = Gravity.State(self.Name, Gravity.Bio(self, null), self.Id, c.Present, c.History, answering, instruction, c.Scene.Place);
         var snippets = memories.Select(r => r.Snippet).ToList();
         var questions = new Dictionary<string, SystemOneQuestion> { [Gravity.Key] = Gravity.Question(self.Name) };
         if (snippets.Count > 0) questions[Gravity.RecallKey] = Gravity.Recall(self.Name, snippets);
@@ -372,9 +369,6 @@ public static class RoomSpeechProbes
         t.Words = UtteranceRhythm.Words(t.Line);
     }
 
-    private static Member Keenest(IEnumerable<(Member M, Turn T)> listeners)
-        => listeners.OrderByDescending(l => l.T.Urge).ThenByDescending(l => l.M.Self.Chattiness).First().M;
-
     private static int TimedSpeakers(List<Turn> turns)
     {
         var landing = turns.Where(t => t.Line is not null && t.Kind == "reply")
@@ -393,7 +387,7 @@ public static class RoomSpeechProbes
         return turns.Count(t => t.Timed == "lands");
     }
 
-    [Probe("Room speech, the whole reply path in groups and Places (ADR 0071): seven scenes (a human's small talk and big news in a quiet group, a Persona asking another by name, two who traded five lines and a banal next one, a fizzling conversation with the thermostat's cue, a stranger walking up in person, a line one Persona remembers something about), four Personas, 4 samples (ROOM_SPEECH_SCENES=G1,G5 runs only those). Per Persona: the Urge pre-gate, Reflex through the real judge with the room's facts, the memory System One samples in the gravity call, whether the voice passed, the line verbatim; per sample the speakers, both independent and as the read-on and race timing would let them land, and the owed answer when nobody spoke to a human; LLM and judge calls and wall time per spoken line. Needs OPENROUTER_API_KEY.")]
+    [Probe("Room speech, the whole reply path in groups and Places (ADR 0071): seven scenes (a human's small talk and big news in a quiet group, a Persona asking another by name, two who traded five lines and a banal next one, a fizzling conversation with the thermostat's cue, a stranger walking up in person, a line one Persona remembers something about), four Personas, 4 samples (ROOM_SPEECH_SCENES=G1,G5 runs only those). Per Persona: the Urge pre-gate, Reflex through the real judge with the room's facts, the memory System One samples in the gravity call, whether the voice passed, the line verbatim; per sample the speakers, both independent and as the read-on and race timing would let them land, and the samples nobody answered; LLM and judge calls and wall time per spoken line. Needs OPENROUTER_API_KEY.")]
     public static async Task Room_Speech(Bench bench)
     {
         var key = Environment.GetEnvironmentVariable("OPENROUTER_API_KEY");
@@ -426,12 +420,7 @@ public static class RoomSpeechProbes
             for (var i = 0; i < Samples; i++)
             {
                 var ctx = new Ctx(bench, tally, judge, s, room, present, history, trigger);
-                var turns = (await Task.WhenAll(listeners.Select(m => ReplyAsync(ctx, m, answer: false)))).ToList();
-                if (trigger.SenderId == Sam.Id && turns.All(t => t.Line is null && t.Kind != "ack"))
-                {
-                    var keen = Keenest(listeners.Zip(turns));
-                    turns.Add(await ReplyAsync(ctx, keen, answer: true));
-                }
+                var turns = (await Task.WhenAll(listeners.Select(m => ReplyAsync(ctx, m)))).ToList();
                 var spoke = turns.Count(t => t.Line is not null);
                 speakers.Add(spoke);
                 timed.Add(TimedSpeakers(turns));
@@ -455,10 +444,10 @@ public static class RoomSpeechProbes
             {
                 speakers,
                 timedSpeakers = timed,
-                reflex = allTurns.Where(t => t.Kind != "owed").GroupBy(t => t.Persona).ToDictionary(g => g.Key, g => g.Select(t => t.Reflex).ToList()),
+                reflex = allTurns.GroupBy(t => t.Persona).ToDictionary(g => g.Key, g => g.Select(t => t.Reflex).ToList()),
                 passes = allTurns.Where(t => t.Passed is not null && t.Kind != "ack").GroupBy(t => t.Persona).ToDictionary(g => g.Key, g => $"{g.Count(t => t.Passed == true)}/{g.Count()} passed{(g.Any(t => t.MayPass == false) ? $", {g.Count(t => t.MayPass == false)} not offered" : "")}"),
                 memory = allTurns.Where(t => t.Memory is not null).Select(t => $"{t.Persona} #{t.Memory}{(t.AutoDeployed ? " (auto)" : "")}").ToList(),
-                owedAnswers = allTurns.Count(t => t.Kind == "owed"),
+                unanswered = speakers.Count(n => n == 0),
                 llmCallsPerLine = Math.Round(allTurns.Sum(t => t.LlmCalls) / (double)lines, 2),
                 judgeCallsPerLine = Math.Round(allTurns.Sum(t => t.JudgeCalls) / (double)lines, 2),
                 msPerLine = spokeTurns.Count == 0 ? 0 : Math.Round(spokeTurns.Average(t => (double)(t.ReflexMs + t.CheapMs + t.VoiceMs))),

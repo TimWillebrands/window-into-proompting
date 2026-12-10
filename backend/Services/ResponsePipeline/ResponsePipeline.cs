@@ -112,13 +112,11 @@ public sealed class ResponsePipeline(
             weighing = weighing with { Torn = verdict.Deliberate, Note = string.IsNullOrWhiteSpace(verdict.Note) ? null : $"reflex: {verdict.Note}" };
         }
 
-        await TurnAsync(persona, chatGroupId, triggeringMessage, chatGroupGrain, store, partyId, roomCast, self, turnSpan,
-            preUrge.Total, weighing, answer: false, ct);
+        await TurnAsync(persona, chatGroupId, triggeringMessage, chatGroupGrain, store, partyId, roomCast, self, turnSpan, weighing, ct);
     }
 
     private sealed record Reply(bool Torn, bool Named, string? Note);
 
-    public const string OwedReason = "owed: nobody else had answered it";
     public const string AsleepReason = "Asleep.";
     public const string UnsayableReason = "Nothing sayable came out.";
     private const string RaceReason = "Race-cancelled before speaking.";
@@ -128,33 +126,6 @@ public sealed class ResponsePipeline(
         var before = all.Where(m => m.MessageId < trigger.MessageId && !string.IsNullOrWhiteSpace(m.Content)).ToList();
         before.Add(trigger);
         return before;
-    }
-
-    public async Task AnswerAsync(
-        Persona persona,
-        Guid chatGroupId,
-        ChatMessage line,
-        IChatGroupGrain chatGroupGrain,
-        InFlightStore store,
-        CancellationToken ct)
-    {
-        if (line.SenderId == persona.Id) return;
-        var partyId = await chatGroupGrain.GetPartyIdAsync();
-        var roomCast = await chatGroupGrain.GetCastAsync();
-        if (roomCast.Speaker(persona.Id) is not { } self) return;
-
-        using var turnSpan = Tracing.Persona.StartActivity("persona.answer", ActivityKind.Internal);
-        turnSpan?.SetTag("persona.id", persona.Id);
-        turnSpan?.SetTag("persona.name", persona.Name);
-        turnSpan?.SetTag("chat_group.id", chatGroupId);
-        turnSpan?.AddBaggage("posthog.ai.session_id", $"chat-{chatGroupId}");
-        turnSpan?.SetTag("triggered_by.message_id", line.MessageId);
-        turnSpan?.SetTag("triggered_by.sender_id", line.SenderId);
-        logger.LogInformation("Persona {PersonaName} answers message {MessageId} nobody answered in chat group {ChatGroupId}",
-            persona.Name, line.MessageId, chatGroupId);
-
-        await TurnAsync(persona, chatGroupId, line, chatGroupGrain, store, partyId, roomCast, self, turnSpan,
-            urge: null, new Reply(Torn: false, Named: false, Note: OwedReason), answer: true, ct);
     }
 
     private async Task TurnAsync(
@@ -167,13 +138,11 @@ public sealed class ResponsePipeline(
         RoomCast roomCast,
         SelfView self,
         Activity? turnSpan,
-        double? urge,
         Reply weighing,
-        bool answer,
         CancellationToken ct)
     {
         var participantViews = roomCast.Views();
-        var messageId = await chatGroupGrain.BeginTurnAsync(persona.Id, triggeringMessage.MessageId, urge);
+        var messageId = await chatGroupGrain.BeginTurnAsync(persona.Id, triggeringMessage.MessageId);
         turnSpan?.SetTag("result.message_id", messageId);
 
         var newCts = new CancellationTokenSource();
@@ -223,9 +192,8 @@ public sealed class ResponsePipeline(
             turnSpan?.SetTag("stance.line_count", stanceLines.Count);
             turnSpan?.SetTag("stance.ambivalence_count", ambivalenceCount);
 
-            var mayPass = Passing.Allowed(answer, roomCast.IsDirect, weighing.Named, weighing.Torn, windingDown: false);
-            if (!mayPass && !Passing.Forbidden(answer))
-                mayPass = await WindingDownAsync(chatGroupId);
+            var mayPass = Passing.Allowed(roomCast.IsDirect, weighing.Named, weighing.Torn, windingDown: false)
+                || await WindingDownAsync(chatGroupId);
             turnSpan?.SetTag("speech.may_pass", mayPass);
 
             var replyingTo = $"{participantViews.Where(p => p.Id == triggeringMessage.SenderId).Select(p => p.Name).FirstOrDefault() ?? "Someone"}: {WorldStream.Clip(triggeringMessage.Content, 300)}";
@@ -240,7 +208,7 @@ public sealed class ResponsePipeline(
                         false);
                     inFlight.MarkGenerationStarted(null, null, replyingTo);
                 },
-                roomCast.Kind == ChatGroupKinds.Place, triggeringMessage, answer, repairHint, mayPass, roomCast.Kind);
+                roomCast.Kind == ChatGroupKinds.Place, triggeringMessage, repairHint, mayPass, roomCast.Kind);
             var result = spoken.Result;
 
             var pickedIndex = spoken.Memory is null
@@ -568,7 +536,6 @@ public sealed class ResponsePipeline(
         Func<Task> voiceStarts,
         bool inPerson = false,
         ChatMessage? answering = null,
-        bool owed = false,
         RepairHint? repair = null,
         bool mayPass = false,
         string roomKind = ChatGroupKinds.Group)
@@ -578,7 +545,7 @@ public sealed class ResponsePipeline(
         var minding = MindOfAsync(chatGroupGrain, self.Id, chatGroupId);
         var livedSheet = LivedSheets.Lived(self.Id, self.SystemPrompt);
         var weighing = Gravity.WeighAsync(judge.For(self.Id), self.Name,
-            Gravity.State(self.Name, Gravity.Bio(self, livedSheet), self.Id, fullParticipants, history, answering, turnInstruction, owed, inPerson,
+            Gravity.State(self.Name, Gravity.Bio(self, livedSheet), self.Id, fullParticipants, history, answering, turnInstruction, inPerson,
                 Bents.Standpoint(self.Id)),
             recalled.Select(r => r.Snippet).ToList(), logger, ct);
         var presence = await PresenceAsync(chatGroupGrain, self, fullParticipants, history);

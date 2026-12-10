@@ -155,7 +155,7 @@ public static class RecallScenarioProbes
         var self = BenchCast.Vlad;
         var snippets = recalled.Select(r => r.Snippet).ToList();
         var answering = history.LastOrDefault(m => m.SenderId != self.Id);
-        var state = Gravity.State(self.Name, Gravity.Bio(self, null), self.Id, Present, history, answering, null, false, false);
+        var state = Gravity.State(self.Name, Gravity.Bio(self, null), self.Id, Present, history, answering, null, false);
         var weighed = await Gravity.WeighAsync(Judge(), self.Name, state, snippets, bench.Logger("RecallScenarioProbes"), ct);
 
         var (picked, autoDeployed) = RecallDeployment.ResolvePick(weighed, recalled);

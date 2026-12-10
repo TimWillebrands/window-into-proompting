@@ -22,7 +22,7 @@ public static class GravityProbes
         public int Lost;
     }
 
-    private enum Turn { Reply, Owed, Initiate }
+    private enum Turn { Reply, Initiate }
 
     private sealed record Scene(
         string Key, bool Real, CastMember Self, ParticipantView Other, Turn Kind, IReadOnlyList<(bool Mine, string Text)> Lines,
@@ -58,7 +58,7 @@ public static class GravityProbes
         return Enum.GetValues<UtteranceRhythm.Length>().ToDictionary(l => l.ToString(), l => Math.Round(drawn.Count(d => d == l) / (double)Rolls, 3));
     }
 
-    [Probe("Gravity (ADR 0070): eight DM scenes (small talk, the production question to Denise, bad news, a practical question, a real disagreement, a substantive and a light Life intent, the owed answer). Per scene the gravity noul from the real judge as the pipeline asks it, with latency (8 samples for the five that ask for a real answer, 4 for the light ones); length shares over 200 simulated rolls with and without gravity; one Speaking-phase reply per sample on the weighed draw with that sample's gravity, with drawn length and word counts. Needs OPENROUTER_API_KEY.")]
+    [Probe("Gravity (ADR 0070): eight DM scenes (small talk, the production question to Denise, bad news, a practical question, a real disagreement, a substantive and a light Life intent, the answer put off). Per scene the gravity noul from the real judge as the pipeline asks it, with latency (8 samples for the five that ask for a real answer, 4 for the light ones); length shares over 200 simulated rolls with and without gravity; one Speaking-phase reply per sample on the weighed draw with that sample's gravity, with drawn length and word counts. Needs OPENROUTER_API_KEY.")]
     public static async Task Gravity_Replies(Bench bench)
     {
         var key = Environment.GetEnvironmentVariable("OPENROUTER_API_KEY");
@@ -85,7 +85,7 @@ public static class GravityProbes
             {
                 string? instruction = s.Kind == Turn.Initiate ? s.Intent : null, gut = s.Kind == Turn.Initiate ? s.Feeling : null;
 
-                var state = Gravity.State(self.Name, Gravity.Bio(self, null), self.Id, present, history, answering, instruction, s.Kind == Turn.Owed, inPerson: false);
+                var state = Gravity.State(self.Name, Gravity.Bio(self, null), self.Id, present, history, answering, instruction, inPerson: false);
                 states.Add(state);
                 var clock = Stopwatch.StartNew();
                 var answers = await Within(bench, tally, $"{s.Key} gravity", async c => (SystemOneAnswers?)await judge.AskAsync(state,
@@ -157,7 +157,7 @@ public static class GravityProbes
         await Task.WhenAll(Scenes().Where(s => s.Kind == Turn.Initiate).Select(async s =>
         {
             var (self, present, history, _, _) = Stage(s);
-            var state = Gravity.State(self.Name, Gravity.Bio(self, null), self.Id, present, history, null, s.Intent, false, inPerson: false);
+            var state = Gravity.State(self.Name, Gravity.Bio(self, null), self.Id, present, history, null, s.Intent, inPerson: false);
             var replies = new List<Reply>();
             for (var i = 0; i < RealSamples; i++)
             {
@@ -225,7 +225,7 @@ public static class GravityProbes
         await Task.WhenAll(scenes.Select(async s =>
         {
             var (self, present, history, answering, _) = Stage(s);
-            var state = Gravity.State(self.Name, Gravity.Bio(self, null), self.Id, present, history, answering, s.Kind == Turn.Initiate ? s.Intent : null, s.Kind == Turn.Owed, inPerson: false);
+            var state = Gravity.State(self.Name, Gravity.Bio(self, null), self.Id, present, history, answering, s.Kind == Turn.Initiate ? s.Intent : null, inPerson: false);
             var row = new Dictionary<string, double?>();
             foreach (var (name, loss, ask) in Wordings)
             {
@@ -348,7 +348,7 @@ public static class GravityProbes
             }, MaraPresence,
                 "Ask Sanne whether she still wants to come by on Sunday.",
                 "haven't heard from her about sunday"),
-            new("h the owed answer (Denise, Sam)", true, Denise, sam, Turn.Owed, new List<(bool, string)>(production)
+            new("h the answer put off (Denise, Sam)", true, Denise, sam, Turn.Reply, new List<(bool, string)>(production)
             {
                 (true, "that deserves an honest answer, not one sentence. give me a bit, im in the middle of something"),
             }, DenisePresence),

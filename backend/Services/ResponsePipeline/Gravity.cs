@@ -31,7 +31,7 @@ public static class Gravity
 
     public static string State(
         string name, string? bio, Guid selfId, IReadOnlyList<ParticipantView> present, IReadOnlyList<ChatMessage> history,
-        ChatMessage? answering, string? intent, bool owed, bool inPerson, string? standpoint = null)
+        ChatMessage? answering, string? intent, bool inPerson, string? standpoint = null)
     {
         string Name(Guid id) => present.Where(p => p.Id == id).Select(p => p.Name).FirstOrDefault() ?? "Someone";
         var others = present.Where(p => p.Id != selfId).Select(p => p.Name).ToList();
@@ -63,11 +63,6 @@ public static class Gravity
             sb.AppendLine();
             sb.AppendLine($"# What {name} means to get across");
             sb.AppendLine(WorldStream.Clip(intent.Trim(), IntentClip));
-        }
-        if (owed)
-        {
-            sb.AppendLine();
-            sb.AppendLine($"{name} put this off earlier to answer it properly.");
         }
         return sb.ToString();
     }

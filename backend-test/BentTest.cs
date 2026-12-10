@@ -329,9 +329,9 @@ public class BentTest
 
         var me = Guid.NewGuid();
         var present = new[] { new ParticipantView(me, "Noor", DriverKind.LLM) };
-        var weighed = Gravity.State("Noor", "Runs a bar.", me, present, Array.Empty<ChatMessage>(), null, null, false, false, "Noor needs the room.");
+        var weighed = Gravity.State("Noor", "Runs a bar.", me, present, Array.Empty<ChatMessage>(), null, null, false, "Noor needs the room.");
         Assert.Contains("Runs a bar.\nWhat gets to Noor: Noor needs the room.", weighed.ReplaceLineEndings("\n"));
-        Assert.DoesNotContain("What gets to", Gravity.State("Noor", "Runs a bar.", me, present, Array.Empty<ChatMessage>(), null, null, false, false));
+        Assert.DoesNotContain("What gets to", Gravity.State("Noor", "Runs a bar.", me, present, Array.Empty<ChatMessage>(), null, null, false));
     }
 
     [Fact]

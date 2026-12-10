@@ -21,9 +21,6 @@ public static class AccessRules
     public static IReadOnlySet<Guid> Humans(IEnumerable<PartyParticipant> cast, IEnumerable<Guid> claimed)
         => cast.Where(p => p.Driver == DriverKind.User).Select(p => p.Id).Concat(claimed).ToHashSet();
 
-    public static bool AtTheKeyboard(Guid id, IReadOnlyCollection<PartyParticipant> cast, IEnumerable<Guid> claimed)
-        => Humans(cast, claimed).Contains(id) && !cast.Any(p => p.Id == id && p.Driver == DriverKind.LLM);
-
     public static IReadOnlyCollection<Guid>? PrivateMembers(ChatGroupInfo group, IReadOnlySet<Guid> humans)
         => group.Kind is ChatGroupKinds.Direct or ChatGroupKinds.Group && group.MemberIds is { } members && members.Any(humans.Contains) ? members : null;
 

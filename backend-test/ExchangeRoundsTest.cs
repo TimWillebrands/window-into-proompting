@@ -144,7 +144,7 @@ public class ExchangeRoundsTest
 
         chatGroup.Verify(g => g.RecordSkippedTurnAsync(
             It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<string>()), Times.Never);
-        chatGroup.Verify(g => g.BeginTurnAsync(Alice, trigger.MessageId, It.IsAny<double?>()), Times.Once);
+        chatGroup.Verify(g => g.BeginTurnAsync(Alice, trigger.MessageId), Times.Once);
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public class ExchangeRoundsTest
 
         await HandleAsync(chatGroup, trigger);
 
-        chatGroup.Verify(g => g.BeginTurnAsync(Alice, trigger.MessageId, It.IsAny<double?>()), Times.Once);
+        chatGroup.Verify(g => g.BeginTurnAsync(Alice, trigger.MessageId), Times.Once);
     }
 
     private static Mock<IChatGroupGrain> DmChatGroup(List<ChatMessage> history)

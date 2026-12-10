@@ -11,10 +11,8 @@ public static partial class Passing
 
     public const string Reason = "Let this one go by.";
 
-    public static bool Forbidden(bool owed) => owed;
-
-    public static bool Allowed(bool owed, bool direct, bool named, bool torn, bool windingDown)
-        => !Forbidden(owed) && (!direct && !named || torn || windingDown);
+    public static bool Allowed(bool direct, bool named, bool torn, bool windingDown)
+        => !direct && !named || torn || windingDown;
 
     [GeneratedRegex(@"\*[^*\n]*\*")]
     private static partial Regex StageDirection();

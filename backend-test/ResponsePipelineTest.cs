@@ -71,7 +71,7 @@ public class ResponsePipelineTest
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
                 It.IsAny<double>(), It.IsAny<string>()))
             .Returns(Task.CompletedTask);
-        chatGroup.Setup(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>(), It.IsAny<double?>()))
+        chatGroup.Setup(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>()))
             .ReturnsAsync(42);
         var outcomes = new List<TurnOutcome>();
         chatGroup.Setup(g => g.EndTurnAsync(It.IsAny<int>(), It.IsAny<TurnOutcome>()))
@@ -288,7 +288,7 @@ public class ResponsePipelineTest
         fx.ChatGroup.Verify(g => g.RecordSkippedTurnAsync(
             PersonaId, PersonaName, triggering.MessageId,
             It.IsAny<double>(), It.IsAny<string>()), Times.Once);
-        fx.ChatGroup.Verify(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>(), It.IsAny<double?>()), Times.Never);
+        fx.ChatGroup.Verify(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>()), Times.Never);
         fx.Router.Verify(r => r.RouteAsync(
             It.IsAny<JobComplexity>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -305,7 +305,7 @@ public class ResponsePipelineTest
         fx.ChatGroup.Verify(g => g.RecordSkippedTurnAsync(
             It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
             It.IsAny<double>(), It.IsAny<string>()), Times.Never);
-        fx.ChatGroup.Verify(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>(), It.IsAny<double?>()), Times.Never);
+        fx.ChatGroup.Verify(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>()), Times.Never);
         fx.Router.Verify(r => r.RouteAsync(
             It.IsAny<JobComplexity>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -367,7 +367,7 @@ public class ResponsePipelineTest
 
         await Handle(fx, triggering);
 
-        fx.ChatGroup.Verify(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>(), It.IsAny<double?>()), Times.Never);
+        fx.ChatGroup.Verify(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>()), Times.Never);
         fx.Router.Verify(r => r.RouteAsync(It.IsAny<JobComplexity>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
         fx.ChatGroup.Verify(g => g.RecordSkippedTurnAsync(PersonaId, PersonaName, triggering.MessageId, It.IsAny<double>(), "reflex: putting it off"), Times.Once);
     }
@@ -382,7 +382,7 @@ public class ResponsePipelineTest
         await Handle(fx, triggering);
 
         fx.Reflex!.Verify(r => r.PerceiveAsync(It.Is<PartyTown.World.Reflex.Percept>(p => !p.Named)), Times.Once);
-        fx.ChatGroup.Verify(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>(), It.IsAny<double?>()), Times.Never);
+        fx.ChatGroup.Verify(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>()), Times.Never);
         fx.ChatGroup.Verify(g => g.RecordSkippedTurnAsync(PersonaId, PersonaName, triggering.MessageId, It.IsAny<double>(), "reflex: listen"), Times.Once);
     }
 
@@ -497,7 +497,7 @@ public class ResponsePipelineTest
         await fx.Store.ReadAsync(room, TimeSpan.FromMilliseconds(1), CancellationToken.None);
         await reading;
 
-        fx.ChatGroup.Verify(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>(), It.IsAny<double?>()), Times.Never);
+        fx.ChatGroup.Verify(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>()), Times.Never);
         fx.ChatGroup.Verify(g => g.RecordSkippedTurnAsync(PersonaId, PersonaName, first.MessageId, It.IsAny<double>(), "reflex: read on to a newer line"), Times.Once);
     }
 
@@ -511,58 +511,23 @@ public class ResponsePipelineTest
 
         await Handle(fx, triggering);
 
-        fx.ChatGroup.Verify(g => g.BeginTurnAsync(PersonaId, triggering.MessageId, It.Is<double?>(u => u > 0)), Times.Once);
+        fx.ChatGroup.Verify(g => g.BeginTurnAsync(PersonaId, triggering.MessageId), Times.Once);
     }
 
     [Fact]
-    public async Task AnswerAsync_GoesStraightToTheVoice_WithNoPassOnOffer()
+    public async Task HandleAsync_APassWrittenWhereNoneWasOffered_IsNeverPublished_TheyTryAgain()
     {
-        var fx = BuildFixture(PartyTown.World.Reflex.ReflexVerdict.Taken("listen"));
-        var jobs = WireCapturing(fx.Router, "Not taking the bait.");
-        var line = Msg(HumanId, "bet nobody here can name a bread");
-        Hears(fx,
-            line,
-            new ChatMessage { MessageId = 2, SenderId = PersonaId, SenderType = "assistant", Content = "yo" },
-            new ChatMessage { MessageId = 3, SenderId = PersonaId, SenderType = "assistant", Content = "and another thing" });
-        fx.ChatGroup.Setup(g => g.CountTrailingAssistantMessagesAsync()).ReturnsAsync(5);
-
-        await fx.Pipeline.AnswerAsync(MakePersona(), Guid.NewGuid(), line, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
-
-        var spoke = Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes));
-        Assert.Equal("Not taking the bait.", spoke.Content);
-        Assert.Contains(ResponsePipeline.OwedReason, spoke.Appraisal);
-        fx.ChatGroup.Verify(g => g.BeginTurnAsync(PersonaId, line.MessageId, null), Times.Once);
-        fx.ChatGroup.Verify(g => g.RecordSkippedTurnAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<string>()), Times.Never);
-        fx.Reflex!.Verify(r => r.PerceiveAsync(It.IsAny<PartyTown.World.Reflex.Percept>()), Times.Never);
-        Assert.DoesNotContain(Passing.Cue, Guidance(jobs.Single()));
-    }
-
-    [Fact]
-    public async Task AnswerAsync_APassWrittenAnyway_IsNeverPublished_TheyTryAgain()
-    {
-        var fx = BuildFixture();
+        var fx = BuildFixture(kind: ChatGroupKinds.Direct);
         var jobs = WireCapturing(fx.Router, "(pass)", "Rye. Obviously.");
         var line = Msg(HumanId, "bet nobody here can name a bread");
         Hears(fx, line);
 
-        await fx.Pipeline.AnswerAsync(MakePersona(), Guid.NewGuid(), line, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
+        await Handle(fx, line);
 
         Assert.Equal("Rye. Obviously.", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
         Assert.Equal(2, jobs.Count);
         Assert.Contains(fx.Events, e => e.Event == MessageStreamEvent.GenerationRetry);
         Assert.DoesNotContain(fx.Events, e => e.Event == MessageStreamEvent.ContentChunk && e.Data.Contains("pass"));
-    }
-
-    [Fact]
-    public async Task AnswerAsync_NotSpeakingHere_DoesNothing()
-    {
-        var fx = BuildFixture();
-        var line = Msg(Guid.NewGuid(), "hello?");
-        var stranger = new Persona(Guid.NewGuid(), "Stranger", "You are a stranger.", null);
-
-        await fx.Pipeline.AnswerAsync(stranger, Guid.NewGuid(), line, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
-
-        fx.ChatGroup.Verify(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>(), It.IsAny<double?>()), Times.Never);
     }
 
     [Fact]
@@ -579,7 +544,7 @@ public class ResponsePipelineTest
         Assert.Equal("Bring it. Let's roll.", spoke.Content);
         Assert.Single(jobs);
         Assert.Equal(JobComplexity.CharacterVoice, jobs[0].JobComplexity);
-        fx.ChatGroup.Verify(g => g.BeginTurnAsync(PersonaId, triggering.MessageId, It.IsAny<double?>()), Times.Once);
+        fx.ChatGroup.Verify(g => g.BeginTurnAsync(PersonaId, triggering.MessageId), Times.Once);
         Assert.Contains("\"instruction\":null", spoke.Appraisal);
         Assert.Contains("\"reason\":\"reflex: speak\"", spoke.Appraisal);
         Assert.Contains("\"stop\":false", spoke.Appraisal);
@@ -697,21 +662,6 @@ public class ResponsePipelineTest
         await Handle(fx, triggering);
 
         Assert.Equal("yes", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
-        Assert.Contains(OldCues, cue => Guidance(jobs.Last()).Contains(cue));
-    }
-
-    [Fact]
-    public async Task AnswerAsync_TheJudgeHearsTheyPutItOffToAnswerProperly()
-    {
-        var judge = new RoomJudge(gravity: 0.0);
-        var fx = BuildFixture(judge: judge);
-        var jobs = WireCapturing(fx.Router, "ok so.");
-        var line = Msg(Guid.NewGuid(), "how do you feel about your job?", senderType: "assistant");
-        Hears(fx, line);
-
-        await fx.Pipeline.AnswerAsync(MakePersona(), Guid.NewGuid(), line, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
-
-        Assert.Contains($"{PersonaName} put this off earlier to answer it properly.", Assert.Single(judge.Asked).State);
         Assert.Contains(OldCues, cue => Guidance(jobs.Last()).Contains(cue));
     }
 
@@ -912,28 +862,14 @@ public class ResponsePipelineTest
     }
 
     [Fact]
-    public async Task AnswerAsync_NothingSayable_DeclinesAndTellsTheRoom()
+    public async Task HandleAsync_ALineThatMentionsPassing_IsPublishedAsItIs()
     {
-        var fx = BuildFixture();
-        WireRouter(fx.Router, "  ");
-        var line = Msg(HumanId, "bet nobody here can name a bread");
-        Hears(fx, line);
-
-        await fx.Pipeline.AnswerAsync(MakePersona(), Guid.NewGuid(), line, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
-
-        Assert.Contains(ResponsePipeline.UnsayableReason, Declared(fx));
-        Assert.Contains(fx.Events, e => e.Event == MessageStreamEvent.PersonaDeclinedResponse && e.Done);
-    }
-
-    [Fact]
-    public async Task AnswerAsync_ALineThatMentionsPassing_IsPublishedAsItIs()
-    {
-        var fx = BuildFixture();
+        var fx = BuildFixture(kind: ChatGroupKinds.Direct);
         var jobs = WireCapturing(fx.Router, "Math (passed), physics was the hard one.");
         var line = Msg(HumanId, "how did the exams go?");
         Hears(fx, line);
 
-        await fx.Pipeline.AnswerAsync(MakePersona(), Guid.NewGuid(), line, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
+        await Handle(fx, line);
 
         Assert.Equal("Math (passed), physics was the hard one.", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
         Assert.Single(jobs);
@@ -954,7 +890,7 @@ public class ResponsePipelineTest
     }
 
     [Fact]
-    public async Task AHumansLine_EveryoneLetsItGo_TheRoomStillGetsItAnswered()
+    public async Task ATypedLine_EveryoneLetsItGo_StaysUnanswered_LikeAnyOther()
     {
         var bob = Guid.NewGuid();
         var fx = BuildFixture(PartyTown.World.Reflex.ReflexVerdict.Taken("listen"), also: bob);
@@ -979,47 +915,14 @@ public class ResponsePipelineTest
 
         var line = Msg(HumanId, "goedemorgen allemaal, iemand zin in koffie straks?", messageId: 1);
         Hears(fx, line);
-        var owed = new OwedAnswers(TimeSpan.FromMinutes(10));
-        owed.Expect(line.MessageId, HumanId, new[] { PersonaId, bob }, 0);
-        var turns = new Dictionary<int, Guid>();
-        var next = 100;
-        fx.ChatGroup.Setup(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>(), It.IsAny<double?>()))
-            .ReturnsAsync((Guid who, int? on, double? urge) =>
-            {
-                lock (turns) turns[++next] = who;
-                if (on is { } l) owed.Urge(l, who, urge);
-                return next;
-            });
-        fx.ChatGroup.Setup(g => g.EndTurnAsync(It.IsAny<int>(), It.IsAny<TurnOutcome>()))
-            .Callback<int, TurnOutcome>((turn, outcome) =>
-            {
-                lock (fx.Outcomes) fx.Outcomes.Add(outcome);
-                if (outcome is TurnOutcome.Spoke) owed.Landed(turn, turns[turn], null);
-                owed.Ended(line.MessageId, turns[turn], failed: outcome is TurnOutcome.Failed);
-            })
-            .Returns(Task.CompletedTask);
-        fx.ChatGroup.Setup(g => g.RecordSkippedTurnAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<string>()))
-            .Callback<Guid, string, int, double, string>((who, _, on, urge, reason) =>
-            {
-                owed.Urge(on, who, urge);
-                if (reason.StartsWith("reflex: " + PartyTown.World.Reflex.ReflexVerdict.Holding, StringComparison.Ordinal)) owed.Answered(on);
-                else owed.Ended(on, who);
-            })
-            .Returns(Task.CompletedTask);
-        var alice = MakePersona();
         var bobPersona = new Persona(bob, "Bob", "You are Bob.", bio: null);
 
         await Handle(fx, line);
         await fx.Pipeline.HandleAsync(bobPersona, Guid.NewGuid(), line, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
 
         Assert.Contains("\"passed\":true", Assert.IsType<TurnOutcome.Declined>(Assert.Single(fx.Outcomes)).Appraisal);
-        var present = new[] { new SelfView(PersonaId, PersonaName, DriverKind.LLM, null, null, 0.5, 0.5), new SelfView(bob, "Bob", DriverKind.LLM, null, null, 0.5, 0.5) };
-        var (lineId, who) = Assert.Single(owed.Due(_ => false, present));
-        await fx.Pipeline.AnswerAsync(who == bob ? bobPersona : alice, Guid.NewGuid(), line, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
-
-        Assert.Equal(line.MessageId, lineId);
-        Assert.Equal("Koffie om tien?", Assert.IsType<TurnOutcome.Spoke>(fx.Outcomes.Last()).Content);
-        Assert.DoesNotContain(Passing.Cue, Guidance(voiced.Last()));
+        Assert.Contains(Passing.Cue, Guidance(Assert.Single(voiced)));
+        fx.ChatGroup.Verify(g => g.RecordSkippedTurnAsync(PersonaId, PersonaName, line.MessageId, It.IsAny<double>(), "reflex: listen"), Times.Once);
     }
 
     [Fact]
