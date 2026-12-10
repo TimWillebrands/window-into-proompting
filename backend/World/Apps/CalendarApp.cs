@@ -89,8 +89,9 @@ public sealed class CalendarApp(IGrainFactory grains, IWorldLlm llm) : IWorldApp
 
     public async Task<(Gathering Gathering, ActOutcome Outcome)?> RsvpAsync(Guid partyId, Guid gatheringId, Guid personaId, bool going)
     {
-        var g = await grains.GetGrain<ICalendarGrain>(partyId).RsvpAsync(gatheringId, personaId, going);
+        var (g, reason) = await grains.GetGrain<ICalendarGrain>(partyId).RsvpAsync(gatheringId, personaId, going);
         if (g is null) return null;
+        if (reason is not null) return (g, new ActOutcome("rsvp", reason, null));
         var summary = going ? $"will come to \"{g.Title}\" {g.Where}" : $"won't make it to \"{g.Title}\" {g.Where}";
         return (g, new ActOutcome("rsvp", summary, null));
     }

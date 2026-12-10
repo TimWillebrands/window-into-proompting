@@ -456,6 +456,50 @@ public partial class WorldLifeTest : IClassFixture<WorldLifeTest.Fixture>
         }
     }
 
+    private static long NextSaturdayNine()
+    {
+        var now = DateTimeOffset.Now;
+        var days = ((int)DayOfWeek.Saturday - (int)now.DayOfWeek + 7) % 7;
+        var d = now.Date.AddDays(days == 0 && now.Hour >= 9 ? 7 : days).AddHours(9);
+        if (d <= now) d = d.AddDays(7);
+        return new DateTimeOffset(d, now.Offset).ToUnixTimeMilliseconds();
+    }
+
+    [Fact]
+    public async Task SweepSlot_SecondVolunteerRefusedFirstKept()
+    {
+        var (partyId, denise) = await _fx.CreateWorldAsync();
+        var calendar = _fx.GrainFactory.GetGrain<ICalendarGrain>(partyId);
+        var ines = Guid.NewGuid();
+        var shrine = Guid.NewGuid();
+        var startsAt = NextSaturdayNine();
+        await calendar.PlanAsync(denise, "Denise", "Saturday shrine sweep", shrine, "the shrine", startsAt);
+        var slot = (await calendar.GetGatheringsAsync()).Single(g => g.Title.Contains("sweep"));
+
+        var (first, firstReason) = await calendar.RsvpAsync(slot.Id, ines, true);
+        Assert.Null(firstReason);
+        Assert.Contains(ines, first!.AttendeeIds);
+
+        var other = Guid.NewGuid();
+        var (second, secondReason) = await calendar.RsvpAsync(slot.Id, other, true);
+        Assert.NotNull(secondReason);
+        Assert.Contains("already has its volunteer", secondReason);
+        Assert.DoesNotContain(other, second!.AttendeeIds);
+        Assert.Contains(ines, second.AttendeeIds);
+
+        await calendar.PlanAsync(denise, "Denise", "Saturday morning coffee", Guid.NewGuid(), "the Café", startsAt);
+        var coffee = (await calendar.GetGatheringsAsync()).Single(g => g.Title.Contains("coffee"));
+        var (ok, okReason) = await calendar.RsvpAsync(coffee.Id, other, true);
+        Assert.Null(okReason);
+        Assert.Contains(other, ok!.AttendeeIds);
+
+        await calendar.PlanAsync(denise, "Denise", "Shrine sweep sign-up", shrine, "the shrine", startsAt);
+        var dup = (await calendar.GetGatheringsAsync()).Last(g => g.Title.Contains("sweep"));
+        var (dupTry, dupReason) = await calendar.RsvpAsync(dup.Id, other, true);
+        Assert.NotNull(dupReason);
+        Assert.DoesNotContain(other, dupTry!.AttendeeIds);
+    }
+
     public sealed class Fixture : IAsyncLifetime
     {
         public TestCluster Cluster { get; private set; } = null!;

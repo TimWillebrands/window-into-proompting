@@ -50,14 +50,17 @@ public sealed class CalendarGrain(
         return true;
     }
 
-    public async Task<Gathering?> RsvpAsync(Guid gatheringId, Guid personaId, bool going)
+    public async Task<(Gathering? Gathering, string? Reason)> RsvpAsync(Guid gatheringId, Guid personaId, bool going)
     {
         var g = state.State.Gatherings.FirstOrDefault(x => x.Id == gatheringId);
-        if (g is null || g.Status != GatheringStatus.Planned) return null;
-        if (going && !g.AttendeeIds.Contains(personaId)) g.AttendeeIds.Add(personaId);
+        if (g is null || g.Status != GatheringStatus.Planned) return (null, null);
+        var joining = going && !g.AttendeeIds.Contains(personaId);
+        if (joining && VolunteerSlots.Full(state.State.Gatherings, g, personaId))
+            return (g, $"\"{g.Title}\" already has its volunteer for {VolunteerSlots.When(g)}");
+        if (joining) g.AttendeeIds.Add(personaId);
         if (!going) g.AttendeeIds.Remove(personaId);
         await SaveAsync(g);
-        return g;
+        return (g, null);
     }
 
     public async Task<List<Gathering>> StartDueAsync(long now)
@@ -87,7 +90,7 @@ public interface ICalendarGrain : IGrainWithGuidKey
 {
     [Alias("GetGatheringsAsync")] Task<List<Gathering>> GetGatheringsAsync();
     [Alias("PlanAsync")] Task<Gathering> PlanAsync(Guid hostId, string hostName, string title, Guid placeId, string placeName, long startsAt);
-    [Alias("RsvpAsync")] Task<Gathering?> RsvpAsync(Guid gatheringId, Guid personaId, bool going);
+    [Alias("RsvpAsync")] Task<(Gathering? Gathering, string? Reason)> RsvpAsync(Guid gatheringId, Guid personaId, bool going);
     [Alias("CancelAsync")] Task<bool> CancelAsync(Guid gatheringId);
     [Alias("StartDueAsync")] Task<List<Gathering>> StartDueAsync(long now);
 }
@@ -107,6 +110,36 @@ public enum GatheringStatus
     Over = 2,
     Missed = 3,
     Cancelled = 4,
+}
+
+public static class VolunteerSlots
+{
+    public static bool IsSlot(Gathering g)
+    {
+        var local = DateTimeOffset.FromUnixTimeMilliseconds(g.StartsAt).ToLocalTime();
+        return local.DayOfWeek == DayOfWeek.Saturday && local.Hour == 9 && local.Minute == 0
+            && g.Title.Contains("sweep", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool Full(List<Gathering> gatherings, Gathering slot, Guid personaId)
+    {
+        if (!IsSlot(slot)) return false;
+        var takenElsewhere = gatherings.Any(o => o.Id != slot.Id
+            && o.Status == GatheringStatus.Planned && IsSlot(o)
+            && (o.PlaceId, Day(o.StartsAt)) == (slot.PlaceId, Day(slot.StartsAt))
+            && o.AttendeeIds.Any(a => a != o.HostId && a != personaId));
+        var takenHere = slot.AttendeeIds.Any(a => a != slot.HostId && a != personaId);
+        return takenElsewhere || takenHere;
+    }
+
+    public static string When(Gathering g)
+    {
+        var local = DateTimeOffset.FromUnixTimeMilliseconds(g.StartsAt).ToLocalTime();
+        return $"Saturday {local:HH:mm}";
+    }
+
+    private static DateOnly Day(long startsAt)
+        => DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeMilliseconds(startsAt).ToLocalTime().Date);
 }
 
 public static class GatheringRules
