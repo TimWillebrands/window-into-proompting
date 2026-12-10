@@ -53,10 +53,10 @@ public sealed partial class PersonaSelfGrain(
         catch (Exception ex) { logger.LogDebug(ex, "Lived sheet warm-up failed for {Persona}", self.Name); }
     }
 
-    public async Task NoteSpokeAsync(double chattiness)
+    public async Task NoteSpokeAsync(double chattiness, double wear = 1)
     {
         var now = DateTimeOffset.Now;
-        state.State.Battery = SelfMath.Drain(SelfMath.Battery(state.State, now), chattiness);
+        state.State.Battery = SelfMath.Drain(SelfMath.Battery(state.State, now), chattiness, wear);
         state.State.BatteryAt = now.ToUnixTimeMilliseconds();
         await state.WriteStateAsync();
     }
@@ -666,8 +666,8 @@ public static partial class SelfMath
 
     public static double Shift(double valence, double better) => Math.Clamp(valence + (better - 0.5) * 0.8, -1, 1);
 
-    public static double Drain(double battery, double chattiness)
-        => Math.Clamp(battery - (0.04 + 0.06 * (1 - Math.Clamp(chattiness, 0, 1))), 0, 1);
+    public static double Drain(double battery, double chattiness, double wear = 1)
+        => Math.Clamp(battery - (0.04 + 0.06 * (1 - Math.Clamp(chattiness, 0, 1))) * Math.Clamp(wear, 0, 2), 0, 1);
 
     public static List<DayBeat> ParseBeats(string? raw)
         => (raw ?? string.Empty)
@@ -768,7 +768,7 @@ public static class SelfRender
 public interface IPersonaSelfGrain : IGrainWithStringKey
 {
     [Alias("GetPresenceAsync")] Task<string> GetPresenceAsync(bool withDay);
-    [Alias("NoteSpokeAsync")] Task NoteSpokeAsync(double chattiness);
+    [Alias("NoteSpokeAsync")] Task NoteSpokeAsync(double chattiness, double wear = 1);
     [Alias("SetMoodAsync")] Task SetMoodAsync(string mood);
     [Alias("RechargeAsync")] Task RechargeAsync(double amount);
     [Alias("GetStateAsync")] Task<SelfState> GetStateAsync();

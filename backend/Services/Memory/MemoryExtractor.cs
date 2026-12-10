@@ -181,6 +181,10 @@ The marked moment:
         }
     }
 
+    public static string RosterLine(RecollectionTarget t)
+        => $"- {t.Name} [{(t.IsSpeaker ? "SPEAKER" : "OBSERVER")}]"
+            + (string.IsNullOrWhiteSpace(t.Standpoint) ? string.Empty : $" (what gets to them: {t.Standpoint.Trim()})");
+
     public async Task<IReadOnlyDictionary<Guid, RecollectionDraft>> ExtractRecollectionsAsync(
         IReadOnlyList<RecollectionTarget> targets,
         ChatMessage sourceMessage,
@@ -197,8 +201,7 @@ The marked moment:
 
         var (endpoint, complexity) = await RouteExtractionAsync(cancellationToken);
 
-        var roster = string.Join("\n", targets.Select(t =>
-            $"- {t.Name} [{(t.IsSpeaker ? "SPEAKER" : "OBSERVER")}]"));
+        var roster = string.Join("\n", targets.Select(RosterLine));
 
         var system = $$"""
 You summarize what each named person would actually remember from one moment in a group chat — one short memory per person, from THAT person's point of view.
@@ -222,6 +225,8 @@ weight answers: how much would this moment stick for THAT person, a day later?
 - 0.4-0.6: notable — would resurface naturally when the topic comes up
 - 0.7-0.9: significant — they'd bring it up on their own
 - 1.0: flashbulb — unforgettable
+
+Some roster entries also say what gets to that person. Let it decide which part of the moment they keep and how heavily: the same moment sticks for one person as something done for them or to them, for another as what it meant for someone else, and for a third barely at all. Write the memory as what they noticed; never mention or paraphrase the note itself.
 
 Calibration: a friend announcing a major life change (quitting a career, moving away, a new venture, a birth) is 0.7-0.9 for everyone close to it — the listener too, not just the speaker. Plans made together (a meetup, a promise) are at least 0.4-0.6 for both sides. Weights should still differ between people: the same moment can be huge for one person and background noise for another.
 

@@ -17,11 +17,11 @@ _Avoid_: room (retired with D'Accord), chat-room, channel, thread.
 > Note: the backend code spells this `ChatGroup` (`ChatGroupGrain`, `ChatGroupEvent`, `chatGroupId` in API paths). Treat **Conversation** as the canonical name in new docs and issues; the code name stays.
 
 **Persona**:
-A character with a name, bio, system prompt, and behavioural dials (**Chattiness**, **Impulsivity**). Lives outside any Party — Personas are library entries that can join multiple Parties (eventually) and accumulate per-Party **Memories**. A Persona is a definition, not a membership.
+A character with a name, bio, system prompt, behavioural dials (**Chattiness**, **Impulsivity**) and a **Bent**. Lives outside any Party — Personas are library entries that can join multiple Parties (eventually) and accumulate per-Party **Memories**. A Persona is a definition, not a membership.
 _Avoid_: character, agent, bot, NPC, user.
 
 **Nature**:
-The half of a **Persona** that is who they are, wherever they go: Bio, system prompt, dials, **Intrinsic Stances**, **Intrinsic Skills**. Lives on the Persona and travels into every **Party**.
+The half of a **Persona** that is who they are, wherever they go: Bio, system prompt, dials, **Bent** and **Tack**, **Intrinsic Stances**, **Intrinsic Skills**. Lives on the Persona and travels into every **Party**.
 _Avoid_: personality, traits, sheet, template.
 
 **Nurture**:
@@ -89,6 +89,24 @@ A Persona's baseline urge to speak. Low = brooding, only chimes in when directly
 
 **Impulsivity** (0..1):
 How committed the Persona is to a reply once they've started forming one. Low = deliberative, easily interrupted by something new in the room. High = impulsive, barrels through their thought once committed.
+
+### What gets to them
+
+**Bent**:
+Which of six ways a **Persona** leans in what moves them: `Normie` (wants things easy and usual), `Empath` (takes on the mood of whoever they're with), `Psycho` (hard to move, after their own gain), `Schizo` (watches from a little way off, lifted by an odd idea), `Narcissist` (needs to be noticed), `Autist` (at ease when things are exact, takes people at their word). Part of their **Nature**: authored, or else read off their lived sheet by the World. The six names are the author's vocabulary, from the video essay the model comes from; they stay in code, the editor and the author tools, and no prompt that plays or weighs a Persona contains one. A Bent only ever reaches a model as a **Standpoint**. Humans and the **Narrator** have none. See [ADR 0075](docs/adr/0075-bent.md).
+_Avoid_: personality, type, class, archetype, alignment, diagnosis, trait.
+
+**Tack**:
+A second of the six that a **Persona** taught themselves on top of their **Bent**: a way of going at things that doesn't come by itself. Direction matters: an Autist with an Empath Tack works out how others are doing; an Empath with an Autist Tack feels it first and then makes a list. It is procedural knowing, so it reaches the voice the way know-how does, as one of their **Intrinsic Skills**, and what weighs for them reads it as a sentence of the **Standpoint**. Never the same as the Bent; most have none.
+_Avoid_: multiclass, spec, secondary type, subclass.
+
+**Standpoint**:
+One or two plain sentences on what gets to one **Persona**: what lifts them, what stings or wears on them, whose troubles reach them. Third person, in their own particulars, never naming a **Bent**. Written with the Bent off the lived sheet (a template sentence stands in until then, and whenever what came back names a type). It is a fact in the state of what weighs for them (the appraisal of a moment, **Reflex**, **Gravity**, **Initiative**) and a note per witness for **Capture**; the voice, the **Life** voicing and a mull never read it, since reading about themselves is how a character turns into a tick. With none known, everything weighs as it did.
+_Avoid_: profile, disposition, temperament (the generator brief's word), persona prompt.
+
+**Residue**:
+The one line of a moment that is still with a **Persona** afterwards. Asked of System One in the appraisal of the moment, with "nothing in particular" always on offer, and sampled, so with their **Standpoint** in the state the same talk leaves different people with different lines. It enters their **Mind** as an event ("Still with you from the Canteen: Bram saying …"), **Privy** to its room when the room is, and is the first thing offered to their next mull. After one, none for ninety minutes. It is how a **Bent** shapes what they think about without any thought being told who they are.
+_Avoid_: rumination, intrusive thought, highlight, takeaway.
 
 ### Response pipeline
 
@@ -205,7 +223,7 @@ Of a **Mind** entry: formed in a DM or room with a human in it, and shown only t
 _Avoid_: private flag, visibility, hidden.
 
 **Mulling**:
-The instance of **Relevance Realization** for a mind with nothing asked of it: on a rest turn of a **Life**, one free-text call continues the **Mind**. Spontaneous thought (Christoff et al. 2016): it drifts when nothing constrains it, is pulled by what weighs on them, and is damped by what it has already been over. Its chance is how long it's been, squared, times a share set by one noul in **Initiative**'s own call (something is weighing on them), and less when nothing new has reached them. It is offered a few things from their own life that could come up (the Preoccupation, an open thread, the standing **Upshot**, their own Happening; not a memory, since a **Recollection** doesn't say where it was formed) and may go elsewhere or come to nothing; what it was offered isn't offered again for hours. A mull that says what a recent one said isn't kept, and that one, one that came to nothing and one with nothing new since the last all double the wait. It picks no **Affordance**, makes no plan, and is not kept as a memory. **Taking stock** is the deliberate end of the same thing: that one looks at the way they've been going about things, a mull goes where it goes. See [ADR 0073](docs/adr/0073-one-mind.md).
+The instance of **Relevance Realization** for a mind with nothing asked of it: on a rest turn of a **Life**, one free-text call continues the **Mind**. Spontaneous thought (Christoff et al. 2016): it drifts when nothing constrains it, is pulled by what weighs on them, and is damped by what it has already been over. Its chance is how long it's been, squared, times a share set by one noul in **Initiative**'s own call (something is weighing on them), and less when nothing new has reached them. It is offered a few things from their own life that could come up (a **Residue** first, the Preoccupation, an open thread, the standing **Upshot**, their own Happening; not a memory, since a **Recollection** doesn't say where it was formed) and may go elsewhere or come to nothing; what it was offered isn't offered again for hours. A mull that says what a recent one said isn't kept, and that one, one that came to nothing and one with nothing new since the last all double the wait. It picks no **Affordance**, makes no plan, and is not kept as a memory. **Taking stock** is the deliberate end of the same thing: that one looks at the way they've been going about things, a mull goes where it goes. See [ADR 0073](docs/adr/0073-one-mind.md).
 _Avoid_: reflection, daydream mode, idle thought, rumination (that's the failure, not the process).
 
 **Aside**:
@@ -788,6 +806,7 @@ _Avoid_: dev-mode, test-mode, live-session.
 - A **Homework** comes from one **Session**, belongs to its **Client** and is held by its **Practitioner**.
 - A **Persona** has **Intrinsic Desires**; each **Participant** may add **Acquired Desires**.
 - A **Persona** has **Intrinsic Skills**; each **Participant** may learn **Acquired Skills** by doing.
+- A **Persona** has zero or one **Bent** and, with a Bent, zero or one **Tack**; the World holds one **Standpoint** per Persona with a Bent.
 - A **Piece** is made by one **Participant** at one **Studio**.
 - A closed **Place** has zero or more **Key** holders; a **Key** is given by a host and held by one **Participant**.
 - A workplace **Place** has one **Door**, its staff (from **Occupations**) and an access list; a workplace has no **Keys**.

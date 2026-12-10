@@ -9,7 +9,7 @@ public sealed record EventExtraction(
     IReadOnlyList<ConceptTag> Concepts,
     IReadOnlyList<Guid> ParticipantIds);
 
-public sealed record RecollectionTarget(Guid PersonaId, string Name, bool IsSpeaker);
+public sealed record RecollectionTarget(Guid PersonaId, string Name, bool IsSpeaker, string? Standpoint = null);
 
 public sealed record RecollectionDraft(string Snippet, double Weight);
 

@@ -1,0 +1,268 @@
+@layer ui {
+    .ui-axis-pad {
+        --ui-axis-pad-lit: var(--ui-select);
+        position: relative;
+        flex: none;
+        box-sizing: border-box;
+        inline-size: var(--ui-axis-pad-width);
+        block-size: var(--ui-axis-pad-field);
+        color: var(--ui-text);
+        font-family: var(--ui-font-ui);
+        font-size: var(--ui-text-chrome);
+        line-height: var(--ui-leading-chrome);
+        user-select: none;
+    }
+
+    .ui-axis-pad-field {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        box-sizing: border-box;
+        inline-size: var(--ui-axis-pad-field);
+        border: 1px solid var(--ui-field-edge);
+        border-radius: var(--ui-radius-control);
+        background:
+            linear-gradient(var(--ui-face-edge), var(--ui-face-edge)) center /
+            1px 100% no-repeat,
+            linear-gradient(var(--ui-face-edge), var(--ui-face-edge)) center /
+            100% 1px no-repeat,
+            var(--ui-field);
+        box-shadow: inset 1px 1px 2px
+            color-mix(in oklab, var(--ui-face-edge) 45%, transparent);
+    }
+
+    .ui-axis-pad-cap {
+        position: absolute;
+        padding: 0 var(--ui-space-1);
+        background: var(--ui-field);
+        color: var(--ui-text-muted);
+        white-space: nowrap;
+    }
+
+    .ui-axis-pad-cap[data-edge="top"] {
+        inset-block-start: var(--ui-space-2);
+        inset-inline-start: calc(var(--ui-axis-pad-field) / 2);
+        translate: -50% 0;
+    }
+
+    .ui-axis-pad-cap[data-edge="bottom"] {
+        inset-block-end: var(--ui-space-2);
+        inset-inline-start: calc(var(--ui-axis-pad-field) / 2);
+        translate: -50% 0;
+    }
+
+    .ui-axis-pad-cap[data-edge="left"] {
+        inset-block-start: 50%;
+        inset-inline-start: var(--ui-space-2);
+        translate: 0 -50%;
+    }
+
+    .ui-axis-pad-cap[data-edge="right"] {
+        inset-block-start: 50%;
+        inset-inline-start: calc(var(--ui-axis-pad-field) - var(--ui-space-2));
+        translate: -100% -50%;
+    }
+
+    .ui-axis-pad-cap[data-edge^="rail"] {
+        inset-inline-start: var(--ui-axis-pad-rail-x);
+        translate: -50% 0;
+    }
+
+    .ui-axis-pad-cap[data-edge="rail-top"] {
+        inset-block-start: var(--ui-space-1);
+    }
+
+    .ui-axis-pad-cap[data-edge="rail-bottom"] {
+        inset-block-end: var(--ui-space-1);
+    }
+
+    .ui-axis-pad-strip {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: var(--ui-axis-pad-strip-x);
+        box-sizing: border-box;
+        inline-size: var(--ui-axis-pad-rail);
+        border: 1px solid var(--ui-field-edge);
+        border-radius: var(--ui-radius-control);
+        background:
+            linear-gradient(var(--ui-face-edge), var(--ui-face-edge)) center /
+            1px 100% no-repeat,
+            linear-gradient(var(--ui-face-edge), var(--ui-face-edge)) center /
+            13px 1px no-repeat,
+            var(--ui-field);
+        box-shadow: inset 1px 1px 2px
+            color-mix(in oklab, var(--ui-face-edge) 45%, transparent);
+    }
+
+    .ui-axis-pad-level {
+        position: absolute;
+        inset-inline-start: calc(var(--ui-axis-pad-rail-x) - 4px);
+        inline-size: 8px;
+        border-radius: 1px;
+        background: linear-gradient(
+            90deg,
+            oklch(from var(--ui-tone-neutral) calc(l + 0.18) c h) 0%,
+            var(--ui-tone-neutral) 100%
+        );
+        transition:
+            top var(--ui-dur-move) var(--ui-ease-out),
+            height var(--ui-dur-move) var(--ui-ease-out);
+    }
+
+    .ui-axis-pad-link {
+        position: absolute;
+        inset: 0;
+        overflow: visible;
+        pointer-events: none;
+    }
+
+    .ui-axis-pad-link line {
+        stroke: var(--ui-axis-pad-lit);
+        stroke-width: 2;
+        stroke-linecap: round;
+    }
+
+    .ui-axis-pad-link polygon {
+        fill: var(--ui-axis-pad-lit);
+    }
+
+    .ui-axis-pad-mark {
+        position: absolute;
+        inline-size: 15px;
+        block-size: 15px;
+        translate: -50% -50%;
+        filter: drop-shadow(0 0 1px var(--ui-field))
+            drop-shadow(0 0 1px var(--ui-field));
+        background:
+            linear-gradient(var(--ui-text), var(--ui-text)) center / 1px 100%
+            no-repeat,
+            linear-gradient(var(--ui-text), var(--ui-text)) center / 100% 1px
+            no-repeat;
+        pointer-events: none;
+        transition:
+            left var(--ui-dur-move) var(--ui-ease-spring),
+            top var(--ui-dur-move) var(--ui-ease-spring);
+    }
+
+    .ui-axis-pad-mark[data-on="rail"] {
+        inline-size: 17px;
+        block-size: 1px;
+        background: var(--ui-text);
+    }
+
+    .ui-axis-pad-point {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1px;
+        box-sizing: border-box;
+        min-inline-size: 24px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        translate: -50% 0;
+        cursor: default;
+    }
+
+    .ui-axis-pad-point::before {
+        content: "";
+        position: absolute;
+        inset: -3px -2px;
+    }
+
+    .ui-axis-pad-lamp {
+        display: grid;
+        place-items: center;
+        box-sizing: border-box;
+        inline-size: 18px;
+        block-size: 18px;
+        border: 1px solid var(--ui-control-edge);
+        border-radius: 50%;
+        background: var(--ui-control);
+        box-shadow: var(--ui-shadow-control);
+        color: var(--ui-text);
+        font-weight: bold;
+        line-height: 1;
+        transition: box-shadow var(--ui-dur-quick) var(--ui-ease-out);
+    }
+
+    .ui-axis-pad-name {
+        padding: 0 var(--ui-space-1);
+        border-radius: var(--ui-radius-control);
+        background: var(--ui-field);
+        white-space: nowrap;
+    }
+
+    .ui-axis-pad-point:enabled:is(:hover, [data-ui-preview~="hover"])
+        .ui-axis-pad-lamp {
+        box-shadow:
+            0 0 0 2px var(--ui-control-hot),
+            var(--ui-shadow-control);
+    }
+
+    .ui-axis-pad-point:enabled:is(:active, [data-ui-preview~="active"])
+        .ui-axis-pad-lamp {
+        background: var(--ui-control-active);
+    }
+
+    .ui-axis-pad-point[data-order="1"] .ui-axis-pad-lamp {
+        border-color: oklch(from var(--ui-axis-pad-lit) calc(l - 0.15) c h);
+        background: radial-gradient(
+            circle at 35% 30%,
+            oklch(from var(--ui-axis-pad-lit) calc(l + 0.12) c h) 0%,
+            var(--ui-axis-pad-lit) 65%,
+            oklch(from var(--ui-axis-pad-lit) calc(l - 0.08) c h) 100%
+        );
+        color: var(--ui-select-text);
+    }
+
+    .ui-axis-pad-point[data-order="2"] .ui-axis-pad-lamp {
+        border: 2px solid var(--ui-axis-pad-lit);
+        background: var(--ui-content);
+    }
+
+    .ui-axis-pad-point[data-order="1"] .ui-axis-pad-lamp::after {
+        content: "1";
+    }
+
+    .ui-axis-pad-point[data-order="2"] .ui-axis-pad-lamp::after {
+        content: "2";
+    }
+
+    .ui-axis-pad-said {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .ui-axis-pad-point[data-order] .ui-axis-pad-name {
+        font-weight: bold;
+    }
+
+    .ui-axis-pad-point:focus-visible,
+    .ui-axis-pad-point[data-ui-preview~="focus"] {
+        outline: 2px solid var(--ui-focus);
+        outline-offset: 2px;
+        border-radius: var(--ui-radius-control);
+    }
+
+    .ui-axis-pad-point:disabled {
+        color: var(--ui-text-disabled);
+    }
+
+    .ui-axis-pad-point:disabled .ui-axis-pad-lamp {
+        filter: grayscale(1);
+        opacity: 0.6;
+    }
+
+    .ui-axis-pad[data-disabled] :is(.ui-axis-pad-link, .ui-axis-pad-mark) {
+        opacity: 0.4;
+    }
+}

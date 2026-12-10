@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using PartyTown.Grains.Generation;
+using PartyTown.Model;
 
 namespace PartyTown.World.Self;
 
@@ -14,6 +15,7 @@ public sealed class LivedSheetGrain(
 {
     private static readonly TimeSpan Retry = TimeSpan.FromMinutes(30);
     private DateTimeOffset _lastAttempt = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastBentAttempt = DateTimeOffset.MinValue;
 
     public async Task<string?> EnsureAsync(string name, string source)
     {
@@ -27,6 +29,62 @@ public sealed class LivedSheetGrain(
         _lastAttempt = DateTimeOffset.UtcNow;
         _ = DistillAsync(name, source, hash);
         return null;
+    }
+
+    public Task<BentRead?> EnsureBentAsync(string name, string source, Bent bent, Bent tack)
+    {
+        var id = this.GetPrimaryKey();
+        var hash = Bents.Hash(source, bent, tack);
+        if (state.State.BentHash == hash && state.State.Standpoint is { Length: > 0 } kept)
+        {
+            var read = new BentRead(state.State.Bent, state.State.Tack, kept, bent != Bent.Unset, Distilled: true);
+            Bents.Remember(id, hash, read);
+            return Task.FromResult<BentRead?>(read);
+        }
+        BentRead? meanwhile = null;
+        if (bent != Bent.Unset)
+        {
+            meanwhile = new BentRead(bent, tack, BentRules.Standpoint(name, bent, tack), Authored: true);
+            Bents.Remember(id, hash, meanwhile);
+        }
+        else if (state.State.Standpoint is { Length: > 0 } earlier && state.State.Bent != Bent.Unset)
+        {
+            meanwhile = new BentRead(state.State.Bent, state.State.Tack, earlier, Authored: false);
+            Bents.Remember(id, hash, meanwhile);
+        }
+        if (DateTimeOffset.UtcNow - _lastBentAttempt < Retry) return Task.FromResult(meanwhile);
+        _lastBentAttempt = DateTimeOffset.UtcNow;
+        _ = DistillBentAsync(name, source, hash, bent, tack);
+        return Task.FromResult(meanwhile);
+    }
+
+    public Task<BentRead?> GetBentAsync()
+        => Task.FromResult(state.State.Standpoint is { Length: > 0 } kept && state.State.Bent != Bent.Unset
+            ? new BentRead(state.State.Bent, state.State.Tack, kept, state.State.BentAuthored, Distilled: true)
+            : null);
+
+    private async Task DistillBentAsync(string name, string source, string hash, Bent bent, Bent tack)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        try
+        {
+            var json = await llm.For(this.GetPrimaryKey()).CompleteJsonAsync(JobComplexity.General, BentPrompts.Distill(bent, tack),
+                $"Name: {name}\n\nWho they are:\n{source}", cts.Token, 0.4, ["bent", "tack", "standpoint"]);
+            if (BentPrompts.Read(json, name, bent, tack) is not { } read) return;
+            state.State.BentHash = hash;
+            state.State.Bent = read.Bent;
+            state.State.Tack = read.Tack;
+            state.State.Standpoint = read.Standpoint;
+            state.State.BentAuthored = read.Authored;
+            await state.WriteStateAsync();
+            Bents.Remember(this.GetPrimaryKey(), hash, read);
+            logger.LogInformation("Bent for {Name}: {Bent}{Tack}{Authored}: {Standpoint}", name, read.Bent,
+                read.Tack == Bent.Unset ? string.Empty : $" > {read.Tack}", read.Authored ? " (authored)" : " (read off the sheet)", read.Standpoint);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Bent distillation failed for {Name}", name);
+        }
     }
 
     private async Task DistillAsync(string name, string source, string hash)
@@ -129,11 +187,18 @@ public static class LivedSheets
     public static async Task<string?> WarmAsync(IGrainFactory grains, Model.CastMember who)
     {
         if (string.IsNullOrWhiteSpace(who.SystemPrompt)) return null;
-        return Lived(who.Id, who.SystemPrompt) ?? await grains.GetGrain<ILivedSheetGrain>(who.Id).EnsureAsync(who.Name, who.SystemPrompt);
+        var lived = Lived(who.Id, who.SystemPrompt) ?? await grains.GetGrain<ILivedSheetGrain>(who.Id).EnsureAsync(who.Name, who.SystemPrompt);
+        await Bents.WarmAsync(grains, who, lived);
+        return lived;
     }
 
     public static async Task<string?> SourceAsync(IGrainFactory grains, Model.CastMember who)
-        => string.IsNullOrWhiteSpace(who.SystemPrompt) ? who.Bio is { Length: > 0 } bio ? bio : null : await WarmAsync(grains, who);
+    {
+        if (!string.IsNullOrWhiteSpace(who.SystemPrompt)) return await WarmAsync(grains, who);
+        var bio = who.Bio is { Length: > 0 } text ? text : null;
+        await Bents.WarmAsync(grains, who, bio);
+        return bio;
+    }
 
     public static string? For(Guid personaId, string? source)
         => string.IsNullOrWhiteSpace(source) ? source
@@ -145,6 +210,8 @@ public static class LivedSheets
 public interface ILivedSheetGrain : IGrainWithGuidKey
 {
     [Alias("EnsureAsync")] Task<string?> EnsureAsync(string name, string source);
+    [Alias("EnsureBentAsync")] Task<BentRead?> EnsureBentAsync(string name, string source, Bent bent, Bent tack);
+    [Alias("GetBentAsync")] Task<BentRead?> GetBentAsync();
 }
 
 [GenerateSerializer, Alias("PartyTown.World.Self.LivedSheetState")]
@@ -152,4 +219,9 @@ public sealed class LivedSheetState
 {
     [Id(0)] public string? SourceHash { get; set; }
     [Id(1)] public string? Text { get; set; }
+    [Id(2)] public string? BentHash { get; set; }
+    [Id(3)] public Bent Bent { get; set; }
+    [Id(4)] public Bent Tack { get; set; }
+    [Id(5)] public string? Standpoint { get; set; }
+    [Id(6)] public bool BentAuthored { get; set; }
 }

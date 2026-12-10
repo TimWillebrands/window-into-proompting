@@ -44,7 +44,9 @@ public sealed class PersonaGrain(
             Bio = persona.Bio,
             Chattiness = Math.Clamp(persona.Chattiness, 0, 1),
             Impulsivity = Math.Clamp(persona.Impulsivity, 0, 1),
-            Aura = Persona.CleanAura(persona.Aura)
+            Aura = Persona.CleanAura(persona.Aura),
+            Bent = persona.Bent,
+            Tack = persona.Tack == persona.Bent ? Bent.Unset : persona.Tack
         });
 
     public async Task SetAura(string? aura)

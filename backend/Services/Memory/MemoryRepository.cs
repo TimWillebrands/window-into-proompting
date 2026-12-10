@@ -48,7 +48,8 @@ public sealed class MemoryRepository(
 
         var recollectionTargets = presentParticipants
             .Where(p => p.Driver != DriverKind.User)
-            .Select(p => new RecollectionTarget(p.Id, p.Name, IsSpeaker: p.Id == sourceMessage.SenderId))
+            .Select(p => new RecollectionTarget(p.Id, p.Name, IsSpeaker: p.Id == sourceMessage.SenderId,
+                p.Driver == DriverKind.LLM ? World.Self.Bents.Standpoint(p.Id) : null))
             .ToList();
         var draftByPersona = await extractor.ExtractRecollectionsAsync(
             recollectionTargets, sourceMessage, sourceAuthor, recentContext, ResolveName, ct);

@@ -110,7 +110,9 @@ public sealed class SkillsGrain(
         var intrinsic = GrainFactory.GetGrain<IIntrinsicSkillsGrain>(participantId);
         var who = (await GrainFactory.GetGrain<IPartyGrain>(partyId).GetCastAsync()).FirstOrDefault(c => c.Id == participantId);
         if (who is { DefaultDriver: DriverKind.LLM } && await Self.LivedSheets.SourceAsync(GrainFactory, who) is { Length: > 0 } sheet)
-            await intrinsic.EnsureAsync(who.Name, sheet);
+            await intrinsic.EnsureAsync(who.Name, Self.Bents.Of(who) is { Tack: not Bent.Unset } read && Self.BentRules.LearnedNote(who.Name, read.Tack) is { } learned
+                ? $"{sheet}\n\n{learned}"
+                : sheet);
         return Views(await intrinsic.GetAsync());
     }
 
