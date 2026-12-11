@@ -239,6 +239,18 @@ public class CduScreenTest
     }
 
     [Fact]
+    public void ShiftFacts_ReopenedForHavingStoredNothing_SaysSoPlainly()
+    {
+        var reopened = Said(Denise, CduRules.NotStored, turn: "r");
+        reopened.At = 170;
+        reopened.Commits = 0;
+
+        var facts = CduScreen.ShiftFacts(new[] { reopened }, Shop.Id, Denise, 100, 200)!;
+
+        Assert.Contains("(marked done with nothing behind it: not stored)", facts);
+    }
+
+    [Fact]
     public void Look_ReadsCommitsAndThePr()
     {
         var seen = CduScreen.Look(Up(1, new CduPr(3, "u", "fix: thing 1", "OPEN", "h", "passing")));

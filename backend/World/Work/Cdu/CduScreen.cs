@@ -86,6 +86,7 @@ You choose the mind you wake it with, and its allowance has to last the day for 
                 CduRules.Parked => $"{said} (its allowance was spent: it never heard this)",
                 CduRules.Queued => $"{said} (no answer yet)",
                 CduRules.Failed => $"{said} (it fell silent)",
+                CduRules.NotStored => $"{said} (marked done with nothing behind it: not stored)",
                 _ => $"{said} It said: {WorldStream.Clip(e.Reply ?? "nothing", ShiftReply)}{(e.Commits > 0 ? " (and it built something: it waits on the trunk)" : string.Empty)}",
             };
         }).ToList();
@@ -240,6 +241,7 @@ You choose the mind you wake it with, and its allowance has to last the day for 
         {
             CduRules.Queued => $"{said} (no answer yet)",
             CduRules.Failed => $"{said} (it fell silent)",
+            CduRules.NotStored => $"{said} (marked done with nothing behind it: not stored)",
             _ => $"{said}\n  It said, which is only what it says: {WorldStream.Clip(e.Reply ?? "nothing", e.SpeakerId == self ? OwnReplyShown : ReplyShown)}",
         };
     }

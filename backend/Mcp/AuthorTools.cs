@@ -9,6 +9,7 @@ using PartyTown.Model;
 using PartyTown.Services.Auth;
 using PartyTown.World;
 using PartyTown.World.Mind;
+using PartyTown.World.Desk;
 using PartyTown.World.Relations;
 
 namespace PartyTown.Mcp;
@@ -145,6 +146,67 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
         if (!await grains.GetGrain<IRelationsGrain>(World).ForgetAsync(relationId)) throw new McpException("No Relation by that id.");
         return "Struck; it never was.";
     });
+
+    [McpServerTool(Name = "read_desk", ReadOnly = true), Description("Admins: the checklists on the shared desk, exactly as stored: each Form with its entries, what each one stands at, when it's due, and every change it has had with its timestamp. Nothing is marked done without that history.")]
+    public Task<string> ReadDeskAsync() => DeskGuard(async () =>
+    {
+        var state = await grains.GetGrain<IDeskGrain>(World).GetAsync();
+        if (state.Forms.Count == 0) return "Nothing on the desk: no checklist has been written to it.";
+        var now = DateTimeOffset.Now;
+        return string.Join("\n\n", state.Forms.Select(f =>
+        {
+            var head = $"\"{f.Name}\" (opened {MindRules.At(f.At, now)}), statuses {string.Join(" / ", f.Statuses)}";
+            var entries = f.Items.Select(i =>
+            {
+                var due = i.Due is { } d ? $", due {MindRules.At(d, now)}" : string.Empty;
+                var changes = i.History.Select(c => c.What switch
+                {
+                    DeskRules.Added => $"      {MindRules.At(c.At, now)} added as {c.To}",
+                    DeskRules.StatusChanged => $"      {MindRules.At(c.At, now)} status {c.From} → {c.To}",
+                    _ => $"      {MindRules.At(c.At, now)} text: {WorldStream.Clip(c.From ?? "", 60)} → {WorldStream.Clip(c.To ?? "", 60)}",
+                });
+                return string.Join("\n", new[] { $"  [{i.Status}] {i.Text}{due}" }.Concat(changes));
+            });
+            return string.Join("\n", new[] { head }.Concat(entries));
+        }));
+    });
+
+    [McpServerTool(Name = "add_desk_item"), Description("Admins: put a new entry on a checklist on the shared desk (Form name from read_desk). Status defaults to the Form's first; dueAt is a unix-ms timestamp for when it's for.")]
+    public Task<string> AddDeskItemAsync(ClaimsPrincipal user,
+        [Description("The Form's name, exactly as read_desk has it.")] string formName,
+        [Description("What the entry says.")] string text,
+        [Description("One of the Form's statuses; default its first.")] string? status = null,
+        [Description("Due time as a unix-ms timestamp; default none.")] long? dueAt = null) => DeskGuard(async () =>
+    {
+        RequireAdmin(user);
+        var grain = grains.GetGrain<IDeskGrain>(World);
+        var form = DeskRules.FindByName(await grain.GetAsync(), formName)
+            ?? throw new McpException($"No \"{formName}\" is on the desk.");
+        var item = await grain.AddAsync(form.Id, text, status, dueAt, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        return $"On \"{form.Name}\": [{item.Status}] {item.Text}";
+    });
+
+    [McpServerTool(Name = "set_desk_status"), Description("Admins: move an entry on a checklist to another of its Form's statuses. What it stood at before stays in its history, with this moment stamped on it.")]
+    public Task<string> SetDeskStatusAsync(ClaimsPrincipal user,
+        [Description("The Form's name, exactly as read_desk has it.")] string formName,
+        [Description("The entry's id, from read_desk.")] Guid itemId,
+        [Description("One of the Form's statuses.")] string status) => DeskGuard(async () =>
+    {
+        RequireAdmin(user);
+        var grain = grains.GetGrain<IDeskGrain>(World);
+        var form = DeskRules.FindByName(await grain.GetAsync(), formName)
+            ?? throw new McpException($"No \"{formName}\" is on the desk.");
+        var item = await grain.SetAsync(form.Id, itemId, status, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        if (item is null) throw new McpException("No such entry on that Form.");
+        var changes = item.History.Count - 1;
+        return $"[{item.Status}] {item.Text} — {changes} change{(changes == 1 ? "" : "s")} on record, newest {MindRules.At(item.History.Last().At, DateTimeOffset.Now)}.";
+    });
+
+    private static async Task<T> DeskGuard<T>(Func<Task<T>> run)
+    {
+        try { return await run(); }
+        catch (ArgumentException e) { throw new McpException(e.Message); }
+    }
 
     public static string MindText(MindRead mind, DateTimeOffset now)
     {
