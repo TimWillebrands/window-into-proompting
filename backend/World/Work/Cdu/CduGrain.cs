@@ -75,6 +75,7 @@ public static class CduRules
     public const string Parked = "parked";
     public const string Done = "done";
     public const string Failed = "failed";
+    public const string NotStored = "not-stored";
     public const int Kept = 50;
     private const int ToldMax = 1200;
 
@@ -194,6 +195,15 @@ public sealed class CduGrain(
         return edge;
     }
 
+    public async Task<bool> ReopenAsync(string turnId)
+    {
+        if (state.State.Exchanges.FirstOrDefault(e => string.Equals(e.TurnId, turnId, StringComparison.OrdinalIgnoreCase)) is not { } e
+            || e.Status != CduRules.Done) return false;
+        (e.Status, e.Reply, e.Commits, e.DoneAt) = (CduRules.NotStored, null, 0, null);
+        await state.WriteStateAsync();
+        return true;
+    }
+
     private Task PublishAsync(object payload)
         => this.GetStreamProvider(PartyStreamIds.Provider).PublishWorldAsync(this.GetPrimaryKey(), CduScreen.AppId, payload);
 }
@@ -207,4 +217,5 @@ public interface ICduGrain : IGrainWithGuidKey
     [Alias("SawAsync")] Task SawAsync(List<CduLine> lines);
     [Alias("CatchUpAsync")] Task CatchUpAsync(long lines, long news);
     [Alias("ShiftAsync")] Task<CduShift> ShiftAsync(bool onShift);
+    [Alias("ReopenAsync")] Task<bool> ReopenAsync(string turnId);
 }
