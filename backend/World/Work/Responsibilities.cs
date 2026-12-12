@@ -27,6 +27,9 @@ public static class ResponsibilityRules
             yield return new Owed($"{nameOf(guest.ParticipantId)} is over at your place; you're the host.", now.ToUnixTimeMilliseconds(), guest.ParticipantId);
     }
 
+    public static bool AtHome(PlacesSnapshot places, Guid self)
+        => places.Places.HomeOf(self) is { } home && places.Bodies.FirstOrDefault(b => b.ParticipantId == self) is { IsWalking: false } me && me.PlaceId == home.Id;
+
     public static string Render(string? work, IEnumerable<Owed> owed)
     {
         var lines = new List<string>();
@@ -65,6 +68,7 @@ public sealed class Responsibilities(IGrainFactory grains, ILogger<Responsibilit
     public async Task<string> RenderAsync(Guid partyId, Guid personaId, DateTimeOffset now)
     {
         var work = string.Empty;
+        string? here = null;
         var owed = new List<Owed>();
         try
         {
@@ -76,13 +80,16 @@ public sealed class Responsibilities(IGrainFactory grains, ILogger<Responsibilit
             {
                 if (snapshot.Places.FirstOrDefault(p => p.Id == (occupation.PlaceId ?? occupation.LocaleId)) is { } workplace) WorkRules.Sync(occupation, workplace);
                 var at = snapshot.Bodies.FirstOrDefault(b => b.ParticipantId == personaId) is { IsWalking: false } me ? me.PlaceId : (Guid?)null;
-                work = Shifts.Line(occupation, job.Today, now.ToLocalTime(), at is { } place && place == (occupation.PlaceId ?? occupation.LocaleId)) ?? string.Empty;
+                var atWork = at is { } place && place == (occupation.PlaceId ?? occupation.LocaleId);
+                work = Shifts.Line(occupation, job.Today, now.ToLocalTime(), atWork) ?? string.Empty;
+                if (atWork) here = Self.PromiseRules.AtWork;
             }
+            here ??= ResponsibilityRules.AtHome(snapshot, personaId) ? Self.PromiseRules.AtHome : null;
             owed.AddRange(ResponsibilityRules.FromGuests(snapshot, personaId, NameOf, now));
             owed.AddRange(ResponsibilityRules.FromGatherings(await grains.GetGrain<ICalendarGrain>(partyId).GetGatheringsAsync(), personaId, now));
             var practice = grains.GetGrain<Practices.ISessionsGrain>(partyId);
             owed.AddRange(Practices.PracticeRules.Owed(await practice.GetSessionsAsync(), await practice.GetHomeworkAsync(), personaId, NameOf, now, job.Job?.Practice?.Approach));
-            owed.AddRange(Self.PromiseRules.Owed((await grains.GetGrain<Desires.IDesiresGrain>(WorldKeys.Life(partyId, personaId)).GetAsync()).Acquired, NameOf, now.ToLocalTime()));
+            owed.AddRange(Self.PromiseRules.Owed((await grains.GetGrain<Desires.IDesiresGrain>(WorldKeys.Life(partyId, personaId)).GetAsync()).Acquired, NameOf, now.ToLocalTime(), here));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

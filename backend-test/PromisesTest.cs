@@ -87,6 +87,97 @@ public class PromisesTest
     }
 
     [Fact]
+    public void SayingSomethingNewToTheSamePerson_KeepsTheLatestWordsToo()
+    {
+        var open = new List<Desire> { Justins() };
+
+        PromiseRules.Restate(open, PromiseRules.Make(Pieter, false, "Ik stel die vraag aan de CDU zodra ik aan het bureau zit.", "Vraag het hem.", PromiseRules.Soon, Sat.AddHours(1)),
+            Sat.AddHours(1));
+
+        var d = Assert.Single(open);
+        Assert.StartsWith("\"I'll write properly tomorrow.\"", d.Text);
+        Assert.Contains("aan het bureau", d.Later);
+        Assert.Contains("aan het bureau", PromiseRules.Words(d));
+        Assert.Contains("aan het bureau", PromiseRules.Latest(d));
+        Assert.Contains("aan het bureau", Assert.Single(PromiseRules.Owed(open, _ => "Pieter", Sat.AddHours(2))).Text);
+        Assert.Contains("aan het bureau", DesireRules.Toward("Reply to Pieter", d));
+    }
+
+    [Fact]
+    public void SayingTheSameAgain_AddsNoLaterWords()
+    {
+        var open = new List<Desire> { Justins() };
+
+        PromiseRules.Restate(open, Justins(at: Sat.AddHours(1)), Sat.AddHours(1));
+
+        Assert.Null(Assert.Single(open).Later);
+    }
+
+    [Fact]
+    public void APromiseForWork_IsKeptWhereTheWorldShowsIt_NeverSettledOffStage()
+    {
+        var d = PromiseRules.Make(Pieter, false, "I'll ask the CDU at my desk.", null, PromiseRules.Soon, Sat, at: PromiseRules.AtWork);
+        var later = Sat.AddHours(5).ToUnixTimeMilliseconds();
+
+        Assert.Equal(PromiseRules.AtWork, d.At);
+        Assert.Null(d.SettlesAt);
+        Assert.False(PromiseRules.OffStageDue(d, later));
+        Assert.True(PromiseRules.OffStageDue(Justins(), later));
+    }
+
+    [Fact]
+    public void ComingOver_HasNoPlaceToDoItAt()
+    {
+        Assert.Null(PromiseRules.Make(Pieter, true, "on my way", null, PromiseRules.Soon, Sat, at: PromiseRules.AtWork).At);
+        Assert.Null(PromiseRules.Make(Pieter, false, "I'll send it", null, PromiseRules.Soon, Sat, at: PromiseRules.Anywhere).At);
+    }
+
+    [Fact]
+    public void SayingWhereLater_GivesTheOpenOneItsPlace()
+    {
+        var open = new List<Desire> { Justins() };
+
+        PromiseRules.Restate(open, PromiseRules.Make(Pieter, false, "Ik doe het morgen op kantoor.", null, PromiseRules.Soon, Sat.AddHours(1), at: PromiseRules.AtWork), Sat.AddHours(1));
+
+        var d = Assert.Single(open);
+        Assert.Equal(PromiseRules.AtWork, d.At);
+        Assert.Null(d.SettlesAt);
+    }
+
+    [Fact]
+    public void Owed_APromiseForWork_SaysSo_AndLeadsOnceTheyreThere()
+    {
+        var d = PromiseRules.Make(Pieter, false, "I'll ask the CDU at my desk.", null, PromiseRules.Soon, Sat, at: PromiseRules.AtWork);
+
+        var away = Assert.Single(PromiseRules.Owed(new[] { d }, _ => "Pieter", Sat.AddHours(1)));
+        var there = Assert.Single(PromiseRules.Owed(new[] { d }, _ => "Pieter", Sat.AddHours(1), PromiseRules.AtWork));
+
+        Assert.Contains("for when you're at work", away.Text);
+        Assert.Contains("you said you'd do it at work, and you're there now", there.Text);
+        Assert.True(there.DueAt < away.DueAt);
+    }
+
+    [Fact]
+    public void AtTheDesk_ThePromiseMadeForTheDesk_IsInWhatYouOwe_PastOlderOnes()
+    {
+        var thursday = new DateTimeOffset(2026, 12, 10, 19, 41, 0, TimeSpan.Zero);
+        var medevortius = Guid.NewGuid();
+        var desires = Enumerable.Range(0, 5)
+            .Select(i => PromiseRules.Make(Guid.NewGuid(), false, $"I'll get back to you {i}", null, PromiseRules.Soon, thursday.AddHours(-6 + i)))
+            .ToList();
+        desires.Add(PromiseRules.Make(medevortius, false, "Wat bedoel je precies met geschreven?", null, PromiseRules.Soon, thursday, answer: true));
+        PromiseRules.Restate(desires, PromiseRules.Make(medevortius, false, "Goed, ik stel die vraag aan de CDU zodra ik aan het bureau zit.", null, PromiseRules.Soon,
+            thursday.AddMinutes(77), answer: true, at: PromiseRules.AtWork), thursday.AddMinutes(77));
+        var friday = new DateTimeOffset(2026, 12, 11, 10, 0, 0, TimeSpan.Zero);
+
+        string Owe(string? here) => PartyTown.World.Work.ResponsibilityRules.Render("Your shift at The Works runs until 17:00.",
+            PromiseRules.Owed(desires, id => id == medevortius ? "Medevortius" : "Pieter", friday, here));
+
+        Assert.Contains("aan het bureau", Owe(PromiseRules.AtWork));
+        Assert.DoesNotContain("aan het bureau", Owe(null));
+    }
+
+    [Fact]
     public void ComingOver_AndDoingSomething_AreSeparatePromises()
     {
         Assert.False(PromiseRules.Restate(new List<Desire> { Justins() }, Justins(coming: true), Sat));
@@ -220,6 +311,7 @@ public class PromisesTest
         Assert.Equal(7, day.Options.Count);
         Assert.Equal("Thursday 12 November", day.Options["2026-11-12"]);
         Assert.Contains("where", questions.Keys);
+        Assert.Equal(new[] { PromiseRules.AtWork, PromiseRules.AtHome, PromiseRules.Anywhere }, Assert.IsType<ChoiceQuestion>(questions["at"]).Options.Keys);
         Assert.Equal(new[] { PromiseRules.Come, PromiseRules.Answer, PromiseRules.Do }, Assert.IsType<ChoiceQuestion>(questions["kind"]).Options.Keys);
     }
 

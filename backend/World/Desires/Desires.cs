@@ -22,6 +22,8 @@ public sealed class Desire
     [Id(14)] public int Again { get; set; }
     [Id(15)] public long? SettlesAt { get; set; }
     [Id(16)] public bool Answer { get; set; }
+    [Id(17)] public string? Later { get; set; }
+    [Id(18)] public string? At { get; set; }
 }
 
 [GenerateSerializer]
@@ -117,7 +119,7 @@ public static class DesireRules
     public static string Toward(string label, Desire? about) => about switch
     {
         null => label,
-        { Source: DesireSource.Promise } => $"{label} (you said you would: {WorldStream.Clip(about.Text, 80)})",
+        { Source: DesireSource.Promise } => $"{label} (you said you would: {WorldStream.Clip(Self.PromiseRules.Latest(about), 80)})",
         _ => $"{label} (toward what you want: {WorldStream.Clip(about.Text, 80)})",
     };
 

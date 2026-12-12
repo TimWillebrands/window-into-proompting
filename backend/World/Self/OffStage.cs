@@ -69,7 +69,7 @@ public static class OffStageRules
     public static string Said(string promiser, string holder, Desire promise)
     {
         var again = promise.Again switch { 0 => string.Empty, 1 => " They said it again once since.", _ => $" They said it again {promise.Again} times since." };
-        return $"{promiser} told {holder} {promise.Text}.{again}";
+        return $"{promiser} told {holder} {PromiseRules.Words(promise)}.{again}";
     }
 
     public static string Done(string promiser)

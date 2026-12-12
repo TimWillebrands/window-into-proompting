@@ -24,6 +24,9 @@ public static class PromiseRules
     public const string TheirHome = "speaker";
     public const string OtherHome = "other";
     public const string Elsewhere = "elsewhere";
+    public const string AtWork = "work";
+    public const string AtHome = "home";
+    public const string Anywhere = "anywhere";
 
     public static readonly TimeSpan SoonLasts = TimeSpan.FromHours(24);
     public static readonly TimeSpan TomorrowLasts = TimeSpan.FromHours(36);
@@ -34,14 +37,24 @@ public static class PromiseRules
     public static readonly TimeSpan TomorrowSettles = TimeSpan.FromHours(14);
     public static readonly TimeSpan SetDaySettles = TimeSpan.FromDays(2);
 
-    public static Desire Make(Guid holder, bool coming, string said, string? asked, string when, DateTimeOffset now, bool answer = false)
+    public static Desire Make(Guid holder, bool coming, string said, string? asked, string when, DateTimeOffset now, bool answer = false, string? at = null)
     {
         var ms = now.ToUnixTimeMilliseconds();
         var text = asked is null ? $"\"{WorldStream.Clip(said, 140)}\"" : $"\"{WorldStream.Clip(said, 140)}\", answering \"{WorldStream.Clip(asked, 100)}\"";
-        var d = new Desire { Kind = DesireKind.Being, Source = DesireSource.Promise, Text = text, TargetId = holder, Coming = coming, Answer = answer && !coming, Since = ms, TouchedAt = ms };
+        var d = new Desire
+        {
+            Kind = DesireKind.Being, Source = DesireSource.Promise, Text = text, TargetId = holder, Coming = coming, Answer = answer && !coming, Since = ms, TouchedAt = ms,
+            At = coming ? null : At(at),
+        };
         Schedule(d, when, now);
         return d;
     }
+
+    public static string? At(string? at) => at is AtWork or AtHome ? at : null;
+
+    public static string Words(Desire d) => d.Later is { } later ? $"{d.Text}, and later {later}" : d.Text;
+
+    public static string Latest(Desire d) => d.Later ?? d.Text;
 
     private static void Schedule(Desire d, string when, DateTimeOffset now)
     {
@@ -65,7 +78,7 @@ public static class PromiseRules
                 d.SettlesAt = ms + (long)SoonSettles.TotalMilliseconds;
                 break;
         }
-        if (d.Coming || d.Answer) d.SettlesAt = null;
+        if (d.Coming || d.Answer || d.At is not null) d.SettlesAt = null;
     }
 
     public static readonly TimeSpan GetBackSoonest = TimeSpan.FromMinutes(20);
@@ -85,7 +98,7 @@ public static class PromiseRules
         => new DateTimeOffset(day.AddHours(GetBackMorning + GetBackMorningSpread * u), now.Offset).ToUnixTimeMilliseconds();
 
     public static long? SettlesAt(Desire d)
-        => d.Coming || d.Answer ? null : d.SettlesAt ?? (d.DueAt is { } due ? due + (long)SoonSettles.TotalMilliseconds : null);
+        => d.Coming || d.Answer || d.At is not null ? null : d.SettlesAt ?? (d.DueAt is { } due ? due + (long)SoonSettles.TotalMilliseconds : null);
 
     public static bool OffStageDue(Desire d, long now)
         => DesireRules.IsPromise(d) && d.Status == DesireStatus.Active && d.TargetId is not null && !DesireRules.Lapsed(d, now)
@@ -100,6 +113,9 @@ public static class PromiseRules
         if (incoming.TargetId is not { } holder || Open(desires, holder, incoming.Coming, incoming.Answer, now.ToUnixTimeMilliseconds()) is not { } same) return false;
         same.Again++;
         same.TouchedAt = now.ToUnixTimeMilliseconds();
+        if (incoming.Text != same.Text) same.Later = incoming.Text;
+        if (incoming.At is { } at) same.At = at;
+        if (same.At is not null) same.SettlesAt = null;
         return true;
     }
 
@@ -149,11 +165,17 @@ public static class PromiseRules
             {
                 [TheirHome] = $"at {speaker}'s home", [OtherHome] = $"at {other}'s home", [Elsewhere] = "somewhere else, or not said",
             }),
+            ["at"] = new ChoiceQuestion($"If it's something {speaker} will do themselves, where did they say they'd do it?", new Dictionary<string, string?>
+            {
+                [AtWork] = "at work: at their desk, on their next shift, at the office",
+                [AtHome] = "at home, once they're back",
+                [Anywhere] = "anywhere, or not said",
+            }),
         };
         for (var i = 0; i < open.Count; i++)
         {
-            questions[$"kept{i}"] = new NoulQuestion($"In their last message, {speaker} actually does what they earlier told {other} they would ({WorldStream.Clip(open[i].Text, 180)}).");
-            questions[$"off{i}"] = new NoulQuestion($"In their last message, {speaker} plainly tells {other} they won't do what they earlier said they would ({WorldStream.Clip(open[i].Text, 180)}).");
+            questions[$"kept{i}"] = new NoulQuestion($"In their last message, {speaker} actually does what they earlier told {other} they would ({WorldStream.Clip(Words(open[i]), 240)}).");
+            questions[$"off{i}"] = new NoulQuestion($"In their last message, {speaker} plainly tells {other} they won't do what they earlier said they would ({WorldStream.Clip(Words(open[i]), 240)}).");
         }
         return questions;
     }
@@ -186,19 +208,31 @@ public static class PromiseRules
 
     public static string Title(string guest, string host) => $"{guest.Split(' ')[0]} over at {host.Split(' ')[0]}'s";
 
-    public static IEnumerable<Work.Owed> Owed(IEnumerable<Desire> desires, Func<Guid, string> nameOf, DateTimeOffset now)
+    public static IEnumerable<Work.Owed> Owed(IEnumerable<Desire> desires, Func<Guid, string> nameOf, DateTimeOffset now, string? here = null)
     {
         var ms = now.ToUnixTimeMilliseconds();
         foreach (var d in desires.Where(d => DesireRules.IsPromise(d) && d.Status == DesireStatus.Active && !DesireRules.Lapsed(d, ms) && d.TargetId is not null))
-            yield return new Work.Owed($"You told {nameOf(d.TargetId!.Value)} {d.Text}, {WorldStream.Ago(d.Since, now)}{When(d, ms)}{Again(d)}; not done yet.",
-                d.DueAt ?? d.Until ?? ms, d.TargetId);
+        {
+            var cued = d.At is not null && d.At == here;
+            yield return new Work.Owed($"You told {nameOf(d.TargetId!.Value)} {Words(d)}, {WorldStream.Ago(d.Since, now)}{When(d, ms)}{Again(d)}{Where(d, cued)}; not done yet.",
+                cued ? 0 : d.DueAt ?? d.Until ?? ms, d.TargetId);
+        }
     }
+
+    private static string Where(Desire d, bool cued) => (d.At, cued) switch
+    {
+        (null, _) => string.Empty,
+        (_, true) => $"; you said you'd do it {Place(d.At)}, and you're there now",
+        _ => $"; for when you're {Place(d.At)}",
+    };
+
+    private static string Place(string? at) => at == AtWork ? "at work" : "at home";
 
     public static IEnumerable<string> Heard(IEnumerable<Desire> theirs, Guid holder, string first, DateTimeOffset now)
     {
         var ms = now.ToUnixTimeMilliseconds();
         return theirs.Where(d => DesireRules.IsPromise(d) && d.Status == DesireStatus.Active && d.TargetId == holder && !DesireRules.Lapsed(d, ms))
-            .Select(d => $"{first} told you {d.Text} {WorldStream.Ago(d.Since, now)}{Again(d)}");
+            .Select(d => $"{first} told you {Words(d)} {WorldStream.Ago(d.Since, now)}{Again(d)}");
     }
 
     private static string When(Desire d, long now)

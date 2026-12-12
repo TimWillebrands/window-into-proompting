@@ -97,7 +97,8 @@ public sealed class FollowThrough(ISystemOneJudge judge, IGrainFactory grains, I
             {
                 var asked = recent.LastOrDefault(m => m.SenderId == other)?.Content;
                 var answer = direct && PromiseRules.Top(answers, "kind", PromiseRules.Do) == PromiseRules.Answer;
-                var made = PromiseRules.Make(other, come, said, asked, when, local, answer);
+                var at = PromiseRules.TopShare(answers, "at", PromiseRules.Anywhere) is { Share: >= PromiseRules.Sure } cue ? cue.Key : null;
+                var made = PromiseRules.Make(other, come, said, asked, when, local, answer, at);
                 var held = await desires.AddAsync(made);
                 var day = PromiseRules.Day(PromiseRules.TopShare(answers, "day", string.Empty));
                 if (held.Id != made.Id)

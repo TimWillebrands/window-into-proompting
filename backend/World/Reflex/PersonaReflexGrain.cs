@@ -389,7 +389,7 @@ public sealed class PersonaReflexGrain(
             self = Name(Keys.Persona);
             var transcript = string.Join("\n", since.Select(m => $"{Name(m.SenderId)}: {WorldStream.Clip(m.Content, 240)}"));
             using var cts = new CancellationTokenSource(ReflexMath.StillOwedBudget);
-            var answers = await judge.For(Keys.Persona).AskAsync(transcript, StillOwed.Ask(self, i.FromName, owed.Text), cts.Token);
+            var answers = await judge.For(Keys.Persona).AskAsync(transcript, StillOwed.Ask(self, i.FromName, Self.PromiseRules.Words(owed)), cts.Token);
             if (StillOwed.Settled(answers) is not { } status) return true;
             await desires.MarkAsync(promise, status);
             logger.LogInformation("Reflex {Persona}: {From} isn't owed it any more ({Status}); not getting back", self, i.FromName, status);
