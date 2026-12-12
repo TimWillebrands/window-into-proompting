@@ -94,6 +94,24 @@ public static class Homes
 
     public static Place? HomeOf(this IEnumerable<Place> places, Guid who) => places.FirstOrDefault(p => p.LivesIn(who));
 
+    public static string? About(IEnumerable<Place> places, IEnumerable<Body> bodies, Guid who)
+    {
+        if (places.HomeOf(who) is not { } home) return null;
+        var known = bodies.ToList();
+        string NameOf(Guid id) => known.FirstOrDefault(b => b.ParticipantId == id)?.Name is { Length: > 0 } name ? name : "someone";
+        var living = home.Living().ToList();
+        var others = living.Where(id => id != who).Select(NameOf).ToList();
+        var what = home.Description.Trim().TrimEnd('.', ' ');
+        var lines = new List<string> { Sentence(what.Length == 0 ? home.Name : $"{home.Name}, {what}") };
+        if (home.OwnerId is { } owner && owner != who && living.Contains(owner)) lines.Add($"It is {NameOf(owner)}'s place; they moved in.");
+        lines.Add(others.Count == 0
+            ? "They live there alone; nobody else lives there."
+            : $"They live there with {(others.Count == 1 ? others[0] : $"{string.Join(", ", others.SkipLast(1))} and {others[^1]}")}; nobody else lives there.");
+        return string.Join(" ", lines);
+    }
+
+    private static string Sentence(string text) => text.EndsWith('…') ? text : $"{text}.";
+
     public static void NoteDoorstep(this Place place, Guid who, long now)
     {
         var moments = place.Doorsteps.TryGetValue(who, out var known) ? known : place.Doorsteps[who] = new List<long>();

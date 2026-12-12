@@ -444,9 +444,11 @@ public sealed class WorldClockGrain(
 
             var sheet = await Self.LivedSheets.SourceAsync(GrainFactory, who) ?? $"{who.SystemPrompt}\n{who.Bio}";
             var day = await self.GetStateAsync();
+            var home = Places.Homes.About(snapshot.Places, snapshot.Bodies, id);
+            var others = Self.OwnHappenings.Others(state.State.Activities, id, nowMs);
             var json = await llm.For(id).CompleteJsonAsync(Grains.Generation.JobComplexity.General,
                 Self.OwnHappenings.Brief(who.Name, Self.OwnHappenings.Kinds[kind]),
-                Self.OwnHappenings.Material(who.Name, sheet, day, DateTimeOffset.Now, forced ? Self.Bio.Lately(day) : null),
+                Self.OwnHappenings.Material(who.Name, sheet, day, DateTimeOffset.Now, forced ? Self.Bio.Lately(day) : null, home, others),
                 CancellationToken.None, 1.0, ["happening", "summary"]);
             if (Self.OwnHappenings.Clean(json?["happening"]?.ToString(), 300) is not { } text) return;
             var summary = Self.OwnHappenings.Clean(json?["summary"]?.ToString(), 160) ?? text;

@@ -83,6 +83,7 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
   - speech: `backend/World/Self/VoiceWear.cs`, `UtteranceRhythm.cs` (length drawn from the other's line, its odds shifted by Gravity, `Gravity.cs`, ADR 0070), `SpeechCleanup.cs`
   - room: `ConversationThermostat.cs`
   - mind: `Mulling.Same`, `Mulling.WindowAfter`, `MindState.Offered`, `Residue.Refractory`
+  - offscreen life: `OwnHappenings.KindMemory`, `OwnHappenings.Others` (the cast's recent own Happenings in the narrator's material, as expected by now); their Home goes in as a fact (`Homes.About`)
 - **State**:
   - `SelfMath` in `backend/World/Self/PersonaSelfGrain.cs` (battery, valence, availability, threads)
   - `Bio` in `backend/World/Self/Reserves.cs` (fed, rested, Distress); what a Place gives back in `backend/World/Places/Sustenance.cs`
