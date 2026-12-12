@@ -94,6 +94,8 @@ public static class Homes
 
     public static Place? HomeOf(this IEnumerable<Place> places, Guid who) => places.FirstOrDefault(p => p.LivesIn(who));
 
+    public const string Placeholder = "a small apartment";
+
     public static string? About(IEnumerable<Place> places, IEnumerable<Body> bodies, Guid who)
     {
         if (places.HomeOf(who) is not { } home) return null;
@@ -101,7 +103,7 @@ public static class Homes
         string NameOf(Guid id) => known.FirstOrDefault(b => b.ParticipantId == id)?.Name is { Length: > 0 } name ? name : "someone";
         var living = home.Living().ToList();
         var others = living.Where(id => id != who).Select(NameOf).ToList();
-        var what = home.Description.Trim().TrimEnd('.', ' ');
+        var what = home.Description == Placeholder ? string.Empty : home.Description.Trim().TrimEnd('.', ' ');
         var lines = new List<string> { Sentence(what.Length == 0 ? home.Name : $"{home.Name}, {what}") };
         if (home.OwnerId is { } owner && owner != who && living.Contains(owner)) lines.Add($"It is {NameOf(owner)}'s place; they moved in.");
         lines.Add(others.Count == 0
@@ -342,7 +344,7 @@ public static class PlaceSeeds
         Scene = "home",
         DistrictId = Districts.Centre,
         OwnerId = ownerId,
-        Description = "a small apartment",
+        Description = Homes.Placeholder,
         Purpose = HomePurpose,
         Spots = new List<Spot>
         {

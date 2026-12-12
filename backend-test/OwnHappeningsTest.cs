@@ -91,4 +91,15 @@ public class OwnHappeningsTest
         Assert.EndsWith("It is Justin Ruysch's place; they moved in. They live there with Justin Ruysch and Ada de Boer; nobody else lives there.", Homes.About(places, Bodies(), Ids.Mara));
         Assert.Null(Homes.About(places, Bodies(), Guid.NewGuid()));
     }
+
+    [Fact]
+    public void AnUndesignedHome_SaysOnlyWhoLivesThere_SoTheSheetStillDescribesIt()
+    {
+        var home = PlaceSeeds.Home(Ids.Justin, "Justin Ruysch");
+
+        var about = Homes.About(new List<Place> { home }, Bodies(), Ids.Justin);
+
+        Assert.DoesNotContain(Homes.Placeholder, about);
+        Assert.Equal($"{home.Name}. They live there alone; nobody else lives there.", about);
+    }
 }
