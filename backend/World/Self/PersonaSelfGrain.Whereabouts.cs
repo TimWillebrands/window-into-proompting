@@ -6,7 +6,7 @@ namespace PartyTown.World.Self;
 
 public sealed partial class PersonaSelfGrain
 {
-    private const string WhereaboutsSpec = "one line per stretch of the day spent away from home, \"HH:MM-HH:MM | place | district\" (e.g. \"09:00-17:30 | the office in Zuid | Zuid\"). Reuse a name from \"Places you go\" when it's the same place; otherwise a plain, specific name. Leave out time at home and errands under an hour.";
+    public const string WhereaboutsSpec = "one line per stretch of the day spent away from home, \"HH:MM-HH:MM | place | district\" (e.g. \"09:00-17:30 | the office in Zuid | Zuid\"). Reuse a name from the places you go when it's the same place; otherwise a plain, specific name. Leave out time at home and errands under an hour.";
 
     public Task<List<Whereabout>> GetWhereaboutsAsync()
         => Task.FromResult(state.State.DayKey == DateTimeOffset.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
@@ -18,10 +18,9 @@ public sealed partial class PersonaSelfGrain
         try
         {
             var places = GrainFactory.GetGrain<Places.IPlacesGrain>(partyId);
-            var known = await places.GetKnownPlacesAsync(personaId);
+            var known = await places.GetDayPlacesAsync(personaId);
             var districts = await places.GetDistrictNamesAsync();
-            return (known.Count == 0 ? string.Empty : $"\nPlaces you go: {string.Join("; ", known)}")
-                + $"\nParts of town (reuse these names for the district): {string.Join(", ", districts)}";
+            return SelfMath.PlacesYouGo(known, districts);
         }
         catch (Exception ex)
         {
@@ -108,6 +107,19 @@ public static partial class SelfMath
     private static partial Regex WhereaboutLine();
 
     private static readonly HashSet<string> AtHome = new(StringComparer.OrdinalIgnoreCase) { "home", "at home", "my place", "my flat", "my apartment" };
+
+    public static string PlacesYouGo(Places.DayPlaces known, IReadOnlyList<string> districts)
+        => (string.IsNullOrWhiteSpace(known.Home) ? string.Empty : $"\nTheir home (anything about it has to fit this): {known.Home}")
+            + (known.OnScreen.Count == 0 ? string.Empty : $"\nPlaces you go in this World (whoever is there is seen there): {string.Join("; ", known.OnScreen)}")
+            + (known.OffScreen.Count == 0 ? string.Empty : $"\nOther places you go: {string.Join("; ", known.OffScreen)}")
+            + $"\nParts of town (reuse these names for the district): {string.Join(", ", districts)}";
+
+    public static string People(IEnumerable<Model.CastMember> cast, Guid self)
+    {
+        var names = cast.Where(c => c.Id != self && c.DefaultDriver != Model.DriverKind.System && !string.IsNullOrWhiteSpace(c.Name))
+            .Select(c => c.Name.Trim()).Distinct().ToList();
+        return names.Count == 0 ? string.Empty : $"\nPeople in this World: {string.Join("; ", names)}";
+    }
 
     public static List<Whereabout> ParseWhereabouts(string? raw)
         => (raw ?? string.Empty)

@@ -370,7 +370,7 @@ A **Player** gets theirs from the desktop's notification service: DMs waiting, r
 _Avoid_: alert, ping, event.
 
 **Lived self**:
-What a Persona brings into every prompt besides their sheet. It covers today's ordinary offscreen **Day** (timed mundane beats, mood, energy, one practical preoccupation), their **Social battery** (drained by talking, recharged by sleep and by time: at full rate alone, slower in company; [ADR 0063](docs/adr/0063-solitude-recharges.md)), their **Reserves**, the words that have **gone stale** in the world or in their own mouth, their **Ties** (how well they know each person present, and when they last talked), and the Conversation's **thermostat** (a System One read of whether the talk has been heavy and circling too long). The sheet is background, not a script. See [ADR 0021](docs/adr/0021-lived-self.md).
+What a Persona brings into every prompt besides their sheet. It covers today's ordinary offscreen **Day** (timed mundane beats, mood, energy, one practical preoccupation), their **Social battery** (drained by talking, recharged by sleep and by time: at full rate alone, slower in company; [ADR 0063](docs/adr/0063-solitude-recharges.md)), their **Reserves**, the words that have **gone stale** in the world or in their own mouth, their **Ties** (how well they know each person present, and when they last talked), and the Conversation's **thermostat** (a System One read of whether the talk has been heavy and circling too long). The sheet is background, not a script. The Day is written with their **Home** (what it is, who lives there), the **Places** the World shows and the people in the World, and never puts a person or an event where the World would have to show it, nor has anyone in the World do or decide anything. See [ADR 0021](docs/adr/0021-lived-self.md).
 _Avoid_: persona state, stats, needs.
 
 **Reserve**:
@@ -471,7 +471,7 @@ A placed object with state (a plant that dries, cups that pile up, a jukebox tha
 _Avoid_: item, object, prop.
 
 **Situation**:
-The one-line, Body-derived "Where you are" in every prompt that speaks as a Participant. The Body wins for *where*; the off-screen day is the life around it, and where they disagree the day went differently. It says how the place feels (**Arena fit**), what your own Home is, and for half an hour where you came over from.
+The one-line, Body-derived "Where you are" in every prompt that speaks as a Participant. The Body wins for *where*, and for *who* and *what* is there: whoever it doesn't show isn't there, and what the day has happening there didn't happen. The off-screen day is the life around it, its beats marked as the plan they woke up with, and where they disagree the day went differently. It says how the place feels (**Arena fit**), what your own Home is, and for half an hour where you came over from.
 _Avoid_: context, location string, environment.
 
 **Sustenance**:

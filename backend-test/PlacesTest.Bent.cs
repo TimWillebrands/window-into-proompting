@@ -75,7 +75,7 @@ public partial class PlacesTest
         Assert.Contains(Residue.Key(pieter), judge.Asked[0].Keys);
 
         var stayed = Assert.Single((await BentMindOf(partyId, denise)).Entries, e => e.Kind == MindKinds.Stayed);
-        Assert.Equal("Still with you from your chat with " + dm.Name + ": Pieter saying \"that talk you gave was the best of the night\"", stayed.Text);
+        Assert.Equal("Still with you from your chat with Pieter: Pieter saying \"that talk you gave was the best of the night\"", stayed.Text);
         Assert.Null(stayed.Privy);
         Assert.DoesNotContain((await BentMindOf(partyId, pieter)).Entries, e => e.Kind == MindKinds.Stayed);
         Assert.Contains(Mulling.Offers(null, await BentMindOf(partyId, denise), DateTimeOffset.UtcNow), o => o.Key.StartsWith("stayed:"));

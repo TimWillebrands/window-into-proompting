@@ -263,9 +263,9 @@ public sealed partial class PersonaSelfGrain(
         }
     }
 
-    private const string OpenersSpec = "3 lines, one per line: small things from their own life they might bring up in conversation today (a show or game, a work gripe, a funny or annoying thing from the last few days, an opinion on something ordinary, a question they'd ask others). Concrete, light, not about feelings. Only things that already happened before today or are ongoing, never something from later today.";
+    public const string OpenersSpec = "3 lines, one per line: small things from their own life they might bring up in conversation today (a show or game, a work gripe, a funny or annoying thing from the last few days, an opinion on something ordinary, a question they'd ask others). Concrete, light, not about feelings. Only things that already happened before today or are ongoing, never something from later today.";
 
-    private const string ThreadsSpec = "2-4 lines, one per line: what's ongoing in their life across days (a project, a worry, a plan, an errand they keep putting off, something they look forward to). Life-sized and concrete, not themes. Carry over the ongoing ones you're given that fit who they are, unless today settles them; write a settled one as \"done: …\". One marked as dragging on gets done today or quietly dropped.";
+    public const string ThreadsSpec = "2-4 lines, one per line: what's ongoing in their life across days (a project, a worry, a plan, an errand they keep putting off, something they look forward to). Life-sized and concrete, not themes. Carry over the ongoing ones you're given that fit who they are, unless today settles them; write a settled one as \"done: …\". One marked as dragging on gets done today or quietly dropped. Each is their own side of it (what they do, wait on or keep putting off), never what someone else did or decided.";
 
     private async Task EnsureThreadsAsync(Guid partyId, Guid personaId, string key)
     {
@@ -390,41 +390,22 @@ public sealed partial class PersonaSelfGrain(
         if (now.ToUnixTimeMilliseconds() - state.State.DayAttemptAt < DayRetry.TotalMilliseconds) return;
         state.State.DayAttemptAt = now.ToUnixTimeMilliseconds();
 
-        var self = (await GrainFactory.GetGrain<IPartyGrain>(partyId).GetCastAsync()).FirstOrDefault(c => c.Id == personaId);
+        var cast = await GrainFactory.GetGrain<IPartyGrain>(partyId).GetCastAsync();
+        var self = cast.FirstOrDefault(c => c.Id == personaId);
         if (self is null) return;
 
         var sheetKey = SelfMath.SheetKey(self.SystemPrompt, self.Bio);
         var rewritten = state.State.DayKey is not null && state.State.SheetKey is not null && state.State.SheetKey != sheetKey;
         var newDay = state.State.DayKey != key;
-        var dayState = SelfMath.DayState(state.State, now, personaId, rewritten, await PlacesYouGoAsync(partyId, personaId),
+        var dayState = SelfMath.DayState(state.State, now, personaId, rewritten,
+            await PlacesYouGoAsync(partyId, personaId) + SelfMath.People(cast, personaId),
             await WantsAsync(partyId, personaId), await FixedTodayAsync(partyId, personaId, now), await AtWorkAsync(partyId, personaId));
 
         using var cts = new CancellationTokenSource(DayBudget);
         try
         {
             var json = await llm.For(personaId).CompleteJsonAsync(JobComplexity.General,
-                $"""
-                {WorldLlm.Identity(self)}
-
-                Write {self.Name}'s ordinary day today, the offscreen life they live away from their computer.
-                Real days are mostly mundane: work tasks and their friction, commuting, errands, meals, chores, weather,
-                the body (sleep, aches, hunger), a call or message from family or an old friend, something they're
-                watching or reading, one small annoyance and one small good thing (see Small things today).
-                No epiphanies, no symbolism, no metaphors, nothing poetic. Plain, specific, a little boring.
-                Keep their job, home and circumstances consistent with who they are. Don't mention any online chat or its people.
-                If a "Fixed today" is given, it happens: put it in the beats at those times.
-                If "At work" is given, that is where their job stands: their work beats and work threads come from it.
-                Output ONLY JSON with string fields:
-                - mood: 2-4 plain words for how they woke up feeling
-                - energy: low, medium or high
-                - preoccupation: one plain sentence, a practical thing from their own life nagging at them today
-                - beats: 7-10 lines "HH:MM what happens", chronological from waking to bed, one per line
-                - openers: {OpenersSpec}
-                - threads: {ThreadsSpec}
-                - whereabouts: {WhereaboutsSpec}
-                Let today's beats move at least one ongoing thread a little.
-                If they want something lasting, one ordinary beat may edge toward it (a call, an errand, an hour on it); no breakthroughs.
-                """,
+                SelfMath.DayPrompt(WorldLlm.Identity(self), self.Name),
                 dayState,
                 cts.Token, 0.9, ["mood", "energy", "preoccupation", "beats", "openers", "threads", "whereabouts"]);
             var beats = SelfMath.ParseBeats(json?["beats"]?.ToString());
@@ -582,6 +563,43 @@ public static partial class SelfMath
     public static string SheetKey(string? sheet, string? bio)
         => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{sheet}\n\0{bio}")))[..16];
 
+    public static string DayPrompt(string identity, string name) => $"""
+{DayBrief(identity, name)}
+{DayAsk}
+""";
+
+    public static readonly string DayAsk = $"""
+Output ONLY JSON with string fields:
+- mood: 2-4 plain words for how they woke up feeling
+- energy: low, medium or high
+- preoccupation: one plain sentence, a practical thing from their own life nagging at them today
+- beats: 7-10 lines "HH:MM what happens", chronological from waking to bed, one per line
+- openers: {PersonaSelfGrain.OpenersSpec}
+- threads: {PersonaSelfGrain.ThreadsSpec}
+- whereabouts: {PersonaSelfGrain.WhereaboutsSpec}
+Let today's beats move at least one ongoing thread a little.
+If they want something lasting, one ordinary beat may edge toward it (a call, an errand, an hour on it); no breakthroughs.
+""";
+
+    public static string DayBrief(string identity, string name)
+    {
+        var first = BentRules.First(name);
+        return $"""
+{identity}
+
+Write {name}'s ordinary day today, the offscreen life they live away from their computer.
+Real days are mostly mundane: work tasks and their friction, commuting, errands, meals, chores, weather,
+the body (sleep, aches, hunger), a call or message from family or an old friend, something they're
+watching or reading, one small annoyance and one small good thing (see Small things today).
+No epiphanies, no symbolism, no metaphors, nothing poetic. Plain, specific, a little boring.
+Keep their job, home and circumstances consistent with who they are. Their home is as "Their home" says: nobody lives or stays there that it doesn't name.
+Their home and the "Places you go in this World" are seen: whoever is there shows there. A beat in one of them is what {first} does there, or something that reaches them from elsewhere (a call, a message, a letter, news). Nobody comes by, knocks or joins them there, and nothing happens there that others would see.
+Don't mention any online chat. The "People in this World" live their own lives where it can be seen: none of them is in a beat, and nothing today says what one of them did, said, sent, asked or decided. What {first} means to do about one of them, or keeps putting off, is theirs to have.
+If a "Fixed today" is given, it happens: put it in the beats at those times.
+If "At work" is given, that is where their job stands: their work beats and work threads come from it. Nobody it names, the One included, does or decides anything today beyond what it says, and no ticket, issue or PR number appears that it doesn't give.
+""";
+    }
+
     public static string DayState(SelfState before, DateTimeOffset now, Guid personaId, bool rewritten, string placesYouGo, string wants, string fixedToday, string atWork)
     {
         var carried = CarriedThreads(before.Threads, before.ThreadAges);
@@ -706,15 +724,16 @@ public static class SelfRender
             var current = past.LastOrDefault();
             var earlier = past.SkipLast(1).TakeLast(3).ToList();
             var next = day.Beats.FirstOrDefault(b => b.Minute > minute);
+            var seen = !string.IsNullOrWhiteSpace(situation);
             lines.Insert(0, $"It's {now.ToString("dddd HH:mm", CultureInfo.InvariantCulture)}.");
             lines.Add(current is null ? "You're not really up yet."
-                : string.IsNullOrWhiteSpace(situation) ? $"Off-screen right now: {current.Text}" : $"What your day had for now: {current.Text}");
+                : seen ? $"{Planned.Now} {current.Text}" : $"Off-screen right now: {current.Text}");
             if (current?.Availability is { } free && free < 0.6)
                 lines.Add(free < 0.35
                     ? "You're tied up with that. You'd only half follow the conversation, and keep it to a line."
                     : "You're half-busy. Replies come in between other things.");
-            if (earlier.Count > 0) lines.Add($"Earlier today: {string.Join("; ", earlier.Select(Beat))}");
-            if (next is not null) lines.Add($"Coming up: {Beat(next)}");
+            if (earlier.Count > 0) lines.Add($"{(seen ? Planned.Earlier : "Earlier today:")} {string.Join("; ", earlier.Select(Beat))}");
+            if (next is not null) lines.Add($"{(seen ? Planned.Next : "Coming up:")} {Beat(next)}");
             var body = Bio.Now(day, now);
             if (!string.IsNullOrWhiteSpace(day.Mood)) lines.Add($"Mood: {day.Mood}. Energy: {Bio.Energy(day.Energy, body)}.");
             lines.AddRange(Bio.Lines(body, now));
@@ -740,12 +759,22 @@ public static class SelfRender
             : $"# Right now\n{string.Join("\n", lines)}\n" + (day is { Beats.Count: > 0 }
                 ? "This is your life outside this conversation. Let it color you (what you'd mention, why you're short or distracted), but don't announce it or recite it."
                   + (hungry ? " Your body is true too: a meal the day lists that you haven't eaten hasn't happened." : string.Empty)
-                  + (string.IsNullOrWhiteSpace(situation) ? "\n" : " Where you are is the 'Where you are' line; the day is what's going on in your life around it."
-                      + " Where they disagree (the day puts you elsewhere, or with someone the 'Where you are' line doesn't), 'Where you are' is true and the day went differently.\n")
+                  + (string.IsNullOrWhiteSpace(situation) ? "\n" : $" {Planned.Rule}\n")
                 : string.Empty);
         if (wear.Count > 0)
             block += $"\n# Gone stale\n{string.Join("\n", wear.Select(w => $"- {w}"))}\n";
         return block;
+    }
+
+    public static class Planned
+    {
+        public const string Now = "What your day had planned for now (not what you see):";
+        public const string Earlier = "Earlier today, by your day's plan:";
+        public const string Next = "Next in your day's plan:";
+
+        public const string Rule = "You see only what the 'Where you are' line says; the day is your life around it, as you planned it and as it went away from here, not something you saw."
+            + " Where they disagree, 'Where you are' is true and the day went differently: you're where it says, not where the day put you."
+            + " Whoever it doesn't show isn't there, whatever the day had: nobody comes by because the day said so, and nothing the day has happening where you are happened.";
     }
 
     public static string? Drift(double valence, string? source)

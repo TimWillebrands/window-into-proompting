@@ -1323,6 +1323,7 @@ public interface IPlacesGrain : IGrainWithGuidKey
     [Alias("LocaleInAsync")] Task<Guid> LocaleInAsync(string name, Guid? forParticipant, string? district);
 
     [AlwaysInterleave, Alias("GetKnownPlacesAsync")] Task<List<string>> GetKnownPlacesAsync(Guid participantId);
+    [AlwaysInterleave, Alias("GetDayPlacesAsync")] Task<DayPlaces> GetDayPlacesAsync(Guid participantId);
 
     [Alias("GetVisitDaysAsync")] Task<Dictionary<Guid, int>> GetVisitDaysAsync(Guid participantId);
 

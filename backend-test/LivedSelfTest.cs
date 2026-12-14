@@ -163,9 +163,37 @@ public class LivedSelfTest
 
         var lines = text.Split('\n');
         Assert.Equal("Where you are: You're at the Café, sitting at the window table.", lines[2]);
-        Assert.Contains("What your day had for now: at the office", text);
-        Assert.Contains("the day is what's going on in your life around it", text);
+        Assert.Contains("What your day had planned for now (not what you see): at the office", text);
+        Assert.Contains("the day is your life around it", text);
         Assert.Contains("'Where you are' is true and the day went differently", text);
+    }
+
+    [Fact]
+    public void Presence_TheDayIsAPlan_AndWhoTheWorldDoesntShowIsntThere()
+    {
+        var day = new SelfState
+        {
+            Beats = SelfMath.ParseBeats("15:00 back home, reads the paperwork again\n19:00 the downstairs tenant comes up about the pressure\n19:20 the tenant knocks to look at the leak\n21:00 reads and turns the lights out"),
+            Preoccupation = "The plumber still needs booking.",
+        };
+        var now = new DateTimeOffset(2026, 12, 10, 19, 10, 0, TimeSpan.Zero);
+        const string home = "You're at home (a canal house), standing by the kitchen island. Nobody else is home.";
+
+        var seen = SelfRender.Presence(day, 1, now, Array.Empty<string>(), home);
+        var away = SelfRender.Presence(day, 1, now, Array.Empty<string>());
+
+        Assert.Contains("What your day had planned for now (not what you see): the downstairs tenant comes up about the pressure", seen);
+        Assert.Contains("Earlier today, by your day's plan: 15:00 back home", seen);
+        Assert.Contains("Next in your day's plan: 19:20 the tenant knocks", seen);
+        Assert.DoesNotContain("Coming up:", seen);
+        Assert.Contains("Whoever it doesn't show isn't there, whatever the day had", seen);
+        Assert.Contains("nobody comes by because the day said so", seen);
+        Assert.Contains("nothing the day has happening where you are happened", seen);
+
+        Assert.Contains("Off-screen right now: the downstairs tenant comes up about the pressure", away);
+        Assert.Contains("Coming up: 19:20 the tenant knocks", away);
+        Assert.DoesNotContain("planned", away);
+        Assert.DoesNotContain("Whoever it doesn't show", away);
     }
 
     [Fact]

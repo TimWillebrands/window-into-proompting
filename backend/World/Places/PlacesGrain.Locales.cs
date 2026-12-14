@@ -82,6 +82,20 @@ public sealed partial class PlacesGrain
     }
 
     public Task<List<string>> GetKnownPlacesAsync(Guid participantId)
+        => Task.FromResult(Known(participantId).Select(k => k.Label).ToList());
+
+    public Task<DayPlaces> GetDayPlacesAsync(Guid participantId)
+    {
+        var known = Known(participantId);
+        return Task.FromResult(new DayPlaces
+        {
+            Home = Homes.About(state.State.Places, state.State.Bodies.Values, participantId),
+            OnScreen = known.Where(k => k.Place.Kind != PlaceKinds.Locale).Select(k => k.Label).ToList(),
+            OffScreen = known.Where(k => k.Place.Kind == PlaceKinds.Locale).Select(k => k.Label).ToList(),
+        });
+    }
+
+    private List<(Place Place, string Label)> Known(Guid participantId)
     {
         var body = state.State.Bodies.GetValueOrDefault(participantId);
         var district = Find(body?.PlaceId ?? Guid.Empty)?.DistrictId ?? Districts.Centre;
@@ -89,14 +103,13 @@ public sealed partial class PlacesGrain
         var visitors = state.State.Visits.SelectMany(kv => kv.Value.Select(v => (Who: kv.Key, SplitVisit(v).Place)))
             .GroupBy(v => v.Place).ToDictionary(g => g.Key, g => g.Select(v => v.Who).Distinct().Count());
         var locales = state.State.Places.Where(p => p is { Kind: PlaceKinds.Locale, SameAs: null } && !Unnamed(p.Name)).ToList();
-        var known = state.State.Places.Where(p => p.Kind == PlaceKinds.Public && !p.Private && !p.Dormant)
+        return state.State.Places.Where(p => p.Kind == PlaceKinds.Public && !p.Private && !p.Dormant)
             .OrderByDescending(p => p.DistrictId == district).ThenByDescending(p => visitors.GetValueOrDefault(p.Id))
             .Concat(locales.Where(p => mine.Contains(p.Id)).Take(3))
             .Concat(locales.OrderByDescending(p => visitors.GetValueOrDefault(p.Id)).Take(3))
             .DistinctBy(p => p.Id)
-            .Select(p => p.DistrictId is { } d && d != district ? $"{p.Name} ({DistrictName(d)})" : p.Name)
+            .Select(p => (p, p.DistrictId is { } d && d != district ? $"{p.Name} ({DistrictName(d)})" : p.Name))
             .ToList();
-        return Task.FromResult(known);
     }
 
     public async Task<Body?> ReturnAsync(Guid participantId)
@@ -243,4 +256,12 @@ public sealed partial class PlacesGrain
         }
         return changed;
     }
+}
+
+[GenerateSerializer, Alias("PartyTown.World.Places.DayPlaces")]
+public sealed class DayPlaces
+{
+    [Id(0)] public string? Home { get; set; }
+    [Id(1)] public List<string> OnScreen { get; set; } = new();
+    [Id(2)] public List<string> OffScreen { get; set; } = new();
 }
