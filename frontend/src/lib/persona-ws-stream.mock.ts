@@ -30,6 +30,8 @@ async function* defaultStream(): AsyncGenerator<WsEnvelope, void, unknown> {
             name: 'Generated Persona',
             systemPrompt: 'You are a generated persona.',
             bio: stockBio,
+            bent: 'Autist',
+            tack: 'Schizo',
         },
     };
 }

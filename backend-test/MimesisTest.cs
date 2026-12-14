@@ -30,6 +30,28 @@ public class MimesisTest : IClassFixture<WorldLifeTest.Fixture>
         Assert.False(MimesisRules.Names("nobody", "Hana"));
     }
 
+    [Fact]
+    public void TheSamePull_CatchesSomeReadily_AndOthersOnlyWhenStrong()
+    {
+        var usual = MimesisRules.Threshold(Bent.Unset);
+        Assert.True(MimesisRules.Threshold(Bent.Narcissist) < usual);
+        Assert.True(MimesisRules.Threshold(Bent.Normie) < usual);
+        Assert.True(MimesisRules.Threshold(Bent.Schizo) > usual);
+        Assert.True(MimesisRules.Threshold(Bent.Autist) > usual);
+        Assert.True(MimesisRules.Threshold(Bent.Psycho, DesireKind.Having) < MimesisRules.Threshold(Bent.Psycho, DesireKind.Being));
+    }
+
+    [Theory]
+    [InlineData(Bent.Narcissist, Bent.Empath)]
+    [InlineData(Bent.Psycho, Bent.Schizo)]
+    public void Rivalry_CoolsTheCompetitiveSideMore(Bent competitive, Bent lessCompetitive)
+    {
+        var usual = Ties.ShiftWarmth(0, MimesisRules.Friction(Bent.Unset));
+        var colder = Ties.ShiftWarmth(0, MimesisRules.Friction(competitive));
+        var milder = Ties.ShiftWarmth(0, MimesisRules.Friction(lessCompetitive));
+        Assert.True(colder < usual && usual < milder && milder < 0);
+    }
+
     private Mimesis With(string kind, string want, string about)
     {
         var llm = new Mock<IWorldLlm>();
@@ -79,6 +101,27 @@ public class MimesisTest : IClassFixture<WorldLifeTest.Fixture>
         Assert.Equal(pieter.Id, caught.FromId);
         Assert.Equal("learn to make proper croissants", caught.Text);
         Assert.Empty(await mimesis.EligibleAsync(party, new[] { (denise, pieter) }, DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public async Task PassingUpAChangeOfLife_LeavesRoomToCatchAPracticalWant()
+    {
+        var (party, denise, pieter, hana) = await WorldAsync();
+        await _fx.GrainFactory.GetGrain<IPersonaRootGrain>(Guid.Empty)
+            .AddPersona(new Persona(denise.Id, denise.Name, "You are Denise.", "A hacker.") { Bent = Bent.Psycho, Tack = Bent.Empath });
+        await KnowAsync(party, denise.Id, pieter.Id);
+        var present = new[] { denise, pieter, hana };
+        var answers = new SystemOneAnswers();
+        answers.Nouls[Mimesis.Key(denise, pieter)] = 0.75;
+        var being = With("being", "learn to ride a tandem", "nobody");
+        var eligible = await being.EligibleAsync(party, new[] { (denise, pieter) }, DateTimeOffset.UtcNow);
+        await being.CatchAsync(party, "transcript", eligible, answers, present);
+
+        var having = With("having", "a faster bike", "nobody");
+        var stillEligible = await having.EligibleAsync(party, new[] { (denise, pieter) }, DateTimeOffset.UtcNow);
+        await having.CatchAsync(party, "transcript", stillEligible, answers, present);
+        var desires = await _fx.GrainFactory.GetGrain<IDesiresGrain>(WorldKeys.Life(party, denise.Id)).GetAsync();
+        Assert.Equal("a faster bike", Assert.Single(desires.Acquired).Text);
     }
 
     [Fact]

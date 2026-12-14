@@ -12,6 +12,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import {
+    getGetPersonaCastBentsQueryKey,
     getGetPersonaIdBentQueryKey,
     getGetPersonaQueryKey,
     getGetWorldsPartyIdLivesQueryKey,
@@ -77,6 +78,11 @@ export default function PersonaEditor({
                     queryClient.invalidateQueries({
                         queryKey: getGetPersonaIdBentQueryKey(persona.id ?? ''),
                     }),
+                    queryClient.invalidateQueries({
+                        queryKey: getGetPersonaCastBentsQueryKey({
+                            partyId: WORLD_ID,
+                        }),
+                    }),
                 ]);
                 onSaved?.();
             },
@@ -86,9 +92,16 @@ export default function PersonaEditor({
     const deleteMutation = useDeletePersonaId({
         mutation: {
             onSuccess: async () => {
-                await queryClient.invalidateQueries({
-                    queryKey: getGetPersonaQueryKey(),
-                });
+                await Promise.all([
+                    queryClient.invalidateQueries({
+                        queryKey: getGetPersonaQueryKey(),
+                    }),
+                    queryClient.invalidateQueries({
+                        queryKey: getGetPersonaCastBentsQueryKey({
+                            partyId: WORLD_ID,
+                        }),
+                    }),
+                ]);
                 onDeleted();
             },
         },
@@ -222,6 +235,14 @@ export default function PersonaEditor({
                     name={name}
                     bent={bent}
                     tack={tack}
+                    saving={saveMutation.isPending}
+                    unsaved={
+                        name !== (persona.name ?? '') ||
+                        bio !== (persona.bio ?? '') ||
+                        systemPrompt !== (persona.systemPrompt ?? '') ||
+                        bent !== (persona.bent ?? 'Unset') ||
+                        tack !== (persona.tack ?? 'Unset')
+                    }
                     onChange={(build) => {
                         setBent(build.bent);
                         setTack(build.tack);

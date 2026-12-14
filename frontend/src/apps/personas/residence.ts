@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
+    getGetPersonaCastBentsQueryKey,
     getGetWorldsPartyIdJobsQueryKey,
     getGetWorldsPartyIdLivesQueryKey,
     useDeleteWorldsPartyIdResidentsPersonaId,
@@ -28,6 +29,7 @@ export function useResidency() {
             [
                 getGetWorldsPartyIdLivesQueryKey(WORLD_ID),
                 getGetWorldsPartyIdJobsQueryKey(WORLD_ID),
+                getGetPersonaCastBentsQueryKey({ partyId: WORLD_ID }),
             ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
         );
     const moveIn = usePostWorldsPartyIdResidents({

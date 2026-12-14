@@ -12,6 +12,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { getGetPersonaQueryKey, usePutPersonaId } from '#api/party-zone';
 import { personaWsStream } from '#lib/persona-ws-stream';
+import type { Bent } from '../../../api/model';
 
 type PersonaGenerationDeltaData = { data: string };
 type PersonaGenerationCompletedData = {
@@ -20,6 +21,8 @@ type PersonaGenerationCompletedData = {
     bio?: string;
     chattiness?: number;
     impulsivity?: number;
+    bent?: Bent;
+    tack?: Bent;
 };
 type PersonaGenerationErrorData = { message: string };
 
@@ -99,6 +102,8 @@ export default function GeneratePersonaDialog({
                             bio: completed.bio ?? null,
                             chattiness: completed.chattiness,
                             impulsivity: completed.impulsivity,
+                            bent: completed.bent,
+                            tack: completed.tack,
                         },
                     });
                 } else if (envelope.type === 'persona.generation.error') {

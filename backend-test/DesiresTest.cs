@@ -1,4 +1,6 @@
+using PartyTown.Model;
 using PartyTown.World.Desires;
+using PartyTown.World.Self;
 
 namespace BackendTest;
 
@@ -8,6 +10,16 @@ public class DesiresTest
 
     private static Desire D(string text, DesireKind kind = DesireKind.Being, int daysAgo = 0, DesireStatus status = DesireStatus.Active)
         => new() { Text = text, Kind = kind, Since = Now.AddDays(-daysAgo).ToUnixTimeMilliseconds(), Status = status };
+
+    [Fact]
+    public void Distillation_ReadsWhatGetsToThem_WithoutGivingTheModelALabel()
+    {
+        var note = BentRules.Standpoint("Noor", Bent.Narcissist, Bent.Unset);
+        var state = IntrinsicDesiresGrain.DistillState("Noor Bakker", "A baker.", note);
+        Assert.Contains($"A baker.\n\nWhat gets to Noor: {note}", state);
+        Assert.DoesNotContain("narciss", state, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("What gets to", IntrinsicDesiresGrain.DistillState("Noor", "A baker.", null));
+    }
 
     [Fact]
     public void Parse_MatchesCatalogItemsForHavingOnly()

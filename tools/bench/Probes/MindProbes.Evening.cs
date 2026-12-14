@@ -65,7 +65,7 @@ public static partial class MindProbes
 
     private static CastMember Noor => new() { Id = NoorId, Name = "Noor Haddad", DefaultDriver = DriverKind.LLM, SystemPrompt = NoorIs };
 
-    private static Evening Stage()
+    private static Evening Stage(bool withResidue = false)
     {
         var now = EveningNow();
         long T(int h, int m) => new DateTimeOffset(now.Date.AddHours(h).AddMinutes(m), now.Offset).ToUnixTimeMilliseconds();
@@ -93,6 +93,7 @@ public static partial class MindProbes
         var gullRaw = new WorldActivity { Ts = T(19, 5), App = "worldclock", Action = "happening", Summary = GullText };
         var gull = new Happening(GullText, gullRaw.Ts, null, "at the Harbour Market", HappeningNear.Here);
 
+        const string bank = $"did the bank ever call you back about the {DmMarker}?";
         var entries = new List<MindEntry>
         {
             MindEntries.Said(dm, "DM with Sanne", "thanks. if it all comes out whole i'm buying myself something nice", "Sanne: good luck with the firing today!! 🤞", T(14, 5)),
@@ -111,11 +112,17 @@ public static partial class MindProbes
             MindEntries.Thought("I can't tell Esther yet. Not before I know there's enough of the speckled clay for a second firing.",
                 "Go home and weigh what's left of the speckled clay.", false, T(20, 5)),
             MindEntries.Deed(deeds[4]),
-            MindEntries.Said(elsewhere, "DM with Daan", "not yet. tuesday, they said. i'm not holding my breath.", $"Daan: did the bank ever call you back about the {DmMarker}?", T(20, 30)),
+            MindEntries.Said(elsewhere, "DM with Daan", "not yet. tuesday, they said. i'm not holding my breath.", $"Daan: {bank}", T(20, 30)),
             MindEntries.Body("Your feet ache, and you're finally warm.", T(20, 50)),
             MindEntries.Mull("Funny that what stays is the sound, not the loss. That small tick when I lifted the lid, like the kiln clearing its throat before it said no.", T(21, 20)),
         };
         entries.AddRange(LifeMind.World(new[] { (gullRaw, gull) }));
+        if (withResidue)
+        {
+            const string where = "DM with Daan";
+            var text = Residue.Text(where, "Daan", false, bank);
+            entries.Add(MindEntries.Stayed(elsewhere, where, text, T(21, 35), $"stayed:{elsewhere:N}:bank"));
+        }
 
         var present = new List<ParticipantView> { new(SanneId, "Sanne", DriverKind.User), new(NoorId, self.Name, DriverKind.LLM) };
         var earlier = new List<ChatMessage>

@@ -72,9 +72,9 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
   - Rest folds the oldest entries into a Gist; the per-World switch (`WorldClockState.Mind`) turns it all off.
   - Measure with `python3 tools/mind/measure.py` (feed snapshots) and read a Mind with the `get_mind` MCP tool.
 - **What gets to them** (ADR 0075): `backend/World/Self/Bent.cs` (`BentRules`, `BentPrompts`, `Bents`), read off the lived sheet in `LivedSheet.cs` (`EnsureBentAsync`). A Bent and a Tack reach a model only as a Standpoint: one or two sentences, no label.
-  - The Standpoint is a fact in the state of what weighs: `MomentAppraisal`, `ReflexWeighing.State`, `Gravity.State`, Initiative's `next` call, and a note per witness in `MemoryExtractor.RosterLine`. Never a bias on top of it, and no gain on mood or warmth.
-  - Never in a prompt that speaks or thinks as the Persona. Thoughts are shaped by what is in front of them: `Residue.cs` (the one line of a moment that stays, asked in the appraisal call, sampled, into the Mind as `stayed`, offered first to the next mull), and a Tack becomes one of their Intrinsic Skills (`BentRules.LearnedNote` in `SkillGrains.cs`).
-  - Numbers only for what a state can't carry, from `BentAxes`: `ChoiceTemperature`, `MullTemperature`, `SameAt`, `Wear`.
+  - Standpoint is a fact in appraisal, Reflex, Gravity, Initiative, Capture, Stance consolidation and Intrinsic Desire distillation. Never amplify mood or warmth after weighing.
+  - Never put it in speech or thought. Residue offers a line to the Mind. A Tack is a distinct Intrinsic Skill (`TackSkills`); sustained practice can suggest one to an author without writing Nature. Cast balance informs generation and Roll, not a Persona's choices.
+  - Baseline sensitivity survives a Tack. Dynamics: attention, distress, noise, skill match, ideas and switching effort affect battery; focus shapes Recall, Residue and Mulling; Mimesis and rivalry vary by leaning, and company changes restlessness.
   - Unknown means nothing: no Bent, no line, and every call weighs as before. Humans have none.
 - **Dampers**:
   - recall: `SalienceMath.Refractory`, `backend/World/Self/StaleRecall.cs`, `RecallVariety.cs`

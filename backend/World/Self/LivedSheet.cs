@@ -16,6 +16,7 @@ public sealed class LivedSheetGrain(
     private static readonly TimeSpan Retry = TimeSpan.FromMinutes(30);
     private DateTimeOffset _lastAttempt = DateTimeOffset.MinValue;
     private DateTimeOffset _lastBentAttempt = DateTimeOffset.MinValue;
+    private string? _attemptedHash;
 
     public async Task<string?> EnsureAsync(string name, string source)
     {
@@ -31,59 +32,48 @@ public sealed class LivedSheetGrain(
         return null;
     }
 
-    public Task<BentRead?> EnsureBentAsync(string name, string source, Bent bent, Bent tack)
+    public async Task<BentRead?> EnsureBentAsync(string name, string source, Bent bent, Bent tack)
     {
-        var id = this.GetPrimaryKey();
-        var hash = Bents.Hash(source, bent, tack);
+        if (state.State.Text is { Length: > 0 } lived && state.State.SourceHash == LivedSheets.Hash(source)) source = lived;
+        var hash = Bents.Hash($"{name}\n{source}", bent, tack);
         if (state.State.BentHash == hash && state.State.Standpoint is { Length: > 0 } kept)
+            return new BentRead(state.State.Bent, state.State.Tack, kept, bent != Bent.Unset, Distilled: true);
+        if (_attemptedHash != hash || DateTimeOffset.UtcNow - _lastBentAttempt >= Retry)
         {
-            var read = new BentRead(state.State.Bent, state.State.Tack, kept, bent != Bent.Unset, Distilled: true);
-            Bents.Remember(id, hash, read);
-            return Task.FromResult<BentRead?>(read);
+            _attemptedHash = hash;
+            _lastBentAttempt = DateTimeOffset.UtcNow;
+            if (await DistillBentAsync(name, source, hash, bent, tack) is { } fresh) return fresh;
         }
-        BentRead? meanwhile = null;
-        if (bent != Bent.Unset)
-        {
-            meanwhile = new BentRead(bent, tack, BentRules.Standpoint(name, bent, tack), Authored: true);
-            Bents.Remember(id, hash, meanwhile);
-        }
-        else if (state.State.Standpoint is { Length: > 0 } earlier && state.State.Bent != Bent.Unset)
-        {
-            meanwhile = new BentRead(state.State.Bent, state.State.Tack, earlier, Authored: false);
-            Bents.Remember(id, hash, meanwhile);
-        }
-        if (DateTimeOffset.UtcNow - _lastBentAttempt < Retry) return Task.FromResult(meanwhile);
-        _lastBentAttempt = DateTimeOffset.UtcNow;
-        _ = DistillBentAsync(name, source, hash, bent, tack);
-        return Task.FromResult(meanwhile);
+        return bent == Bent.Unset ? null : new BentRead(bent, tack, BentRules.Standpoint(name, bent, tack), Authored: true);
     }
 
     public Task<BentRead?> GetBentAsync()
-        => Task.FromResult(state.State.Standpoint is { Length: > 0 } kept && state.State.Bent != Bent.Unset
+        => Task.FromResult((_attemptedHash is null || state.State.BentHash == _attemptedHash) && state.State.Standpoint is { Length: > 0 } kept && state.State.Bent != Bent.Unset
             ? new BentRead(state.State.Bent, state.State.Tack, kept, state.State.BentAuthored, Distilled: true)
             : null);
 
-    private async Task DistillBentAsync(string name, string source, string hash, Bent bent, Bent tack)
+    private async Task<BentRead?> DistillBentAsync(string name, string source, string hash, Bent bent, Bent tack)
     {
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         try
         {
             var json = await llm.For(this.GetPrimaryKey()).CompleteJsonAsync(JobComplexity.General, BentPrompts.Distill(bent, tack),
                 $"Name: {name}\n\nWho they are:\n{source}", cts.Token, 0.4, ["bent", "tack", "standpoint"]);
-            if (BentPrompts.Read(json, name, bent, tack) is not { } read) return;
+            if (BentPrompts.Read(json, name, bent, tack) is not { } read) return null;
             state.State.BentHash = hash;
             state.State.Bent = read.Bent;
             state.State.Tack = read.Tack;
             state.State.Standpoint = read.Standpoint;
             state.State.BentAuthored = read.Authored;
             await state.WriteStateAsync();
-            Bents.Remember(this.GetPrimaryKey(), hash, read);
             logger.LogInformation("Bent for {Name}: {Bent}{Tack}{Authored}: {Standpoint}", name, read.Bent,
                 read.Tack == Bent.Unset ? string.Empty : $" > {read.Tack}", read.Authored ? " (authored)" : " (read off the sheet)", read.Standpoint);
+            return read;
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Bent distillation failed for {Name}", name);
+            return null;
         }
     }
 
@@ -188,7 +178,7 @@ public static class LivedSheets
     {
         if (string.IsNullOrWhiteSpace(who.SystemPrompt)) return null;
         var lived = Lived(who.Id, who.SystemPrompt) ?? await grains.GetGrain<ILivedSheetGrain>(who.Id).EnsureAsync(who.Name, who.SystemPrompt);
-        await Bents.WarmAsync(grains, who, lived);
+        await Bents.WarmAsync(grains, who, lived ?? who.SystemPrompt);
         return lived;
     }
 

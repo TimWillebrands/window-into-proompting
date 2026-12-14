@@ -14,15 +14,19 @@ public sealed class IntrinsicDesiresGrain(
     private static readonly TimeSpan Retry = TimeSpan.FromMinutes(30);
     private const int DistillVersion = 2;
     private DateTimeOffset _lastAttempt = DateTimeOffset.MinValue;
+    private string? _attemptHash;
 
     public Task<List<Desire>> GetAsync() => Task.FromResult(state.State.Desires.ToList());
 
-    public Task EnsureAsync(string name, string sheet)
+    public Task EnsureAsync(string name, string sheet, string? standpoint)
     {
-        var hash = Self.LivedSheets.Hash($"desires v{DistillVersion}\n{sheet}");
-        if (state.State.Authored || state.State.SourceHash == hash || DateTimeOffset.UtcNow - _lastAttempt < Retry) return Task.CompletedTask;
+        if (state.State.Authored) return Task.CompletedTask;
+        var hash = Self.LivedSheets.Hash($"desires v{DistillVersion}\n{sheet}{(standpoint is null ? string.Empty : $"\n{standpoint}")}");
+        if (hash == _attemptHash && DateTimeOffset.UtcNow - _lastAttempt < Retry) return Task.CompletedTask;
+        _attemptHash = hash;
+        if (state.State.SourceHash == hash) return Task.CompletedTask;
         _lastAttempt = DateTimeOffset.UtcNow;
-        _ = DistillAsync(name, sheet, hash);
+        _ = DistillAsync(name, sheet, standpoint, hash);
         return Task.CompletedTask;
     }
 
@@ -42,7 +46,10 @@ public sealed class IntrinsicDesiresGrain(
         return state.State.Desires.ToList();
     }
 
-    private async Task DistillAsync(string name, string sheet, string hash)
+    internal static string DistillState(string name, string sheet, string? standpoint)
+        => $"Name: {name}\n\nWho they are:\n{sheet}{(standpoint is null ? string.Empty : $"\n\n{Self.BentRules.State(name, standpoint)}")}";
+
+    private async Task DistillAsync(string name, string sheet, string? standpoint, string hash)
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         try
@@ -52,20 +59,28 @@ public sealed class IntrinsicDesiresGrain(
                 You read who someone is and say what they want in life right now. Life-sized and concrete, no grand themes,
                 nothing poetic. Read it off who they are, in the terms of their own life: their trade, home, people and money.
                 Don't invent a new life for them, and skip anything anybody at all might want.
+                Let what gets to them shape which wants matter. Never quote that note, describe their character or label them.
                 Output ONLY JSON with string fields:
                 - having: one thing they want to get or have: a specific object, money for something, someone's attention. Or "none".
                 - being: one way they want to change or grow: get better at something, patch things up with someone, finish something. Or "none".
                 Each one a short plain phrase in second person that names the thing itself.
                 """,
-                $"Name: {name}\n\nWho they are:\n{sheet}", cts.Token, 0.6, ["having", "being"]);
-            if (json is null) return;
+                DistillState(name, sheet, standpoint), cts.Token, 0.6, ["having", "being"]);
+            if (json is null || state.State.Authored || _attemptHash != hash) return;
             var now = DateTimeOffset.UtcNow;
-            state.State.Desires = new[]
+            var desires = new[]
                 {
                     DesireRules.Parse(json["having"]?.ToString(), DesireKind.Having, DesireSource.Sheet, now),
                     DesireRules.Parse(json["being"]?.ToString(), DesireKind.Being, DesireSource.Sheet, now),
                 }
                 .OfType<Desire>().ToList();
+            foreach (var desire in desires)
+                if (state.State.Desires.FirstOrDefault(d => d.Kind == desire.Kind && d.Text == desire.Text) is { } kept)
+                {
+                    desire.Id = kept.Id;
+                    desire.Since = kept.Since;
+                }
+            state.State.Desires = desires;
             state.State.SourceHash = hash;
             await state.WriteStateAsync();
             logger.LogInformation("Intrinsic desires for {Name}: {Desires}", name, string.Join(" | ", state.State.Desires.Select(d => d.Text)));
@@ -81,7 +96,7 @@ public sealed class IntrinsicDesiresGrain(
 public interface IIntrinsicDesiresGrain : IGrainWithGuidKey
 {
     [Alias("GetAsync")] Task<List<Desire>> GetAsync();
-    [Alias("EnsureAsync")] Task EnsureAsync(string name, string sheet);
+    [Alias("EnsureAsync")] Task EnsureAsync(string name, string sheet, string? standpoint);
     [Alias("SetAsync")] Task<List<Desire>> SetAsync(List<Desire> desires);
     [Alias("AddAsync")] Task<List<Desire>> AddAsync(Desire desire);
 }
@@ -100,7 +115,7 @@ public sealed class DesiresGrain(
         var intrinsic = GrainFactory.GetGrain<IIntrinsicDesiresGrain>(participantId);
         var who = (await GrainFactory.GetGrain<IPartyGrain>(partyId).GetCastAsync()).FirstOrDefault(c => c.Id == participantId);
         if (who is { DefaultDriver: DriverKind.LLM } && await Self.LivedSheets.SourceAsync(GrainFactory, who) is { Length: > 0 } sheet)
-            await intrinsic.EnsureAsync(who.Name, sheet);
+            await intrinsic.EnsureAsync(who.Name, sheet, Self.Bents.Of(who)?.Standpoint);
 
         var now = DateTimeOffset.UtcNow;
         var faded = state.State.Acquired.Where(d => DesireRules.Fades(d, intrinsic: false, now)).ToList();

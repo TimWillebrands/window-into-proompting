@@ -32,6 +32,7 @@ public class PersonaGrainFeedbackTest : TestKitBase
         router.Setup(r => r.RouteAsync(It.IsAny<JobComplexity>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(speakingEp.Object);
 
+        Silo.AddProbe<PartyTown.World.Self.ILivedSheetGrain>(_personaId);
         var personaRoot = Silo.AddProbe<IPersonaRootGrain>(Guid.Empty);
         personaRoot.Setup(g => g.GetAll()).ReturnsAsync(new Persona[]
         {

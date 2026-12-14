@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using PartyTown.Services.SystemOne;
+using PartyTown.World.Self;
 
 namespace PartyTown.World.Places;
 
@@ -65,7 +66,13 @@ public static class ArenaFit
 
     public static double Felt(double better, double novelty) => 0.5 + (better - 0.5) * Math.Clamp(novelty, 0, 1);
 
-    public static TimeSpan Restless(double? fit) => Usual * Math.Pow(2, (Math.Clamp(fit ?? 0.5, 0, 1) - 0.5) * 2);
+    public static TimeSpan Restless(double? fit, BentAxes axes = default, int company = 0, bool isPublic = false, bool haunt = false)
+    {
+        var usual = Usual * Math.Pow(2, (Math.Clamp(fit ?? 0.5, 0, 1) - 0.5) * 2);
+        var quiet = company == 0 || haunt ? 1 : isPublic && company >= 3 ? -1 : 0;
+        var companyPull = BentRules.Fed(axes) * (company == 0 ? -1 : 1);
+        return usual * (1 + 0.25 * (companyPull + BentRules.Inward(axes) * quiet));
+    }
 
     private static string PropName(JsonObject prop)
         => prop["name"]?.ToString() is { Length: > 0 } named ? named : (prop["p"]?.ToString() ?? string.Empty).Replace('-', ' ');

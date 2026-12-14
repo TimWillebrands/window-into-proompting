@@ -13,7 +13,8 @@ namespace PartyTown.Services.Memory;
 public sealed class MemoryRepository(
     IDbContextFactory<AppDbContext> dbFactory,
     IMemoryExtractor extractor,
-    ILogger<MemoryRepository> logger) : IMemoryRepository
+    ILogger<MemoryRepository> logger,
+    IGrainFactory? grains = null) : IMemoryRepository
 {
     public async Task<MemoryCaptureResult> CaptureAsync(Moment moment, CancellationToken ct)
     {
@@ -46,11 +47,11 @@ public sealed class MemoryRepository(
             return new MemoryCaptureResult(EventCreated: false, RecollectionsCreated: 0, ConceptsTouched: 0);
         }
 
-        var recollectionTargets = presentParticipants
+        var recollectionTargets = await Task.WhenAll(presentParticipants
             .Where(p => p.Driver != DriverKind.User)
-            .Select(p => new RecollectionTarget(p.Id, p.Name, IsSpeaker: p.Id == sourceMessage.SenderId,
-                p.Driver == DriverKind.LLM ? World.Self.Bents.Standpoint(p.Id) : null))
-            .ToList();
+            .Select(async p => new RecollectionTarget(p.Id, p.Name, IsSpeaker: p.Id == sourceMessage.SenderId,
+                p.Driver == DriverKind.LLM && grains is not null
+                    ? (await World.Self.Bents.EnsureKnownAsync(grains, p.Id))?.Standpoint : null)));
         var draftByPersona = await extractor.ExtractRecollectionsAsync(
             recollectionTargets, sourceMessage, sourceAuthor, recentContext, ResolveName, ct);
         var recollections = recollectionTargets
@@ -190,7 +191,7 @@ public sealed class MemoryRepository(
                     edgeId, snippet, weight, recallCount, lastRecalled, capturedAt, salience), relevant));
             }
 
-            return RecallRanking.QuotaUnion(RecallRanking.Dedup(RecallRanking.Fresh(rows, now)), limit);
+            return RecallRanking.QuotaUnion(RecallRanking.Dedup(RecallRanking.Fresh(rows, now)), limit, World.Self.Bents.Of(personaId));
         }
         finally
         {

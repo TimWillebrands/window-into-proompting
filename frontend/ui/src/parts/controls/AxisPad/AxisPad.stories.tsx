@@ -43,6 +43,30 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+export const WithPeers: Story = {
+    args: {
+        peers: [
+            { id: 'a', label: 'Noor', x: -1, y: 1, z: 0 },
+            { id: 'b', label: 'Jo', x: -1, y: 1, z: 1 },
+            { id: 'c', label: 'Sam', x: 1, y: 1, z: 0 },
+            { id: 'd', label: 'Rik', x: 0.3, y: -0.5 },
+        ],
+    },
+    play: async ({ canvas }) => {
+        await expect(
+            canvas.getByRole('img', { name: 'Noor, Jo' }),
+        ).toBeVisible();
+        await expect(
+            canvas.getByRole('img', { name: 'Noor, Sam' }),
+        ).toBeVisible();
+        canvas.getByRole('button', { name: 'Fire (first)' }).focus();
+        await userEvent.keyboard('{ArrowRight}');
+        await expect(
+            canvas.getByRole('button', { name: 'Jump' }),
+        ).toHaveFocus();
+    },
+};
+
 export const Interactive: Story = {
     render: (args) => {
         const [first, setFirst] = useState<string | null>(null);

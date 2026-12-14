@@ -77,13 +77,13 @@ export const PickingABuildOnThePad: Story = {
         await expect(
             canvas.getByRole('combobox', { name: 'Bent' }),
         ).toHaveValue('Schizo');
-        await expect(canvas.getByText('Solo class')).toBeVisible();
+        await expect(canvas.getByText('Single leaning')).toBeVisible();
 
         await userEvent.click(canvas.getByRole('button', { name: 'Empath' }));
         await expect(
             canvas.getByRole('combobox', { name: 'Tack' }),
         ).toHaveValue('Empath');
-        await expect(canvas.getByText('Grade S+')).toBeVisible();
+        await expect(canvas.getByText('Harmonious')).toBeVisible();
         await expect(
             canvas.getByRole('heading', { name: 'Schizo → Empath' }),
         ).toBeVisible();
@@ -114,7 +114,7 @@ export const RollingABuild: Story = {
         ).not.toHaveValue('Unset');
         await waitFor(() =>
             expect(
-                canvas.getByRole('meter', { name: 'Stamina in company' }),
+                canvas.getByRole('meter', { name: 'Stamina in group chatter' }),
             ).toBeVisible(),
         );
 
@@ -148,5 +148,47 @@ export const ReadOffTheSheet: Story = {
         await expect(
             canvas.getByText(/^Read off the sheet: Autist\./),
         ).toBeVisible();
+    },
+};
+
+export const SuggestedTack: Story = {
+    args: { ...ReadOffTheSheet.args },
+    play: async ({ canvas }) => {
+        await waitFor(() =>
+            expect(canvas.getByText('Learned in play: Empath.')).toBeVisible(),
+        );
+        await expect(canvas.getByText(/the timetable holds/)).toBeVisible();
+        await userEvent.click(
+            canvas.getByRole('button', { name: 'Use Autist → Empath' }),
+        );
+        await expect(
+            canvas.getByRole('combobox', { name: 'Bent' }),
+        ).toHaveValue('Autist');
+        await expect(
+            canvas.getByRole('combobox', { name: 'Tack' }),
+        ).toHaveValue('Empath');
+        await expect(canvas.getByText(/^Updating standpoint/)).toBeVisible();
+        await expect(canvas.queryByText(/the timetable holds/)).toBeNull();
+    },
+};
+
+export const CastBalance: Story = {
+    args: { ...WithBent.args },
+    play: async ({ canvas }) => {
+        await waitFor(() =>
+            expect(
+                canvas.getByText(/Nobody else has this leaning/),
+            ).toBeVisible(),
+        );
+        await userEvent.click(
+            canvas.getByRole('button', { name: /Saved cast/ }),
+        );
+        await expect(canvas.getByText('Mirte de Wit')).toBeVisible();
+        await expect(canvas.getByText(/the regulars on board/)).toBeVisible();
+        await userEvent.click(
+            canvas.getByRole('button', { name: 'Read off the sheet' }),
+        );
+        await expect(canvas.getByText(/^Updating standpoint/)).toBeVisible();
+        await expect(canvas.queryByText(/Wessel watches/)).toBeNull();
     },
 };

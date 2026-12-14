@@ -10,7 +10,8 @@ using PartyTown.World.Work;
 
 namespace BackendTest;
 
-public class SkillsWorldTest : IClassFixture<WorldLifeTest.Fixture>
+[Collection(nameof(WorldLifeTest.ScriptedLlm))]
+public class SkillsWorldTest : IClassFixture<WorldLifeTest.Fixture>, IDisposable
 {
     private readonly WorldLifeTest.Fixture _fx;
 
@@ -19,6 +20,8 @@ public class SkillsWorldTest : IClassFixture<WorldLifeTest.Fixture>
         _fx = fx;
         WorldLifeTest.ScriptedLlm.JsonWith = Answer;
     }
+
+    public void Dispose() => WorldLifeTest.ScriptedLlm.JsonWith = null;
 
     private static JsonObject? Answer(string system, string user)
     {
@@ -32,6 +35,8 @@ public class SkillsWorldTest : IClassFixture<WorldLifeTest.Fixture>
             if (user.Contains("sourdough")) return Obj("""{"none": false, "name": "baking sourdough", "how": "You feed the starter the night before and judge the dough by its wobble.", "cues": ["sourdough", "bread", "starter"]}""");
             return Obj("""{"none": false, "same": "", "name": "reading the night sky", "how": "You find the Plough first and hop from it to the rest.", "cues": ["telescope", "stars"]}""");
         }
+        if (system.Contains("Someone has got better") && system.Contains("adaptation"))
+            return Obj("""{"how":"You check on people before returning to the telescope.","adaptation":"2"}""");
         if (system.Contains("Someone has got better at something"))
             return Obj("""{"how": "You know the sky by season and find faint things by looking just beside them.", "cues": ["telescope", "stars", "planets"]}""");
         return null;
@@ -66,6 +71,43 @@ public class SkillsWorldTest : IClassFixture<WorldLifeTest.Fixture>
         Assert.Equal("pulling espresso", espresso.Name);
         Assert.True(espresso.Intrinsic);
         Assert.Equal(SkillLevel.SecondNature, espresso.Level);
+    }
+
+    [Fact]
+    public async Task AddingATackDoesNotLosePracticeOnTheSheet()
+    {
+        var (party, id) = await _fx.CreateWorldAsync();
+        var persona = _fx.GrainFactory.GetGrain<IPersonaGrain>(id);
+        var p = await persona.GetPersona();
+        LivedSheets.Remember(id, LivedSheets.Hash(p.SystemPrompt!), "You run an espresso bar.");
+        var grain = Skills(party, id);
+        var espresso = Assert.Single(await Eventually(grain.GetAsync, s => s.Count > 0));
+        var practice = new SkillPractice("coffee", "steamed milk", SkillSource.Work, 32);
+        await grain.PractiseAsync(practice);
+        await Eventually(grain.GetAsync, s => s.Any(x => x.Practice == 32));
+        await persona.SetPersona(p with { Bent = Bent.Autist, Tack = Bent.Empath });
+        var skills = await grain.GetAsync();
+        Assert.Contains(skills, s => s.Id == TackSkills.Id(Bent.Empath));
+        Assert.Contains(skills, s => s.Id == espresso.Id && s.Practice == 32);
+        Assert.Equal(33, (await grain.PractiseAsync(practice with { Times = 1 }))!.Practice);
+    }
+
+    [Fact]
+    public async Task SustainedPracticeSuggestsADifferentWayWithoutEditingThePersona()
+    {
+        var (party, id) = await _fx.CreateWorldAsync();
+        var persona = _fx.GrainFactory.GetGrain<IPersonaGrain>(id);
+        await persona.SetPersona((await persona.GetPersona()) with { Bent = Bent.Autist });
+        var grain = Skills(party, id);
+        var practice = new SkillPractice("star", "guided visitors at the telescope", SkillSource.Feature, 3);
+        await grain.PractiseAsync(practice);
+        var learned = Assert.Single(await Eventually(grain.GetAsync, s => s.Count > 0));
+        Assert.Null(await grain.SuggestedTackAsync());
+        await grain.PractiseAsync(practice with { Times = 7 });
+        Assert.Equal(Bent.Empath, await Eventually(grain.SuggestedTackAsync, t => t.HasValue));
+        Assert.Equal(Bent.Unset, (await persona.GetPersona()).Tack);
+        await grain.RemoveAsync(learned.Id);
+        Assert.Null(await grain.SuggestedTackAsync());
     }
 
     [Fact]

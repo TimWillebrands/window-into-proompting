@@ -12,24 +12,26 @@ public sealed class MomentAppraisal(
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, string> appraised = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(Guid Party, Guid Persona), long> stayed = new();
 
-    private async Task<List<string>> StandpointsAsync(Guid partyId, IReadOnlyList<ParticipantView> personas)
+    private async Task<(List<string> Lines, Dictionary<Guid, BentAxes> Axes)> StandpointsAsync(Guid partyId, IReadOnlyList<ParticipantView> personas)
     {
         var lines = new List<string>();
+        var axes = new Dictionary<Guid, BentAxes>();
         try
         {
             var cast = (await grains.GetGrain<IPartyGrain>(partyId).GetCastAsync()).ToDictionary(c => c.Id);
             foreach (var p in personas)
             {
                 if (!cast.TryGetValue(p.Id, out var who)) continue;
-                await LivedSheets.SourceAsync(grains, who);
-                if (BentRules.State(p.Name, Bents.Of(who)) is { } line) lines.Add(line);
+                if (await Bents.EnsureKnownAsync(grains, who) is not { } read) continue;
+                lines.Add(BentRules.State(p.Name, read.Standpoint));
+                axes[p.Id] = BentRules.Axes(read.Bent, read.Tack);
             }
         }
         catch (Exception ex)
         {
             logger.LogDebug(ex, "Standpoints unread for {PartyId}", partyId);
         }
-        return lines;
+        return (lines, axes);
     }
 
     private async Task<(string Where, Guid? PlaceId)> WhereAsync(Moment moment)
@@ -58,9 +60,8 @@ public sealed class MomentAppraisal(
             var shown = lines.TakeLast(MaxLines).ToList();
             var transcript = string.Join("\n", shown
                 .Select(l => $"{names.GetValueOrDefault(l.SenderId, "Someone")}: {WorldStream.Clip(l.Text, 240)}"));
-            var standpoints = await StandpointsAsync(moment.PartyId, personas);
+            var (standpoints, axes) = await StandpointsAsync(moment.PartyId, personas);
             var state = Appraisal.State(standpoints, transcript);
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             var speakers = lines.Select(l => l.SenderId).ToHashSet();
             var pairs = personas
                 .SelectMany(p => moment.Present.Where(q => q.Id != p.Id && speakers.Contains(q.Id) && q.Driver != DriverKind.System).Select(q => (p, q)))
@@ -70,15 +71,19 @@ public sealed class MomentAppraisal(
                 p => (SystemOneQuestion)Appraisal.Mood(p.Name));
             foreach (var (p, q) in pairs)
                 questions[$"{p.Id:N}-{q.Id:N}"] = Appraisal.Toward(p.Name, q.Name);
+            foreach (var p in personas)
+                if (axes.GetValueOrDefault(p.Id) is { Regard: > 0, Feeling: > 0 } && pairs.Any(pair => pair.p.Id == p.Id))
+                    questions[Appraisal.ToneKey(p.Id)] = Appraisal.Tone(p.Name);
             var mimetic = mimesis is null ? new() : await mimesis.EligibleAsync(moment.PartyId, pairs, DateTimeOffset.UtcNow);
-            foreach (var (p, q) in mimetic) questions[Desires.Mimesis.Key(p, q)] = Desires.Mimesis.Question(p, q);
+            foreach (var (p, q, _) in mimetic) questions[Desires.Mimesis.Key(p, q)] = Desires.Mimesis.Question(p, q);
             var now = DateTimeOffset.UtcNow;
             var sayable = shown.Where(l => moment.Present.Any(q => q.Id == l.SenderId && q.Driver != DriverKind.System)).ToList();
             var staying = minds is not null && sayable.Count > 0 && await minds.OnAsync(moment.PartyId)
-                ? personas.Where(p => Residue.May(stayed.GetValueOrDefault((moment.PartyId, p.Id)), now)).ToList()
+                ? personas.Where(p => Residue.May(stayed.GetValueOrDefault((moment.PartyId, p.Id)), now, axes.GetValueOrDefault(p.Id))).ToList()
                 : new List<ParticipantView>();
             var said = sayable.Select(l => Residue.Option(names.GetValueOrDefault(l.SenderId, "Someone"), l.Text)).ToList();
             foreach (var p in staying) questions[Residue.Key(p.Id)] = Residue.Question(p.Name, said);
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             var answers = await judge.AskAsync(state, questions, cts.Token);
             var shifts = personas.Select(p => (p, Better: Appraisal.Better(answers.Choices.GetValueOrDefault(p.Id.ToString("N"))))).ToList();
             foreach (var (p, better) in shifts)
@@ -86,13 +91,18 @@ public sealed class MomentAppraisal(
                 var self = grains.GetGrain<IPersonaSelfGrain>(WorldKeys.Life(moment.PartyId, p.Id));
                 if (placeId is { } at) await self.FeelAtAsync(at, where, better, better);
                 else await self.ShiftValenceAsync(better, where);
+                if (answers.Choices.TryGetValue(Appraisal.ToneKey(p.Id), out var tone))
+                {
+                    var delta = Appraisal.BatteryChange(axes.GetValueOrDefault(p.Id), tone);
+                    if (delta != 0) await self.RechargeAsync(delta);
+                }
             }
             foreach (var (p, q) in pairs)
                 await grains.GetGrain<IPersonaTiesGrain>(WorldKeys.Life(moment.PartyId, p.Id))
                     .ShiftWarmthAsync(q.Id, Appraisal.Better(answers.Choices.GetValueOrDefault($"{p.Id:N}-{q.Id:N}")));
             logger.LogInformation("Appraisal in {Where}: {Values}{Read}", where, string.Join(", ", shifts.Select(x => $"{x.p.Name}={x.Better:F2}")),
                 standpoints.Count == 0 ? string.Empty : $" ({standpoints.Count} standpoints read)");
-            if (staying.Count > 0) await StayAsync(moment, staying, sayable, names, answers, where, now);
+            if (staying.Count > 0) await StayAsync(moment, staying, sayable, names, axes, answers, where, now);
             if (mimetic.Count > 0) await mimesis!.CatchAsync(moment.PartyId, transcript, mimetic, answers, moment.Present);
         }
         catch (Exception ex)
@@ -103,11 +113,11 @@ public sealed class MomentAppraisal(
 
     private async Task StayAsync(
         Moment moment, IReadOnlyList<ParticipantView> staying, IReadOnlyList<MomentLine> sayable, IReadOnlyDictionary<Guid, string> names,
-        SystemOneAnswers answers, string where, DateTimeOffset now)
+        IReadOnlyDictionary<Guid, BentAxes> axes, SystemOneAnswers answers, string where, DateTimeOffset now)
     {
         foreach (var p in staying)
         {
-            if (Residue.Pick(answers, Residue.Key(p.Id), sayable.Count) is not { } at) continue;
+            if (Residue.Pick(answers, Residue.Key(p.Id), sayable.Count, axes: axes.GetValueOrDefault(p.Id)) is not { } at) continue;
             var line = sayable[at];
             stayed[(moment.PartyId, p.Id)] = now.ToUnixTimeMilliseconds();
             var entry = Residue.Entry(moment, line, where, names.GetValueOrDefault(line.SenderId, "Someone"), line.SenderId == p.Id, now.ToUnixTimeMilliseconds());
@@ -134,6 +144,24 @@ public static class Appraisal
         ["same"] = "about the same",
         ["worse"] = "more distant or put off",
     };
+
+    private static readonly IReadOnlyDictionary<string, string?> Tones = new Dictionary<string, string?>
+    {
+        ["distress"] = "someone else is hurting, upset or openly hostile",
+        ["warmth"] = "the others are at ease and getting on warmly",
+        ["neither"] = "neither comes through clearly",
+    };
+
+    public static string ToneKey(Guid personaId) => $"tone-{personaId:N}";
+
+    public static ChoiceQuestion Tone(string name)
+        => new($"What do the other people in this conversation show, leaving out {name}'s own feelings?", Tones);
+
+    public static double BatteryChange(BentAxes axes, IReadOnlyDictionary<string, double> tone)
+    {
+        var room = new SocialContext(Tense: tone.GetValueOrDefault("distress") > 0.5, Warm: tone.GetValueOrDefault("warmth") > 0.5);
+        return 0.05 * (BentRules.Wear(axes) - BentRules.Wear(axes, room));
+    }
 
     public static ChoiceQuestion Mood(string name)
         => new($"How did this conversation leave {name}'s mood, compared to before it?", Moods);

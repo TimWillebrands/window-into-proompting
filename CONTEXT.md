@@ -98,14 +98,15 @@ _Avoid_: personality, type, class, archetype, alignment, diagnosis, trait.
 
 **Tack**:
 A second of the six that a **Persona** taught themselves on top of their **Bent**: a way of going at things that doesn't come by itself. Direction matters: an Autist with an Empath Tack works out how others are doing; an Empath with an Autist Tack feels it first and then makes a list. It is procedural knowing, so it reaches the voice the way know-how does, as one of their **Intrinsic Skills**, and what weighs for them reads it as a sentence of the **Standpoint**. Never the same as the Bent; most have none.
+It never cancels the Bent. Switching takes effort. Sustained practice of an Acquired Skill can suggest a Tack in that World; the author decides whether it becomes part of Nature.
 _Avoid_: multiclass, spec, secondary type, subclass.
 
 **Standpoint**:
-One or two plain sentences on what gets to one **Persona**: what lifts them, what stings or wears on them, whose troubles reach them. Third person, in their own particulars, never naming a **Bent**. Written with the Bent off the lived sheet (a template sentence stands in until then, and whenever what came back names a type). It is a fact in the state of what weighs for them (the appraisal of a moment, **Reflex**, **Gravity**, **Initiative**) and a note per witness for **Capture**; the voice, the **Life** voicing and a mull never read it, since reading about themselves is how a character turns into a tick. With none known, everything weighs as it did.
+A short, unlabelled third-person account of what lifts someone, what stings and whose troubles reach them. It informs appraisal, **Reflex**, **Gravity**, **Initiative**, **Capture**, the formation of **Stances** and the first **Desires**. Never shown to the voice, a mull or Taking Stock. The editor shows the current reading alongside the cast's coverage and possible pair dynamics; those comparisons never enter a Mind.
 _Avoid_: profile, disposition, temperament (the generator brief's word), persona prompt.
 
 **Residue**:
-The one line of a moment that is still with a **Persona** afterwards. Asked of System One in the appraisal of the moment, with "nothing in particular" always on offer, and sampled, so with their **Standpoint** in the state the same talk leaves different people with different lines. It enters their **Mind** as an event ("Still with you from the Canteen: Bram saying …"), **Privy** to its room when the room is, and is the first thing offered to their next mull. After one, none for ninety minutes. It is how a **Bent** shapes what they think about without any thought being told who they are.
+The one line of a moment that stays with a **Persona**. System One weighs it in appraisal, with “nothing in particular” always on offer. It enters their **Mind** as an event and is offered first to their next mull. A refractory period around ninety minutes varies with how readily they let things go. No thought has to be told who they are.
 _Avoid_: rumination, intrusive thought, highlight, takeaway.
 
 ### Response pipeline

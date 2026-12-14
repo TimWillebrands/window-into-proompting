@@ -4,30 +4,33 @@ import {
     Columns,
     ComboBox,
     CommandButton,
+    Expander,
     FieldRow,
     Meter,
     PropertyList,
     Stack,
-    StatusText,
     Text,
 } from '@partytown/ui';
-import { useGetPersonaBents, useGetPersonaIdBent } from '#api/party-zone';
-import type { Bent, BentCatalogue } from '../../../api/model';
+import {
+    useGetPersonaBents,
+    useGetPersonaCastBents,
+    useGetPersonaIdBent,
+} from '#api/party-zone';
+import type { Bent, BentCatalogue, CastBentSummary } from '../../../api/model';
+import { WORLD_ID } from '../../../lib/world';
 import {
     BENT_NAMES,
     type Build,
     buildName,
     buildOf,
     flip,
-    gradeLabel,
-    gradeTone,
     pick,
     roll,
     settle,
 } from '../bent-build';
 
-const X_AXIS = { low: 'Moral', high: 'Immoral' };
-const Y_AXIS = { low: 'Unemotional', high: 'Emotional' };
+const X_AXIS = { low: 'Others', high: 'Self' };
+const Y_AXIS = { low: 'Unmoved', high: 'Moved' };
 const Z_AXIS = { low: 'Roams', high: 'Locks on' };
 
 const points = (catalogue: BentCatalogue): AxisPadPoint[] =>
@@ -41,54 +44,164 @@ const points = (catalogue: BentCatalogue): AxisPadPoint[] =>
             : { id: kind.bent, label, x: -regard, y: feeling };
     });
 
+function CastBalance({
+    cast,
+    lands,
+    personaId,
+}: {
+    cast: CastBentSummary;
+    lands: Build | null;
+    personaId?: string | null;
+}) {
+    const role = cast.roles.find((entry) => entry.bent === lands?.bent);
+    const others = role
+        ? Number(role.count) -
+          Number(
+              cast.members.some(
+                  (member) =>
+                      member.personaId === personaId &&
+                      member.bent === role.bent,
+              ),
+          )
+        : 0;
+    const shared =
+        others === 0
+            ? 'Nobody else has this leaning.'
+            : others === 1
+              ? 'One other person shares this leaning.'
+              : `${others} others share this leaning.`;
+    const missing = cast.roles
+        .filter((entry) => Number(entry.count) === 0)
+        .map((entry) => BENT_NAMES[entry.bent]);
+    const common = cast.roles
+        .filter((entry) => entry.overrepresented)
+        .map((entry) => `${BENT_NAMES[entry.bent]} (${entry.count})`);
+    const coverage = ({
+        negative = 0,
+        neutral = 0,
+        positive = 0,
+    }: CastBentSummary['focus']) => `${negative} / ${neutral} / ${positive}`;
+    return (
+        <Stack gap="xs">
+            <Text as="p">
+                <Text strong>In this party: </Text>
+                {role
+                    ? shared
+                    : 'Roll favours leanings that fewer people have.'}
+                {role && lands?.tack !== 'Unset' ? ` ${role.role}` : null}
+            </Text>
+            <Expander
+                title="Saved cast"
+                count={cast.members.length}
+                defaultOpen={false}
+            >
+                <Stack gap="sm" pad="sm">
+                    <PropertyList
+                        items={[
+                            {
+                                label: 'Missing',
+                                value: missing.join(', ') || 'None',
+                            },
+                            common.length > 0 && {
+                                label: 'Most common',
+                                value: common.join(', '),
+                            },
+                            {
+                                label: 'Self / middle / others',
+                                value: coverage(cast.regard),
+                            },
+                            {
+                                label: 'Unmoved / middle / moved',
+                                value: coverage(cast.feeling),
+                            },
+                            {
+                                label: 'Roams / middle / locks on',
+                                value: coverage(cast.focus),
+                            },
+                        ]}
+                    />
+                    {cast.dynamics.map((note) => (
+                        <Text as="p" key={note}>
+                            {note}
+                        </Text>
+                    ))}
+                    <PropertyList
+                        items={cast.members.map((member) => ({
+                            label: member.name,
+                            value: buildName(member),
+                        }))}
+                    />
+                </Stack>
+            </Expander>
+        </Stack>
+    );
+}
+
 export default function BentSheet({
     personaId,
     name,
     bent,
     tack,
+    saving,
+    unsaved,
     onChange,
 }: {
     personaId?: string | null;
     name: string;
     bent: Bent;
     tack: Bent;
+    saving: boolean;
+    unsaved: boolean;
     onChange: (build: Build) => void;
 }) {
     const catalogue =
         useGetPersonaBents({
             query: { staleTime: Number.POSITIVE_INFINITY },
         }).data?.data ?? null;
-    const kept = useGetPersonaIdBent(personaId ?? '').data;
-    const read = kept?.status === 200 ? kept.data : null;
-
+    const party = useGetPersonaCastBents({ partyId: WORLD_ID });
+    const cast = party.data?.status === 200 ? party.data.data : null;
+    const peers =
+        cast?.members.filter(
+            (member) =>
+                member.personaId !== personaId && member.bent !== 'Unset',
+        ) ?? [];
+    const kept = useGetPersonaIdBent(personaId ?? '');
+    const updating = saving || unsaved || (!!personaId && kept.isPending);
+    const read = !updating && kept.data?.status === 200 ? kept.data.data : null;
     const held = settle({ bent, tack });
     const set = (next: Build) => onChange(settle(next));
     const build = buildOf(catalogue, held);
     const seen =
-        held.bent === 'Unset' && read && read.bent !== 'Unset'
-            ? buildOf(catalogue, { bent: read.bent, tack: read.tack })
+        held.bent === 'Unset' && read && !read.authored
+            ? buildOf(catalogue, read)
             : null;
     const lands = build ?? seen;
     const kind = catalogue?.bents.find((k) => k.bent === held.bent);
-    const tone = build ? gradeTone(build.grade) : null;
     const who = name.trim().split(' ')[0] || 'This one';
+    const suggestion = read?.suggestedTack;
 
     return (
         <Stack gap="md">
             <Text as="p" tone="muted">
                 What gets to them: how a moment lands, what stays with them and
-                where their mind goes. The World weighs with it; they never read
-                it themselves.
+                where their mind goes. They never see these labels.
             </Text>
             <Columns gap="lg" narrowBelow={520}>
                 {catalogue ? (
                     <Columns.Column weight={0.9} minWidth="276px" gap="xs">
                         <AxisPad
-                            label="Class"
+                            label="Leaning"
                             xAxis={X_AXIS}
                             yAxis={Y_AXIS}
                             zAxis={Z_AXIS}
                             points={points(catalogue)}
+                            peers={peers.map((peer) => ({
+                                id: peer.personaId,
+                                label: `${peer.name}: ${buildName(peer)}`,
+                                x: -Number(peer.regard),
+                                y: Number(peer.feeling),
+                                z: Number(peer.focus),
+                            }))}
                             first={held.bent === 'Unset' ? null : held.bent}
                             second={held.tack === 'Unset' ? null : held.tack}
                             firstLabel="bent"
@@ -105,8 +218,11 @@ export default function BentSheet({
                             onPick={(id) => set(pick(held, id as Bent))}
                         />
                         <Text as="p" tone="muted">
-                            Pick a class. Pick a second to multiclass. Pick one
-                            again to drop it.
+                            Pick a leaning, then a second they taught
+                            themselves. Pick one again to drop it.
+                            {peers.length > 0
+                                ? ' Grey dots show the others.'
+                                : null}
                         </Text>
                     </Columns.Column>
                 ) : null}
@@ -134,7 +250,7 @@ export default function BentSheet({
                     <FieldRow
                         label="Tack"
                         labelWidth="compact"
-                        hint="A second one they taught themselves on top. It takes them effort."
+                        hint="A way of acting they learnt. It still takes effort."
                     >
                         <ComboBox
                             disabled={held.bent === 'Unset'}
@@ -169,15 +285,7 @@ export default function BentSheet({
                                 <Text as="h3" size="title" strong>
                                     {buildName(held)}
                                 </Text>
-                                {tone ? (
-                                    <StatusText as="span" tone={tone}>
-                                        {gradeLabel(build.grade)}
-                                    </StatusText>
-                                ) : (
-                                    <Text tone="muted">
-                                        {gradeLabel(build.grade)}
-                                    </Text>
-                                )}
+                                <Text tone="muted">{build.grade}</Text>
                             </Stack>
                             <Text as="p">{build.note}</Text>
                             <PropertyList
@@ -192,12 +300,12 @@ export default function BentSheet({
                                         value: `To ${build.learned}.`,
                                     },
                                     {
-                                        label: 'Stamina in company',
+                                        label: 'Stamina in group chatter',
                                         value: (
                                             <Meter
                                                 tone="go"
                                                 value={Number(build.stamina)}
-                                                label="Stamina in company"
+                                                label="Stamina in group chatter"
                                             />
                                         ),
                                     },
@@ -206,9 +314,9 @@ export default function BentSheet({
                         </Stack>
                     ) : (
                         <Text as="p" tone="muted">
-                            {seen && read
-                                ? `Not set. The World read ${buildName({ bent: read.bent, tack: read.tack })} off who they are; the pad shows where that lands.`
-                                : 'Not set. The World reads it off who they are. Pick a class to set it yourself, or roll for one.'}
+                            {seen
+                                ? `Not set. The World read ${buildName(seen)} off who they are; the pad shows where that lands.`
+                                : 'Not set. The World reads it off who they are. Pick a leaning to set it yourself, or roll for one.'}
                         </Text>
                     )}
                 </Columns.Column>
@@ -216,8 +324,16 @@ export default function BentSheet({
             <Stack direction="row" gap="sm" wrap>
                 <CommandButton
                     type="button"
-                    disabled={!catalogue}
-                    onClick={() => catalogue && set(roll(catalogue))}
+                    disabled={!catalogue || party.isPending}
+                    onClick={() =>
+                        catalogue &&
+                        set(
+                            roll(
+                                catalogue,
+                                peers.map((peer) => peer.bent),
+                            ),
+                        )
+                    }
                 >
                     Roll
                 </CommandButton>
@@ -236,13 +352,36 @@ export default function BentSheet({
                     Read off the sheet
                 </CommandButton>
             </Stack>
-            {read?.standpoint && read.bent !== 'Unset' ? (
-                <Text as="p" tone="muted">
-                    {read.authored ? 'As set' : 'Read off the sheet'}:{' '}
-                    {read.tack === 'Unset'
-                        ? BENT_NAMES[read.bent]
-                        : `${BENT_NAMES[read.bent]}, with ${BENT_NAMES[read.tack]} on top`}
-                    . {read.standpoint}
+            <Text as="p" tone="muted" aria-live="polite">
+                {updating
+                    ? unsaved && !saving
+                        ? 'Updating standpoint… Save Changes to apply this draft.'
+                        : 'Updating standpoint…'
+                    : read?.read && read.standpoint
+                      ? `${read.authored ? 'As set' : 'Read off the sheet'}: ${buildName(read)}. ${read.standpoint}`
+                      : 'Standpoint unavailable.'}
+            </Text>
+            {read &&
+            read.bent !== 'Unset' &&
+            suggestion &&
+            suggestion !== 'Unset' ? (
+                <Stack direction="row" gap="sm" align="center" wrap>
+                    <Text>Learned in play: {BENT_NAMES[suggestion]}.</Text>
+                    <CommandButton
+                        type="button"
+                        onClick={() =>
+                            set({ bent: read.bent, tack: suggestion })
+                        }
+                    >
+                        Use {buildName({ bent: read.bent, tack: suggestion })}
+                    </CommandButton>
+                </Stack>
+            ) : null}
+            {cast ? (
+                <CastBalance cast={cast} lands={lands} personaId={personaId} />
+            ) : party.isError ? (
+                <Text tone="muted">
+                    Cast unavailable. Roll uses the usual odds.
                 </Text>
             ) : null}
         </Stack>

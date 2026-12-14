@@ -26,14 +26,19 @@ public static class Residue
 
     public static string Option(string speaker, string text) => $"{speaker}: {WorldStream.Clip(text, LineClip)}";
 
-    public static bool May(long lastAt, DateTimeOffset now)
-        => lastAt <= 0 || now.ToUnixTimeMilliseconds() - lastAt >= (long)Refractory.TotalMilliseconds;
+    public static bool May(long lastAt, DateTimeOffset now, BentAxes axes = default)
+    {
+        if (lastAt <= 0) return true;
+        var unmoved = Math.Max(0, -axes.Regard) * Math.Max(0, -axes.Feeling);
+        var hold = Math.Max(BentRules.Inward(axes), BentRules.Fed(axes)) - unmoved;
+        return now.ToUnixTimeMilliseconds() - lastAt >= Refractory.TotalMilliseconds * (1 - 0.2 * hold);
+    }
 
-    public static int? Pick(SystemOneAnswers answers, string key, int count, Random? random = null)
+    public static int? Pick(SystemOneAnswers answers, string key, int count, Random? random = null, BentAxes axes = default)
     {
         if (count == 0 || !answers.Choices.TryGetValue(key, out var dist) || dist.Count == 0) return null;
         answers.Damp(key, option => dist[option] < Floor ? 0 : 1);
-        var pick = answers.SampleChoice(key, Temperature, random);
+        var pick = answers.SampleChoice(key, BentRules.ChoiceTemperature(Temperature, axes), random);
         return pick != Nothing && int.TryParse(pick, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n >= 1 && n <= count ? n - 1 : null;
     }
 

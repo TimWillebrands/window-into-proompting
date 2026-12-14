@@ -1,10 +1,26 @@
+using PartyTown.Model;
 using PartyTown.Services.Memory;
 using PartyTown.Services.ResponsePipeline;
+using PartyTown.World.Self;
 
 namespace BackendTest;
 
 public sealed class StanceBlockTest
 {
+    [Fact]
+    public void Consolidation_TheStandpointSurvivesBioClipping_WithoutLabellingTheSubject()
+    {
+        var note = BentRules.Standpoint("Noor", Bent.Empath, Bent.Psycho);
+        var subject = new ConsolidationSubject(Guid.NewGuid(), "Noor Bakker", new string('a', 2000) + "trailing bio", note);
+        var state = StanceConsolidator.SubjectState(subject);
+        Assert.StartsWith("Persona: Noor Bakker\nBio: a", state);
+        Assert.DoesNotContain("trailing bio", state);
+        Assert.EndsWith($"\nWhat gets to Noor: {note}", state);
+        Assert.DoesNotContain("Empath", state);
+        Assert.DoesNotContain("Psycho", state);
+        Assert.Equal("Persona: Noor Bakker\nBio: (no bio)", StanceConsolidator.SubjectState(subject with { Bio = null, Standpoint = null }));
+    }
+
     [Fact]
     public void Render_Empty_OmitsBlock()
     {

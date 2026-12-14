@@ -42,29 +42,27 @@ public class BentTest
     }
 
     [Fact]
-    public void ATack_PullsPartWay_AndDirectionMatters()
+    public void ATack_LeavesTheBaselineIntact_AndSystematicPracticeSharpensFocus()
     {
         var learnedCare = BentRules.Axes(Bent.Autist, Bent.Empath);
         var learnedSystem = BentRules.Axes(Bent.Empath, Bent.Autist);
         Assert.NotEqual(learnedCare, learnedSystem);
-        Assert.Equal(0.4, learnedCare.Regard, 6);
-        Assert.Equal(0.6, learnedCare.Focus, 6);
+        Assert.Equal(BentRules.Axes(Bent.Autist), learnedCare);
         Assert.Equal(1, learnedSystem.Regard, 6);
         Assert.Equal(0.5, learnedSystem.Focus, 6);
         Assert.Equal(BentRules.Axes(Bent.Empath), BentRules.Axes(Bent.Empath, Bent.Empath));
     }
 
     [Fact]
-    public void ANormieTack_Softens_AndAnAutistTack_Sharpens()
+    public void OpposingWays_CostMoreToExercise_WithoutCancellingSensitivity()
     {
-        var softened = BentRules.Axes(Bent.Narcissist, Bent.Normie);
-        Assert.Equal(-0.6, softened.Regard, 6);
-        Assert.Equal(0.6, softened.Feeling, 6);
-
-        var half = new BentAxes(0.5, -0.5, 0);
-        Assert.True(Math.Abs(BentRules.Axes(Bent.Schizo, Bent.Autist).Feeling) >= Math.Abs(BentRules.Axes(Bent.Schizo).Feeling));
-        Assert.Equal(0.5, BentRules.Axes(Bent.Schizo, Bent.Autist).Focus, 6);
-        Assert.Equal(0.65, Math.Clamp(half.Regard * BentRules.Sharpen, -1, 1), 6);
+        Assert.Equal(BentRules.Axes(Bent.Empath), BentRules.Axes(Bent.Empath, Bent.Psycho));
+        Assert.Equal(BentRules.Axes(Bent.Psycho), BentRules.Axes(Bent.Psycho, Bent.Empath));
+        var effort = BentRules.CrossGrainEffort(Bent.Empath, Bent.Psycho);
+        Assert.True(effort > BentRules.CrossGrainEffort(Bent.Empath, Bent.Schizo));
+        Assert.True(BentRules.CrossGrainEffort(Bent.Narcissist, Bent.Autist) > BentRules.CrossGrainEffort(Bent.Autist, Bent.Schizo));
+        Assert.Equal(0, BentRules.CrossGrainEffort(Bent.Empath, Bent.Unset));
+        Assert.True(BentRules.Wear(BentRules.Axes(Bent.Empath), effort: effort) > 1);
     }
 
     [Fact]
@@ -82,16 +80,22 @@ public class BentTest
     }
 
     [Fact]
-    public void TalkFeedsTheOneWhoNeedsToBeNoticed_AndWearsOnTheOneWhoStandsApart()
+    public void TheSameTalkCostsDifferentAmountsDependingOnWhoIsThereAndWhatHappens()
     {
-        Assert.True(BentRules.Wear(BentRules.Axes(Bent.Narcissist)) < 1);
-        Assert.True(BentRules.Wear(BentRules.Axes(Bent.Schizo)) > 1);
-        Assert.True(BentRules.Wear(BentRules.Axes(Bent.Autist)) > 1);
+        var seen = BentRules.Axes(Bent.Narcissist);
+        var care = BentRules.Axes(Bent.Empath);
+        var exact = BentRules.Axes(Bent.Autist);
+        var apart = BentRules.Axes(Bent.Schizo);
+        Assert.True(BentRules.Wear(seen, new(Attended: true)) < 1 && BentRules.Wear(seen) > 1);
+        Assert.True(BentRules.Wear(care, new(Tense: true)) > 1 && BentRules.Wear(care, new(Warm: true)) < 1);
+        Assert.True(BentRules.Wear(exact, new(Noisy: true)) > 1 && BentRules.Wear(exact, new(Direct: true)) < 1);
+        Assert.True(BentRules.Wear(exact, new(Skilled: true, Noisy: true)) < 1);
+        Assert.True(BentRules.Wear(apart, new(Ideas: true)) < 1 && BentRules.Wear(apart) > 1);
         Assert.Equal(1, BentRules.Wear(BentRules.Axes(Bent.Psycho)), 6);
         Assert.Equal(1, BentRules.Wear(BentRules.Axes(Bent.Empath)), 6);
 
         var usual = SelfMath.Drain(1, 0.5);
-        Assert.True(SelfMath.Drain(1, 0.5, BentRules.Wear(BentRules.Axes(Bent.Narcissist))) > usual);
+        Assert.True(SelfMath.Drain(1, 0.5, BentRules.Wear(seen, new(Attended: true))) > usual);
         Assert.True(SelfMath.Drain(1, 0.5, BentRules.Wear(BentRules.Axes(Bent.Schizo))) < usual);
         Assert.Equal(usual, SelfMath.Drain(1, 0.5, 1), 9);
     }
@@ -225,20 +229,17 @@ public class BentTest
     }
 
     [Theory]
-    [InlineData(Bent.Schizo, Bent.Empath, "S+", 5)]
-    [InlineData(Bent.Empath, Bent.Schizo, "S+", 5)]
-    [InlineData(Bent.Autist, Bent.Psycho, "S", 4)]
-    [InlineData(Bent.Psycho, Bent.Schizo, "A+", 3.5)]
-    [InlineData(Bent.Schizo, Bent.Psycho, "?", 0.5)]
-    [InlineData(Bent.Normie, Bent.Empath, "A", 3)]
-    [InlineData(Bent.Autist, Bent.Empath, "B+", 2.5)]
-    [InlineData(Bent.Empath, Bent.Autist, "C", 1)]
-    [InlineData(Bent.Schizo, Bent.Normie, "B", 2)]
-    [InlineData(Bent.Psycho, Bent.Narcissist, "A-F", 1.5)]
-    [InlineData(Bent.Psycho, Bent.Empath, "?", 0.5)]
-    public void ABuildHasTheGradeTheVideoGaveIt_AndTheDrawFollowsTheGrade(Bent bent, Bent tack, string grade, double workable)
+    [InlineData(Bent.Schizo, Bent.Empath, 5)]
+    [InlineData(Bent.Autist, Bent.Psycho, 4)]
+    [InlineData(Bent.Psycho, Bent.Schizo, 3.5)]
+    [InlineData(Bent.Schizo, Bent.Psycho, 0.5)]
+    [InlineData(Bent.Normie, Bent.Empath, 3)]
+    [InlineData(Bent.Autist, Bent.Empath, 2.5)]
+    [InlineData(Bent.Empath, Bent.Autist, 1)]
+    [InlineData(Bent.Schizo, Bent.Normie, 2)]
+    [InlineData(Bent.Psycho, Bent.Narcissist, 1.5)]
+    public void TheDrawWeightsDependOnDirection(Bent bent, Bent tack, double workable)
     {
-        Assert.Equal(grade, BentBuilds.Grade(bent, tack));
         Assert.Equal(workable, BentRules.Workable(bent, tack));
     }
 
@@ -263,19 +264,19 @@ public class BentTest
 
         var solo = catalogue.Builds.Single(b => b.Bent == Bent.Narcissist && b.Tack == Bent.Unset);
         Assert.Equal(BentBuilds.Role(Bent.Narcissist), solo.Note);
-        Assert.Equal(catalogue.Builds.Max(b => b.Stamina), solo.Stamina);
         var apart = catalogue.Builds.Single(b => b.Bent == Bent.Schizo && b.Tack == Bent.Unset);
         Assert.True(apart.Stamina < catalogue.Builds.Single(b => b.Bent == Bent.Normie && b.Tack == Bent.Unset).Stamina);
         var learned = catalogue.Builds.Single(b => b.Bent == Bent.Autist && b.Tack == Bent.Empath);
         Assert.Equal(BentRules.Learned(Bent.Empath), learned.Learned);
-        Assert.Equal(0.4, learned.Regard, 3);
+        Assert.Equal(BentRules.Axes(Bent.Autist).Regard, learned.Regard);
         Assert.Equal(catalogue.NoTack, BentRules.NoTack);
     }
 
     [Fact]
     public void Brief_HandsTheGeneratorWhatGetsToThem_InPlainWords()
     {
-        var brief = PersonaBrief.Compose("a tram driver", new Random(1), Array.Empty<string>(), Array.Empty<(string, string?)>(), new[] { Bent.Normie });
+        var (brief, bent, tack) = PersonaBrief.Compose("a tram driver", new Random(1), Array.Empty<string>(), Array.Empty<(string, string?)>(), new[] { Bent.Normie });
+        Assert.Contains(BentRules.Brief(bent, tack), brief);
         Assert.Contains("- What gets to them: ", brief);
         Assert.Null(BentRulesLabel(brief));
         Assert.Contains("- What gets to them: ", BentRules.Brief(Bent.Autist, Bent.Empath));

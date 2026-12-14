@@ -56,7 +56,7 @@ public static class ReflexProbes
         new("knock strained", P(PerceptKind.Knock), S(bond: Strained)),
     };
 
-    [Probe("Reflex calibration: 23 Percepts across every channel through the real judge; raw vs shaped distribution, torn flag, latency. Needs OPENROUTER_API_KEY.")]
+    [Probe("Reflex calibration: 23 Percepts across every channel through the real judge; raw vs shaped distribution, torn flag, latency. Set BENCH_BENT to compare with a standpoint. Needs OPENROUTER_API_KEY.")]
     public static async Task Reflex_Calibration(Bench bench)
     {
         var key = Environment.GetEnvironmentVariable("OPENROUTER_API_KEY");
@@ -68,10 +68,12 @@ public static class ReflexProbes
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
         var judge = new HttpSystemOneJudge(http, "openrouter-jev", HttpSystemOneJudge.OpenRouterUrl, key, HttpSystemOneJudge.OpenRouterModel, NullLogger<HttpSystemOneJudge>.Instance);
 
+        var standpoint = BentProbes.Calibration(bench);
         foreach (var s in Scenarios)
         {
             var clock = Stopwatch.StartNew();
-            var answers = await judge.AskAsync(ReflexWeighing.State(s.Percept, s.Sense), ReflexWeighing.Ask(s.Percept, s.Sense.Name), bench.Cancellation);
+            var sense = s.Sense with { Standpoint = standpoint(s.Sense.Name) };
+            var answers = await judge.AskAsync(ReflexWeighing.State(s.Percept, sense), ReflexWeighing.Ask(s.Percept, sense.Name), bench.Cancellation);
             var ms = clock.ElapsedMilliseconds;
             if (!answers.Choices.TryGetValue(ReflexWeighing.Key, out var raw))
             {

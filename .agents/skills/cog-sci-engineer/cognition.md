@@ -498,10 +498,12 @@ label in them.
 | --- | --- | --- |
 | Appraisal of a moment | a line per Persona at the top of the state; also asks what stays (Residue) | 9 |
 | Reflex | a line after the bio in `ReflexWeighing.State` | 3, 5 |
-| Gravity | a line after the bio in `Gravity.State` | 3, 5 |
+| Gravity | a line after the bio; focus shapes recall sampling and inward attention shifts one quota slot toward relevance | 3, 5 |
 | Initiative | a line after the identity in the `next` call's state; focus moves its sampling temperature | 2, 6 |
 | Capture | a note per witness in the extractor's roster | 9 |
-| Mulling | never the Standpoint: a Residue is offered first; focus moves its temperature and what counts as a repeat | 8 |
-| The voice | never the Standpoint: a Tack becomes one of their Intrinsic Skills | 5, 7 |
+| Consolidation and Desires | third-person readers consider what gets to them; Mimesis varies susceptibility and rivalry | 9 |
+| Company | attention, noise, ideas, skill match and switching effort change speaking costs; distress carries a battery cost in appraisal; solitude and company change restlessness | 2, 5, 9 |
+| Mulling | never the Standpoint: a Residue is offered first; inward attention changes cadence, focus affects sampling and repetition | 8 |
+| The voice | never the Standpoint: the Tack is separate know-how. Sustained practice can suggest a Tack to the author; cast balance is also author-only | 5, 7 |
 
 Code: `backend/World/Self/Bent.cs` (`BentRules`, `BentPrompts`, `Bents`), `backend/World/Self/LivedSheet.cs` (`EnsureBentAsync`), `backend/World/Self/Residue.cs`, `docs/adr/0075-bent.md`

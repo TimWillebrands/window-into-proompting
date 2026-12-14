@@ -15,7 +15,10 @@ public sealed class LlmCallRecorder : IIncomingGrainCallFilter
         IReadOnlyList<LlmChatMessage> Messages,
         string? ResponseFormat,
         DateTimeOffset At,
-        double InvokeMs);
+        double InvokeMs)
+    {
+        public string? Failure { get; init; }
+    }
 
     private static readonly ConcurrentQueue<Recorded> _calls = new();
     private static int _seq;
@@ -33,18 +36,28 @@ public sealed class LlmCallRecorder : IIncomingGrainCallFilter
         }
 
         var sw = Stopwatch.StartNew();
-        await context.Invoke();
-        sw.Stop();
-
-        _calls.Enqueue(new Recorded(
-            Interlocked.Increment(ref _seq),
-            method,
-            context.Grain.GetType().Name,
-            job.JobComplexity,
-            job.Messages,
-            job.ResponseFormat,
-            DateTimeOffset.UtcNow,
-            sw.Elapsed.TotalMilliseconds));
+        string? failure = null;
+        try
+        {
+            await context.Invoke();
+        }
+        catch (Exception ex)
+        {
+            failure = ex is LlmRefusalException ? ex.Message : ex.GetType().Name;
+            throw;
+        }
+        finally
+        {
+            _calls.Enqueue(new Recorded(
+                Interlocked.Increment(ref _seq),
+                method,
+                context.Grain.GetType().Name,
+                job.JobComplexity,
+                job.Messages,
+                job.ResponseFormat,
+                DateTimeOffset.UtcNow,
+                sw.Elapsed.TotalMilliseconds) { Failure = failure });
+        }
     }
 
     private static (LlmGenerationJob? Job, string Method) ExtractJob(IIncomingGrainCallContext context)

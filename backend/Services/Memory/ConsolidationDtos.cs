@@ -10,7 +10,7 @@ public sealed record ConsolidationBatch(
     DateTimeOffset? Watermark,
     IReadOnlyList<UnconsolidatedRecollection> Items);
 
-public sealed record ConsolidationSubject(Guid PersonaId, string Name, string? Bio);
+public sealed record ConsolidationSubject(Guid PersonaId, string Name, string? Bio, string? Standpoint = null);
 
 public sealed record ConsolidationRosterEntry(Guid PersonaId, string Name);
 

@@ -159,8 +159,11 @@ public sealed class PlacesApp(IGrainFactory grains, WorldMemory? memory = null) 
         var lived = await SelfOf(ctx).GetStateAsync();
         var feltAt = DateTimeOffset.Now;
         var valence = Self.SelfMath.Valence(lived, feltAt);
-        var stay = ArenaFit.Restless(ctx.Fit is { } fit && fit.PlaceId == self.PlaceId ? fit.Better : null);
-        if (here is not null && !here.LivesIn(ctx.Self.Id)) stay = Self.Belonging.Stay(stay, Self.Belonging.Warmth(lived.Places, here.Id, feltAt));
+        var company = others.Count(o => !o.IsWalking && !o.Asleep);
+        var warmthHere = here is not null && !here.LivesIn(ctx.Self.Id) ? Self.Belonging.Warmth(lived.Places, here.Id, feltAt) : 0;
+        var stay = ArenaFit.Restless(ctx.Fit is { } fit && fit.PlaceId == self.PlaceId ? fit.Better : null,
+            Self.Bents.Axes(ctx.Self), company, here?.Kind == PlaceKinds.Public, Self.Belonging.IsHaunt(warmthHere));
+        stay = Self.Belonging.Stay(stay, warmthHere);
         var restless = stayed > stay && !awayHere && tired < Self.Tiredness.Flagging;
         if (awayHere) sb.AppendLine($"Heading off now means you're no longer {self.AwayAs ?? "away"}.");
         else if (stayed > TimeSpan.FromMinutes(20)) sb.AppendLine($"You've been {(here?.LivesIn(ctx.Self.Id) == true ? "at home" : "here")} for {WorldStream.Ago(self.ArrivedAt, ctx.Now).Replace(" ago", "")}.");
@@ -192,7 +195,7 @@ public sealed class PlacesApp(IGrainFactory grains, WorldMemory? memory = null) 
         var elsewhere = new List<string>();
         var myDistrict = here?.DistrictId ?? snapshot.Places.FirstOrDefault(p => p.Id == self.CameFrom)?.DistrictId ?? Districts.Centre;
         var further = new List<(Place Place, List<string> There)>();
-        var peopledOut = !self.IsWalking && reserves.Battery < Self.SelfMath.PeopledOut && others.Any(o => !o.IsWalking && !o.Asleep);
+        var peopledOut = !self.IsWalking && reserves.Battery < Self.SelfMath.PeopledOut && company > 0;
         var runDown = Self.Belonging.RunDown(valence, reserves);
         var well = Self.Belonging.Well(valence, reserves);
         var visited = well ? await places.GetVisitDaysAsync(ctx.Self.Id) : null;

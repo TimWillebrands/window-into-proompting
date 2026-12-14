@@ -53,9 +53,15 @@ public sealed class MemoryRepositoryIntegrationTest(MemoryGraphFixture fixture)
                 ["Hana"] = new("you defended Lisp from Vlad's eye-roll", 0.8),
             });
 
-        var repo = new MemoryRepository(fixture.Factory, fake, NullLogger<MemoryRepository>.Instance);
+        var cluster = new BentDistillTest.Fixture();
+        await cluster.InitializeAsync();
+        await using var lifetime = cluster.Cluster;
+        await cluster.GrainFactory.GetGrain<PartyTown.Grains.IPersonaGrain>(personaVlad.Id)
+            .SetPersona(new Persona(personaVlad.Id, "Vlad", "Vlad likes books.", null) { Bent = Bent.Empath });
+        var repo = new MemoryRepository(fixture.Factory, fake, NullLogger<MemoryRepository>.Instance, cluster.GrainFactory);
 
         var result = await repo.CaptureAsync(Moment.FromMessages(partyId, MomentSources.Rooms, roomId, recentContext, messageId, new[] { personaVlad, personaHana, userBob }), CancellationToken.None);
+        Assert.Contains(fake.Witnesses, t => t.PersonaId == personaVlad.Id && !string.IsNullOrEmpty(t.Standpoint));
 
         Assert.True(result.EventCreated);
         Assert.Equal(2, result.RecollectionsCreated);
@@ -1193,6 +1199,8 @@ public sealed class MemoryRepositoryIntegrationTest(MemoryGraphFixture fixture)
         EventExtraction? extraction,
         IReadOnlyDictionary<string, RecollectionDraft> recollectionByPersona) : IMemoryExtractor
     {
+        public IReadOnlyList<RecollectionTarget> Witnesses { get; private set; } = Array.Empty<RecollectionTarget>();
+
         public Task<EventExtraction?> ExtractEventAsync(
             ChatMessage sourceMessage,
             string sourceAuthorName,
@@ -1210,6 +1218,7 @@ public sealed class MemoryRepositoryIntegrationTest(MemoryGraphFixture fixture)
             Func<Guid, string> resolveAuthorName,
             CancellationToken cancellationToken)
         {
+            Witnesses = targets;
             var result = new Dictionary<Guid, RecollectionDraft>();
             foreach (var t in targets)
             {

@@ -1,4 +1,6 @@
+using PartyTown.Model;
 using PartyTown.Services.Memory;
+using PartyTown.World.Self;
 
 namespace BackendTest;
 
@@ -45,6 +47,27 @@ public class MemoryProjectionTest
     [InlineData(3, 2)]
     [InlineData(1, 1)]
     public void RelevantSlots_AtMostHalf_RoundedUp(int limit, int slots) => Assert.Equal(slots, RecallRanking.RelevantSlots(limit));
+
+    [Theory]
+    [InlineData(Bent.Autist, 4, 3)]
+    [InlineData(Bent.Schizo, 4, 3)]
+    [InlineData(Bent.Normie, 4, 1)]
+    [InlineData(Bent.Autist, 10, 6)]
+    [InlineData(Bent.Schizo, 10, 6)]
+    [InlineData(Bent.Normie, 10, 4)]
+    [InlineData(Bent.Autist, 2, 1)]
+    [InlineData(Bent.Normie, 2, 1)]
+    public void QuotaUnion_TiltsOneSeatWithoutCrowdingOutEitherArm(Bent bent, int limit, int relevantCount)
+    {
+        var read = new BentRead(bent, Bent.Unset, BentRules.Standpoint("Mara", bent, Bent.Unset), Authored: true);
+        var relevant = Enumerable.Range(0, 10).Select(i => Cand($"topic{i}", 0.9 - i * 0.01, 500 + i, true));
+        var recent = Enumerable.Range(0, 20).Select(i => Cand($"latest{i}", 0.5 - i * 0.01, i, false));
+
+        var picked = RecallRanking.QuotaUnion(relevant.Concat(recent).ToList(), limit, read);
+
+        Assert.Equal(Enumerable.Range(0, relevantCount).Select(i => $"topic{i}")
+            .Concat(Enumerable.Range(0, limit - relevantCount).Select(i => $"latest{i}")), picked.Select(m => m.Snippet));
+    }
 
     [Fact]
     public void QuotaUnion_SmallLimit_KeepsTheLatestMoments()

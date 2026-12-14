@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PartyTown.Grains.Generation;
@@ -14,6 +15,7 @@ public static class BentProbes
 {
     private const int Samples = 2;
     private const string Name = "Noor";
+    private const string Bio = "Noor is 34 and plans timetables for the railways. She lives in Oost with a cat. She gets by.";
 
     private sealed record Scene(string Key, string Other, (string Who, string Text)[] Lines, Bent Lifts, Bent Stings);
 
@@ -80,14 +82,34 @@ public static class BentProbes
         }, Bent.Schizo, Bent.Normie),
     };
 
+    private static readonly (Bent Bent, Bent Tack)[] Reversals =
+    {
+        (Bent.Autist, Bent.Empath),
+        (Bent.Empath, Bent.Psycho),
+    };
+
     private static readonly (Bent Bent, Bent Tack)[] Arms =
         new[] { (Bent.Unset, Bent.Unset) }
             .Concat(BentRules.All.Select(b => (b, Bent.Unset)))
-            .Append((Bent.Autist, Bent.Empath)).Append((Bent.Empath, Bent.Autist)).Append((Bent.Narcissist, Bent.Normie))
+            .Concat(Reversals.SelectMany(pair => new[] { pair, (pair.Tack, pair.Bent) }))
+            .Append((Bent.Narcissist, Bent.Normie))
             .ToArray();
 
     private static string Arm((Bent Bent, Bent Tack) arm)
         => arm.Bent == Bent.Unset ? "no bent" : arm.Tack == Bent.Unset ? BentRules.Key(arm.Bent) : $"{BentRules.Key(arm.Bent)}>{BentRules.Key(arm.Tack)}";
+
+    private static string? Standpoint((Bent Bent, Bent Tack) arm)
+        => arm.Bent == Bent.Unset ? null : BentRules.Standpoint(Name, arm.Bent, arm.Tack);
+
+    internal static Func<string, string?> Calibration(Bench bench)
+    {
+        var key = Environment.GetEnvironmentVariable("BENCH_BENT");
+        if (string.IsNullOrWhiteSpace(key)) return _ => null;
+        var bent = BentRules.All.SingleOrDefault(b => BentRules.Key(b).Equals(key, StringComparison.OrdinalIgnoreCase));
+        if (bent == Bent.Unset) throw new ArgumentException($"Unknown BENCH_BENT: {key}");
+        bench.Observe("standpoint in judge state only", BentRules.Key(bent));
+        return name => BentRules.Standpoint(name, bent, Bent.Unset);
+    }
 
     private static HttpSystemOneJudge? Judge(HttpClient http)
     {
@@ -100,7 +122,7 @@ public static class BentProbes
         return new HttpSystemOneJudge(http, "openrouter-jev", HttpSystemOneJudge.OpenRouterUrl, key, HttpSystemOneJudge.OpenRouterModel, NullLogger<HttpSystemOneJudge>.Instance);
     }
 
-    [Probe("Bent in appraisal (ADR 0075): one persona, six talks (praised while a friend is hurting, passed over, pressed someone and won, pleasant nothing, deep on their thing, an odd idea) × no bent, the six bents and three tacks, through the real judge with the real MomentAppraisal questions; mood, warmth toward the other and which line stays, 2 samples each. Shows whether one standpoint line makes the same talk land differently, and whether an off-type talk stays 'same'. Needs OPENROUTER_API_KEY.")]
+    [Probe("Bent in appraisal (ADR 0075): six talks × no bent, the six bents and five tacks, through the real judge with the MomentAppraisal questions; mood, warmth and which line stays, 2 samples each. Compare both directions of Autist/Empath and Empath/Psycho. Needs OPENROUTER_API_KEY.")]
     public static async Task Bent_Appraisal(Bench bench)
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
@@ -118,9 +140,7 @@ public static class BentProbes
             stays[scene.Key] = new();
             foreach (var arm in Arms)
             {
-                var standpoints = arm.Bent == Bent.Unset
-                    ? Array.Empty<string>()
-                    : new[] { BentRules.State(Name, BentRules.Standpoint(Name, arm.Bent, arm.Tack)) };
+                var standpoints = Standpoint(arm) is { } note ? new[] { BentRules.State(Name, note) } : Array.Empty<string>();
                 var state = Appraisal.State(standpoints, transcript);
                 var questions = new Dictionary<string, SystemOneQuestion>
                 {
@@ -128,12 +148,17 @@ public static class BentProbes
                     ["tie"] = Appraisal.Toward(Name, scene.Other),
                     ["stay"] = Residue.Question(Name, said),
                 };
+                var axes = BentRules.Axes(arm.Bent, arm.Tack);
+                var battery = new List<double>();
+                if (axes is { Regard: > 0, Feeling: > 0 }) questions["tone"] = Appraisal.Tone(Name);
                 var mood = new List<double>();
                 var tie = new List<double>();
                 var stay = new Dictionary<string, double>();
                 for (var i = 0; i < Samples; i++)
                 {
                     var answers = await judge.AskAsync(state, questions, bench.Cancellation);
+                    if (answers.Choices.TryGetValue("tone", out var tone))
+                        battery.Add(Appraisal.BatteryChange(axes, tone));
                     mood.Add(Appraisal.Better(answers.Choices.GetValueOrDefault("mood")));
                     tie.Add(Appraisal.Better(answers.Choices.GetValueOrDefault("tie")));
                     foreach (var (option, p) in answers.Choices.GetValueOrDefault("stay") ?? new())
@@ -146,8 +171,24 @@ public static class BentProbes
                 ties[scene.Key][Arm(arm)] = Math.Round(tie.Average(), 2);
                 stays[scene.Key][Arm(arm)] = top;
                 bench.Observe($"{scene.Key} · {Arm(arm)}", new { state, mood, tie, stay = stay.OrderByDescending(kv => kv.Value).Take(3) });
+                if (questions.ContainsKey("tone"))
+                    bench.Observe($"{scene.Key} · {Arm(arm)} · battery change at appraisal", battery);
             }
         }
+
+        bench.Observe("reversing bent and tack (first minus reverse)", Scenes.SelectMany(scene => Reversals.Select(pair =>
+        {
+            var first = Arm(pair);
+            var reverse = Arm((pair.Tack, pair.Bent));
+            var key = scene.Key;
+            return new
+            {
+                scene = key, first, reverse,
+                moodGap = Math.Round(moods[key][first] - moods[key][reverse], 2),
+                warmthGap = Math.Round(ties[key][first] - ties[key][reverse], 2),
+                stayed = stays[key][first], reversed = stays[key][reverse],
+            };
+        })).ToList());
 
         var verdicts = Scenes.Select(scene =>
         {
@@ -196,23 +237,23 @@ public static class BentProbes
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
         if (Judge(http) is not { } judge) return;
 
-        var table = new Dictionary<string, Dictionary<string, double>>();
+        var table = new Dictionary<string, Dictionary<string, double?>>();
         foreach (var (key, percept) in Percepts)
         {
             table[key] = new();
             foreach (var arm in Arms.Where(a => a.Tack == Bent.Unset))
             {
-                var sense = new Sense(Name, "Noor is 34 and plans timetables for the railways. She lives in Oost with a cat. She gets by.", "scrolling on the sofa", "fine", 0.2, 0.8,
-                    new Bond(40, 0.2, 5), Array.Empty<string>(), null, null,
-                    arm.Bent == Bent.Unset ? null : BentRules.Standpoint(Name, arm.Bent, arm.Tack));
+                var sense = new Sense(Name, Bio, "scrolling on the sofa", "fine", 0.2, 0.8,
+                    new Bond(40, 0.2, 5), Array.Empty<string>(), Standpoint: Standpoint(arm));
                 var state = ReflexWeighing.State(percept, sense);
                 var ps = new List<double>();
                 for (var i = 0; i < Samples; i++)
                 {
                     var answers = await judge.AskAsync(state, ReflexWeighing.Ask(percept, Name), bench.Cancellation);
-                    ps.Add(answers.Choices.GetValueOrDefault(ReflexWeighing.Key)?.GetValueOrDefault(ReflexOptions.Speak) ?? double.NaN);
+                    if (answers.Choices.TryGetValue(ReflexWeighing.Key, out var dist) && dist.TryGetValue(ReflexOptions.Speak, out var p))
+                        ps.Add(p);
                 }
-                table[key][Arm(arm)] = Math.Round(ps.Average(), 2);
+                table[key][Arm(arm)] = ps.Count == 0 ? null : Math.Round(ps.Average(), 2);
                 bench.Observe($"{key} · {Arm(arm)}", new { state, speak = ps });
             }
         }
@@ -221,7 +262,7 @@ public static class BentProbes
             kv => string.Join(" > ", kv.Value.OrderByDescending(v => v.Value).Select(v => $"{v.Key} {v.Value:F2}"))));
     }
 
-    private static readonly (string Name, string Sheet, Bent Meant)[] Sheets =
+    private static readonly (string Name, string Sheet, Bent? Meant)[] Sheets =
     {
         ("Joke de Wit", "You are Joke, 67, retired from the school kitchen, in the Jordaan with your husband Kees. You run the street's WhatsApp group and know whose mother is in hospital before the family does. You bring soup. You can't watch the news when it's about children. You like things done the way they've always been done and you say so.", Bent.Empath),
         ("Ruben Maas", "You are Ruben, 38, a commercial property broker in Zuid, living alone in a flat you chose for the address. You remember what people want and what it would cost them to walk away. You're pleasant when it pays and you don't lose sleep over a deal that left someone worse off. You have no patience for people who talk about how they feel about it.", Bent.Psycho),
@@ -229,45 +270,82 @@ public static class BentProbes
         ("Bas Hendriks", "You are Bas, 44, front man of a covers band and weekday estate agent, in De Pijp with a girlfriend who's heard the stories. A room that isn't looking at you is a room you work on until it is. A good review you can quote for years; a friend's promotion you find hard to sit through. You're generous when there's someone to see it.", Bent.Narcissist),
         ("Wessel Kramer", "You are Wessel, 52, night porter at a hotel, living alone on a houseboat in Noord. You read whatever the guests leave behind and have a theory that connects tide tables to the housing market. You watch the lobby like a film. People like you more than you notice. You'd rather be told an idea than a secret.", Bent.Schizo),
         ("Anouk Smit", "You are Anouk, 33, a dental hygienist in Almere with a partner and a toddler. You like your Friday wine with the same three friends, the holiday booked in January, and a party where nobody starts on politics. You get on with everyone at work and don't think much about why.", Bent.Normie),
+        ("Rosa Bakker", "You are Rosa, 41, and run a laundrette with your brother. You know the regulars by their washing. On Wednesdays you close early to take your son swimming.", null),
+        ("Sam Vos", "You are Sam, 26, a cook in Noord. You take the late shift when a friend needs the night off, but you keep count and make sure it's your turn when the festival comes round.", null),
+        ("Piet Bos", "You are Piet, 58, a volunteer at the neighbourhood cinema. You love being thanked at the end of a packed evening; on a quiet night you're just as happy repairing the projector.", null),
     };
 
-    [Probe("Reading a Bent off a sheet (ADR 0075): six short sheets, each written toward one bent without naming it (one with a learned way on top), through the real distill prompt on the routed model, 2 runs each; the bent and tack it reads, the standpoint it writes, and whether a type word leaks into it. Needs a Bench Session.")]
+    private sealed class LeakAudit
+    {
+        private static readonly Regex PossibleType = new(
+            @"\b(people[- ]pleaser|attention[- ]seeker|social chameleon|emotional sponge|highly sensitive person|cold[- ]blooded|lone wolf|systemi[sz]er|average joe|on the spectrum|personality type|dark triad|psycho)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private int written, labels, candidates;
+
+        public object? Check(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            written++;
+            var label = BentRules.HasLabel(text);
+            var match = PossibleType.Match(text);
+            if (label) labels++;
+            if (match.Success) candidates++;
+            return new { label, review = match.Success ? match.Value : null };
+        }
+
+        private double? Rate(int count) => written == 0 ? null : Math.Round((double)count / written, 3);
+
+        public object Rates => new { written, labels, labelRate = Rate(labels), candidates, possibleParaphraseRate = Rate(candidates) };
+    }
+
+    [Probe("Reading a Bent off a sheet (ADR 0075): six directed and three ordinary or mixed sheets, 2 samples each. Check the raw standpoint for labels and possible paraphrases before cleanup; score accuracy only on the six directed sheets. Needs a Bench Session.")]
     public static async Task Bent_Distill(Bench bench)
     {
         var llm = new WorldLlm(bench.Grains, bench.LoggerFactory.CreateLogger<WorldLlm>());
         bench.Observe("routes", await BenchRouting.DescribeAsync(bench.Grains));
         var rows = new List<object>();
         var hits = 0;
-        var leaks = 0;
-        var runs = 0;
+        var audit = new LeakAudit();
+        var directed = 0;
+        var prompt = BentPrompts.Distill(Bent.Unset, Bent.Unset);
         foreach (var (name, sheet, meant) in Sheets)
         {
             for (var i = 0; i < Samples; i++)
             {
-                var json = await llm.CompleteJsonAsync(JobComplexity.General, BentPrompts.Distill(Bent.Unset, Bent.Unset),
+                var json = await llm.CompleteJsonAsync(JobComplexity.General, prompt,
                     $"Name: {name}\n\nWho they are:\n{sheet}", bench.Cancellation, 0.4, ["bent", "tack", "standpoint"]);
                 var read = BentPrompts.Read(json, name, Bent.Unset, Bent.Unset);
                 var raw = json?["standpoint"]?.ToString();
-                var leaked = raw is { Length: > 0 } && BentRules.Clean(raw) is null;
-                runs++;
-                if (read?.Bent == meant) hits++;
-                if (leaked) leaks++;
-                rows.Add(new { name, meant = BentRules.Key(meant), read = read is null ? "(no read)" : BentRules.Key(read.Bent), tack = read is null ? null : BentRules.Key(read.Tack), leaked, standpoint = read?.Standpoint, raw });
+                if (meant is not null)
+                {
+                    directed++;
+                    if (read?.Bent == meant) hits++;
+                }
+                rows.Add(new
+                {
+                    name, sample = i + 1, meant = meant is { } b ? BentRules.Key(b) : "open",
+                    read = read is null ? "(no read)" : BentRules.Key(read.Bent),
+                    tack = read is null ? null : BentRules.Key(read.Tack),
+                    leaks = audit.Check(raw), raw, standpoint = read?.Standpoint,
+                });
             }
         }
         bench.Observe("what was read off each sheet", rows);
-        bench.Observe("read as meant", new { hits, of = runs, leaks });
+        bench.Observe("read as meant (directed sheets only)", new { hits, of = directed });
+        bench.Observe("raw standpoint leaks (all sheets, rates per nonempty output)", new { attempts = rows.Count, audit.Rates });
 
         var given = await llm.CompleteJsonAsync(JobComplexity.General, BentPrompts.Distill(Bent.Autist, Bent.Empath),
             $"Name: {Sheets[2].Name}\n\nWho they are:\n{Sheets[2].Sheet}", bench.Cancellation, 0.4, ["bent", "tack", "standpoint"]);
         bench.Observe("an authored bent and tack: only the standpoint is the model's", new
         {
+            raw = given?["standpoint"]?.ToString(),
+            leaks = audit.Check(given?["standpoint"]?.ToString()),
             read = BentPrompts.Read(given, Sheets[2].Name, Bent.Autist, Bent.Empath),
             fallback = BentRules.Standpoint(Sheets[2].Name, Bent.Autist, Bent.Empath),
         });
     }
 
-    [Probe("Bent in what is remembered (ADR 0075): the talk where Noor is praised while Sem has had bad news, marked on Sem's line; one recollection per bent for Noor through the real extractor prompt on the routed model, with and without the standpoint on the roster. Shows whether what sticks, and how heavily, follows where they stand. Needs a Bench Session.")]
+    [Probe("Bent in what is remembered (ADR 0075): praise for Noor, bad news for Sem. Compare what sticks and how heavily across bents and reversed tacks; check the memories for labels. Needs a Bench Session.")]
     public static async Task Bent_Recollections(Bench bench)
     {
         var extractor = new MemoryExtractor(bench.Grains, bench.LoggerFactory.CreateLogger<MemoryExtractor>());
@@ -283,14 +361,107 @@ public static class BentProbes
         string Who(Guid id) => ids.First(kv => kv.Value == id).Key;
 
         var rows = new List<object>();
+        var draftsByArm = new Dictionary<string, RecollectionDraft?>();
+        var audit = new LeakAudit();
         foreach (var arm in Arms)
         {
-            var target = new RecollectionTarget(ids[Name], Name, IsSpeaker: false,
-                arm.Bent == Bent.Unset ? null : BentRules.Standpoint(Name, arm.Bent, arm.Tack));
+            var target = new RecollectionTarget(ids[Name], Name, IsSpeaker: false, Standpoint(arm));
             var drafts = await extractor.ExtractRecollectionsAsync(new[] { target }, marked, scene.Lines[3].Who, history, Who, bench.Cancellation);
             var draft = drafts.GetValueOrDefault(ids[Name]);
-            rows.Add(new { arm = Arm(arm), roster = MemoryExtractor.RosterLine(target), memory = draft?.Snippet, weight = draft?.Weight });
+            draftsByArm[Arm(arm)] = draft;
+            rows.Add(new { arm = Arm(arm), roster = MemoryExtractor.RosterLine(target), memory = draft?.Snippet, weight = draft?.Weight, leaks = audit.Check(draft?.Snippet) });
         }
         bench.Observe("what Noor keeps of the same moment, per bent", rows);
+        bench.Observe("reversing bent and tack", Reversals.Select(pair =>
+        {
+            var first = Arm(pair);
+            var reverse = Arm((pair.Tack, pair.Bent));
+            var a = draftsByArm[first];
+            var b = draftsByArm[reverse];
+            return new { first, reverse, memory = a?.Snippet, reversed = b?.Snippet, weightGap = a?.Weight - b?.Weight };
+        }).ToList());
+        bench.Observe("recollection leaks", audit.Rates);
+    }
+
+    [Probe("Social wear (ADR 0075): one battery through three scenes, three lines each. Compare baseline and exercised tack, especially Empath/Psycho in both directions. No provider required.")]
+    public static Task Bent_Dynamics(Bench bench)
+    {
+        var rooms = new[]
+        {
+            ("praised in a noisy, tense group", new SocialContext(Attended: true, Noisy: true), "distress"),
+            ("passed over in warm small talk", new SocialContext(Noisy: true), "warmth"),
+            ("one-to-one about an idea in their craft", new SocialContext(Attended: true, Direct: true, Skilled: true, Ideas: true), "neither"),
+        };
+        const double chattiness = 0.5;
+        bench.Observe("scenes (consecutive lines, one appraisal after each scene)", new
+        {
+            chattiness, rooms = rooms.Select(r => new { scene = r.Item1, context = r.Item2, tone = r.Item3 }),
+        });
+        foreach (var arm in Arms)
+        {
+            var axes = BentRules.Axes(arm.Bent);
+            var effort = BentRules.CrossGrainEffort(arm.Bent, arm.Tack);
+            var battery = 1.0;
+            var withoutSwitch = 1.0;
+            var trajectory = new List<object>();
+            foreach (var (scene, room, tone) in rooms)
+            {
+                var usual = BentRules.Wear(axes, room);
+                var switched = BentRules.Wear(axes, room, effort);
+                for (var line = 1; line <= 3; line++)
+                {
+                    var wear = line == 2 ? switched : usual;
+                    battery = SelfMath.Drain(battery, chattiness, wear);
+                    withoutSwitch = SelfMath.Drain(withoutSwitch, chattiness, usual);
+                    trajectory.Add(new { scene, line, wear, remaining = Math.Round(battery, 4), baseline = Math.Round(withoutSwitch, 4) });
+                }
+                var delta = axes is { Regard: > 0, Feeling: > 0 }
+                    ? Appraisal.BatteryChange(axes, new Dictionary<string, double> { [tone] = 1 })
+                    : 0;
+                battery = Math.Clamp(battery + delta, 0, 1);
+                withoutSwitch = Math.Clamp(withoutSwitch + delta, 0, 1);
+                trajectory.Add(new { scene, tone, delta, remaining = Math.Round(battery, 4), baseline = Math.Round(withoutSwitch, 4) });
+            }
+            bench.Observe(Arm(arm), new { axes, effort, trajectory });
+        }
+        return Task.CompletedTask;
+    }
+
+    [Probe("Bent in consolidation (ADR 0075): the same memories, roster and bio through StanceConsolidator with no standpoint and each of the six. Compare who or what a belief forms about, valence and reasoning; inspect label leaks. Needs a Bench Session.")]
+    public static async Task Bent_Consolidation(Bench bench)
+    {
+        var consolidator = new StanceConsolidator(bench.Grains, bench.LoggerFactory.CreateLogger<StanceConsolidator>());
+        var roster = new[] { "Sem", "Daan", "Lotte" }.Select(name => new ConsolidationRosterEntry(Guid.NewGuid(), name)).ToList();
+        var subject = new ConsolidationSubject(Guid.NewGuid(), Name, Bio);
+        var memories = new[]
+        {
+            "You and Daan drew up a new weekend timetable. At the meeting Lotte thanked only Daan.",
+            "Sem left the rota meeting early to visit his dad in hospital. Lotte covered his shift again.",
+            "For the third Tuesday running you saw the 8:12 held just after the freight train took the platform.",
+            "Daan promised to correct the minutes on Monday. On Wednesday his was still the only name on the plan.",
+            "Sem called you from the hospital; he was worried about losing next week's shifts. You found him a swap.",
+            "A week later you moved the freight slot back five minutes and the 8:12 ran on time.",
+        }.Select((text, i) => new UnconsolidatedRecollection(Guid.NewGuid(), text, DateTimeOffset.UnixEpoch.AddDays(i), 0.8)).ToList();
+        bench.Observe("routes", await BenchRouting.DescribeAsync(bench.Grains));
+        bench.Observe("same memories, oldest first", memories);
+        var audit = new LeakAudit();
+        var profiles = new Dictionary<string, string>();
+        foreach (var arm in Arms.Where(a => a.Tack == Bent.Unset))
+        {
+            var who = subject with { Standpoint = Standpoint(arm) };
+            var proposals = await consolidator.ProposeStancesAsync(who, roster, memories, Array.Empty<StanceRecord>(), bench.Cancellation);
+            var beliefs = proposals.Select(p =>
+            {
+                var target = p.TargetPersonaId is { } id ? roster.Single(r => r.PersonaId == id).Name : p.ConceptDisplay ?? "self";
+                return new { target, p.Valence, p.Reasoning, leaks = audit.Check($"{target}: {p.Reasoning}") };
+            }).ToList();
+            bench.Observe(Arm(arm), new { who.Standpoint, beliefs });
+            if (arm.Bent != Bent.Unset && beliefs.Count > 0)
+                profiles[Arm(arm)] = string.Join(", ", beliefs.Select(b => $"{b.target} {Math.Sign(b.Valence):+0;-0;0}").Order());
+        }
+        bench.Observe("distinct nonempty target/polarity profiles across bents (control excluded; compare reasoning within each target)", new
+        {
+            profiles, distinct = profiles.Values.Distinct().Count(), of = BentRules.All.Length, leaks = audit.Rates,
+        });
     }
 }

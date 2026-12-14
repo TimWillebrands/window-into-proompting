@@ -14,24 +14,27 @@ using PartyTown.Services.Memory;
 using PartyTown.Services.Realtime;
 using PartyTown.Services.ResponsePipeline;
 using PartyTown.World.Places;
+using PartyTown.World.Self;
+using PartyTown.World.Skills;
 
 namespace PartyTown.Controllers;
 
 internal sealed record GeneratedPersona(string Name, string SystemPrompt, string Bio, double? Chattiness, double? Impulsivity);
 
-public sealed record PersonaBent(Bent Bent, Bent Tack, string? Standpoint, bool Authored, bool Read)
+public sealed record PersonaBent(Bent Bent, Bent Tack, string? Standpoint, bool Authored, bool Read, Bent? SuggestedTack = null)
 {
     public static async Task<PersonaBent> OfAsync(IGrainFactory grains, Persona persona)
     {
-        var tack = persona.Tack == persona.Bent ? Bent.Unset : persona.Tack;
-        var kept = await grains.GetGrain<World.Self.ILivedSheetGrain>(persona.Id).GetBentAsync();
-        if (persona.Bent != Bent.Unset)
-            return kept is { } own && own.Bent == persona.Bent && own.Tack == tack
-                ? new PersonaBent(persona.Bent, tack, own.Standpoint, true, true)
-                : new PersonaBent(persona.Bent, tack, World.Self.BentRules.Standpoint(persona.Name, persona.Bent, tack), true, false);
-        return kept is null || kept.Authored
-            ? new PersonaBent(Bent.Unset, Bent.Unset, null, false, false)
-            : new PersonaBent(kept.Bent, kept.Tack, kept.Standpoint, false, true);
+        var read = await Bents.EnsureKnownAsync(grains, persona);
+        if (read is null) return new PersonaBent(Bent.Unset, Bent.Unset, null, false, false);
+        Bent? suggestion = null;
+        if (read.Tack == Bent.Unset)
+        {
+            var party = await grains.GetGrain<IPartyRootGrain>(Guid.Empty).GetCurrentAsync();
+            suggestion = await grains.GetGrain<ISkillsGrain>(World.WorldKeys.Life(party, persona.Id)).SuggestedTackAsync();
+        }
+        return new PersonaBent(read.Bent, read.Tack, read.Standpoint, read.Authored, read.Distilled,
+            suggestion == read.Bent ? null : suggestion);
     }
 }
 
@@ -160,6 +163,7 @@ public class PersonaController(
 
         var personaGrain = grains.GetGrain<IPersonaGrain>(personaId);
         var updated = await personaGrain.GetPersona();
+        await Bents.EnsureKnownAsync(grains, updated);
 
         if (isNew)
         {
@@ -175,6 +179,17 @@ public class PersonaController(
     [HttpGet("bents")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public ActionResult<World.Self.BentCatalogue> GetBents() => Ok(World.Self.BentBuilds.Catalogue);
+
+    [HttpGet("cast-bents")]
+    public async Task<ActionResult<CastBentSummary>> CastBents([FromQuery] Guid partyId)
+    {
+        var cast = await grains.GetGrain<IPartyGrain>(partyId).GetCastAsync();
+        return Ok(BentBuilds.Summarize(await ResolveCastAsync(cast)));
+    }
+
+    private Task<(Guid Id, string Name, BentRead? Read)[]> ResolveCastAsync(IReadOnlyList<CastMember> cast)
+        => Task.WhenAll(cast.Where(c => c.DefaultDriver == DriverKind.LLM && c.Id != Narrator.PersonaId)
+            .Select(async c => (c.Id, c.Name, await Bents.EnsureKnownAsync(grains, c))));
 
     [AllowAnonymous]
     [HttpGet("{id:guid}/bent")]
@@ -318,11 +333,12 @@ public class PersonaController(
                         break;
                     }
 
-                    var generated = await StreamToSocketAsync(generatorPrompt, await BriefAsync(prompt), 0.85);
+                    var brief = await BriefAsync(prompt);
+                    var generated = await StreamToSocketAsync(generatorPrompt, brief.Prompt, 0.85);
                     if (generated is null) break;
                     var persona = ParseGeneratedPersona(generated);
                     await SendWsEnvelopeAsync(socket, "persona.generation.completed",
-                        new PersonaGenerationCompletedData(persona.Name, persona.SystemPrompt, persona.Bio, persona.Chattiness, persona.Impulsivity), ct);
+                        new PersonaGenerationCompletedData(persona.Name, persona.SystemPrompt, persona.Bio, persona.Chattiness, persona.Impulsivity, brief.Bent, brief.Tack), ct);
                     break;
                 }
 
@@ -385,14 +401,14 @@ public class PersonaController(
         return text.Length > 300 ? text[..300].TrimEnd() + "..." : text;
     }
 
-    private async Task<string> BriefAsync(string seed)
+    private async Task<(string Prompt, Bent Bent, Bent Tack)> BriefAsync(string seed)
     {
         var world = await grains.GetGrain<IPartyRootGrain>(Guid.Empty).GetCurrentAsync();
         var cast = await grains.GetGrain<IPartyGrain>(world).GetCastAsync();
         var places = (await grains.GetGrain<IPlacesGrain>(world).GetSnapshotAsync()).Places
             .Where(p => p.Kind == PlaceKinds.Public && !p.Private).Select(p => p.Name).ToList();
         var residents = cast.Where(c => c.Id != Narrator.PersonaId).Select(c => (c.Name, c.Bio)).ToList();
-        var bents = cast.Select(c => World.Self.Bents.Of(c)?.Bent ?? Bent.Unset).ToList();
+        var bents = (await ResolveCastAsync(cast)).Select(c => c.Read?.Bent ?? Bent.Unset).ToList();
         return PersonaBrief.Compose(seed, Random.Shared, places, residents, bents);
     }
 

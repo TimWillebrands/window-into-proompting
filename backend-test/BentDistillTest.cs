@@ -58,7 +58,7 @@ public class BentDistillTest : IClassFixture<BentDistillTest.Fixture>
         Assert.Equal(Bent.Empath, read.Tack);
         Assert.False(read.Authored);
         Assert.StartsWith("Daan follows an idea", read.Standpoint);
-        Assert.Equal(new BentAxes(1, -0.2, -0.36), Rounded(Bents.Axes(who.Id)));
+        Assert.Equal(BentRules.Axes(Bent.Schizo), Bents.Axes(who.Id));
 
         var call = Assert.Single(_fx.Llm.Calls, c => c.User.Contains("Name: Daan Visser"));
         Assert.Contains("Most people are normie", call.System);
@@ -75,8 +75,6 @@ public class BentDistillTest : IClassFixture<BentDistillTest.Fixture>
         Assert.Single(_fx.Llm.Calls, c => c.User.Contains("Name: Daan Visser"));
     }
 
-    private static BentAxes Rounded(BentAxes a) => new(Math.Round(a.Regard, 2), Math.Round(a.Feeling, 2), Math.Round(a.Focus, 2));
-
     [Fact]
     public async Task AnAuthoredBent_CountsBeforeAnyCall_AndTheModelOnlyAddsTheirParticulars()
     {
@@ -86,8 +84,6 @@ public class BentDistillTest : IClassFixture<BentDistillTest.Fixture>
         var first = Bents.Of(who);
         Assert.NotNull(first);
         Assert.Equal(BentRules.Standpoint("Noor Jansen", Bent.Narcissist, Bent.Unset), first.Standpoint);
-        var before = await PersonaBent.OfAsync(_fx.GrainFactory, persona);
-        Assert.Equal(new PersonaBent(Bent.Narcissist, Bent.Unset, first.Standpoint, Authored: true, Read: false), before);
 
         await Bents.WarmAsync(_fx.GrainFactory, who, "# Noor\n## Who you are\nYou're 34 and run the bar.");
         var read = await Eventually(() => Task.FromResult(Bents.Of(who)), r => r is { Distilled: true });
@@ -114,7 +110,28 @@ public class BentDistillTest : IClassFixture<BentDistillTest.Fixture>
         Assert.Equal(Bent.Autist, Bents.Of(changed)!.Bent);
         await Bents.WarmAsync(_fx.GrainFactory, changed, lived);
         Assert.Equal(Bent.Autist, Bents.Of(changed.Id)!.Bent);
-        Assert.Equal(BentRules.Standpoint("Noor Bakker", Bent.Autist, Bent.Unset), Bents.Of(changed)!.Standpoint);
+        Assert.True(Bents.Of(changed)!.Distilled);
+    }
+
+    [Fact]
+    public async Task ClearingAuthorshipAndEditingTheSheetInvalidateBothReadPaths()
+    {
+        var p = await AddAsync("Iris", Bent.Psycho);
+        var grain = _fx.GrainFactory.GetGrain<IPersonaGrain>(p.Id);
+        Assert.Equal(Bent.Psycho, (await Bents.EnsureKnownAsync(_fx.GrainFactory, p.Id))!.Bent);
+        var cleared = p with { Bent = Bent.Unset };
+        Assert.Null(Bents.Of(Cast(cleared)));
+        await grain.SetPersona(cleared);
+        Assert.Null(Bents.Of(p.Id));
+        var fresh = await Bents.EnsureKnownAsync(_fx.GrainFactory, p.Id);
+        Assert.Equal(Bent.Empath, fresh!.Bent);
+        Assert.False(fresh.Authored);
+        await grain.SetSystemPrompt("Iris repairs clocks.");
+        Assert.Null(Bents.Of(p.Id));
+        await Bents.EnsureKnownAsync(_fx.GrainFactory, p.Id);
+        Assert.Contains(_fx.Llm.Calls, c => c.User.Contains("repairs clocks"));
+        await grain.DeletePersona();
+        Assert.Null(Bents.Of(p.Id));
     }
 
     [Fact]

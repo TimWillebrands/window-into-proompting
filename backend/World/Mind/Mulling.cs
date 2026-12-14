@@ -38,10 +38,11 @@ public static class Mulling
     public static double Ripeness(MindSnapshot mind, DateTimeOffset now)
         => mind.MulledAt <= 0 ? 1 : Ripe(TimeSpan.FromMilliseconds(Math.Max(0, now.ToUnixTimeMilliseconds() - mind.MulledAt)), mind.MullFruitless);
 
-    public static double Chance(double ripe, double weighing, bool fresh)
+    public static double Chance(double ripe, double weighing, bool fresh, BentAxes axes = default)
     {
         var r = Math.Clamp(ripe, 0, 1);
-        return r * r * (Floor + (1 - Floor) * Math.Clamp(weighing, 0, 1)) * (fresh ? 1 : Stale);
+        var floor = Floor + 0.1 * BentRules.Inward(axes);
+        return r * r * (floor + (1 - floor) * Math.Clamp(weighing, 0, 1)) * (fresh ? 1 : Stale);
     }
 
     public static bool Fresh(MindSnapshot mind)

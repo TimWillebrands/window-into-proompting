@@ -14,6 +14,8 @@ export type AxisPadPoint = { id: string; label: string } & (
 
 export type AxisPadMarker = { x: number; y: number; z?: number };
 
+type Peer = AxisPadMarker & { id: string; label: string };
+
 export type AxisPadProps = Omit<
     ComponentPropsWithRef<'div'>,
     'children' | 'onChange'
@@ -28,6 +30,7 @@ export type AxisPadProps = Omit<
     firstLabel?: string;
     secondLabel?: string;
     marker?: AxisPadMarker | null;
+    peers?: ReadonlyArray<Peer>;
     onPick?: (id: string) => void;
     disabled?: boolean;
 };
@@ -83,6 +86,45 @@ function link(from: { x: number; y: number }, to: { x: number; y: number }) {
     };
 }
 
+function peerMarks(
+    peers: ReadonlyArray<Peer>,
+    points: ReadonlyArray<AxisPadPoint>,
+    rail = false,
+) {
+    const groups = new Map<string, Peer[]>();
+    for (const peer of peers) {
+        if (rail && peer.z === undefined) continue;
+        const key = rail ? `${peer.z}` : `${peer.x},${peer.y}`;
+        const group = groups.get(key);
+        if (group) group.push(peer);
+        else groups.set(key, [peer]);
+    }
+
+    return Array.from(groups.values(), (group) => {
+        const peer = group[0];
+        const label = group.map((item) => item.label).join(', ');
+        const left = rail ? railX + 18 : across(peer.x);
+        const onButton =
+            !rail &&
+            points.some((point) => point.x === peer.x && point.y === peer.y);
+        const top = rail
+            ? down(peer.z ?? 0)
+            : down(peer.y) - (onButton ? 21 : 0);
+        return (
+            <span
+                key={peer.id}
+                className="ui-axis-pad-peer"
+                role="img"
+                aria-label={label}
+                title={label}
+                style={{ left, top }}
+            >
+                {group.length > 1 ? group.length : null}
+            </span>
+        );
+    });
+}
+
 export function AxisPad({
     label,
     xAxis,
@@ -94,6 +136,7 @@ export function AxisPad({
     firstLabel = 'first',
     secondLabel = 'second',
     marker,
+    peers,
     onPick,
     disabled = false,
     className,
@@ -188,6 +231,8 @@ export function AxisPad({
                     <polygon points={arrow.head} />
                 </svg>
             )}
+            {peers?.length ? peerMarks(peers, shown) : null}
+            {zAxis && peers?.length ? peerMarks(peers, shown, true) : null}
             <span className="ui-axis-pad-cap" data-edge="top">
                 {yAxis.high}
             </span>

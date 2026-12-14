@@ -55,7 +55,7 @@ public class PersonaGeneratorParseTest
     [Fact]
     public void Brief_CarriesSeedDrawAndWorld()
     {
-        var brief = PersonaBrief.Compose("a tram driver", new Random(1), new[] { "the Café" }, new[] { ("Denise", (string?)"Denise codes."), ("Mara", null) });
+        var (brief, _, _) = PersonaBrief.Compose("a tram driver", new Random(1), new[] { "the Café" }, new[] { ("Denise", (string?)"Denise codes."), ("Mara", null) });
         Assert.StartsWith("Seed: a tram driver", brief);
         Assert.Contains(PersonaBrief.Temperaments, t => brief.Contains(t));
         Assert.Contains(PersonaBrief.LifeStages, s => brief.Contains(s));

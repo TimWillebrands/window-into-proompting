@@ -1,3 +1,4 @@
+using PartyTown.Model;
 using PartyTown.Services.Memory;
 using PartyTown.Services.SystemOne;
 using PartyTown.World;
@@ -26,6 +27,47 @@ public class MullingTest
     [InlineData(1.0, 1.4, true, 1.0)]
     public void Chance_IsRipenessSquared_TimesAShareSetByWhatWeighs_AndAThirdWhenNothingIsNew(double ripe, double weighing, bool fresh, double chance)
         => Assert.Equal(chance, Mulling.Chance(ripe, weighing, fresh), 6);
+
+    [Theory]
+    [InlineData(Bent.Autist)]
+    [InlineData(Bent.Schizo)]
+    public void Inward_MullsMoreReadily_ButNotThroughStalenessOrBackoff(Bent bent)
+    {
+        var axes = BentRules.Axes(bent);
+        var ordinary = Mulling.Chance(1, 0.5, true, BentRules.Axes(Bent.Normie));
+        var fresh = Mulling.Chance(1, 0.5, true, axes);
+        Assert.True(fresh > ordinary);
+        Assert.Equal(fresh / 3, Mulling.Chance(1, 0.5, false, axes), 6);
+        Assert.Equal(fresh / 4, Mulling.Chance(Mulling.Ripe(Mulling.Window, 1), 0.5, true, axes), 6);
+        Assert.Equal(1, Mulling.Chance(1, 1, true, axes));
+    }
+
+    [Theory]
+    [InlineData(Bent.Autist)]
+    [InlineData(Bent.Schizo)]
+    [InlineData(Bent.Narcissist)]
+    public void Residue_AnotherLineCanStaySooner_ButNotRightAway(Bent bent)
+    {
+        var axes = BentRules.Axes(bent);
+        Assert.False(Residue.May(Ago(30), Now, axes));
+        Assert.True(Residue.May(Ago(80), Now, axes));
+        Assert.False(Residue.May(Ago(80), Now, BentRules.Axes(Bent.Normie)));
+        Assert.False(Residue.May(Ago(100), Now, BentRules.Axes(Bent.Psycho)));
+        Assert.True(Residue.May(Ago(120), Now, BentRules.Axes(Bent.Psycho)));
+    }
+
+    [Fact]
+    public void Residue_FocusFollowsTheStrongerLineButStillAllowsNothing()
+    {
+        var answers = new SystemOneAnswers();
+        answers.Choices["stay"] = new() { ["1"] = 0.75, [Residue.Nothing] = 0.25 };
+        int LetGo(Bent bent) => Enumerable.Range(0, 100)
+            .Count(i => Residue.Pick(answers, "stay", 1, new Random(i), BentRules.Axes(bent)) is null);
+
+        var usual = LetGo(Bent.Unset);
+        Assert.InRange(LetGo(Bent.Autist), 1, usual - 1);
+        Assert.True(LetGo(Bent.Schizo) > usual);
+    }
 
     [Fact]
     public void Question_AsksWhatWeighsOnThem()

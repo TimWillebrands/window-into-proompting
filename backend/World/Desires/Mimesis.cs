@@ -8,17 +8,32 @@ public sealed class Mimesis(IGrainFactory grains, IWorldLlm llm, ILogger<Mimesis
 {
     private const string Shape = """{"kind": "having or being", "want": "<one short plain line, second person>", "about": "<name of the person it's about, or nobody>"}""";
 
-    public async Task<List<(ParticipantView Who, ParticipantView From)>> EligibleAsync(Guid partyId, IEnumerable<(ParticipantView Who, ParticipantView From)> pairs, DateTimeOffset now)
+    public sealed record Candidate(ParticipantView Who, ParticipantView From, Self.BentRead? Read);
+
+    public async Task<List<Candidate>> EligibleAsync(Guid partyId, IEnumerable<(ParticipantView Who, ParticipantView From)> pairs, DateTimeOffset now)
     {
-        var eligible = new List<(ParticipantView, ParticipantView)>();
+        var eligible = new List<Candidate>();
         var caught = await grains.GetGrain<IMimesisGrain>(partyId).GetCaughtAtAsync();
-        foreach (var (who, from) in pairs)
+        foreach (var group in pairs.GroupBy(pair => pair.Who))
         {
+            var who = group.Key;
             if (!MimesisRules.MayCatch(caught.GetValueOrDefault(who.Id), now)) continue;
             var key = WorldKeys.Life(partyId, who.Id);
-            var tie = await grains.GetGrain<Self.IPersonaTiesGrain>(key).GetTieAsync(from.Id);
-            var desires = await grains.GetGrain<IDesiresGrain>(key).GetAsync();
-            if (MimesisRules.Knows(tie.Exchanges) && !desires.Acquired.Any(MimesisRules.IsMimetic)) eligible.Add((who, from));
+            var ties = grains.GetGrain<Self.IPersonaTiesGrain>(key);
+            var checkedDesires = false;
+            Self.BentRead? read = null;
+            foreach (var (_, from) in group)
+            {
+                if (!MimesisRules.Knows((await ties.GetTieAsync(from.Id)).Exchanges)) continue;
+                if (!checkedDesires)
+                {
+                    var desires = await grains.GetGrain<IDesiresGrain>(key).GetAsync();
+                    if (desires.Acquired.Any(MimesisRules.IsMimetic)) break;
+                    read = await Self.Bents.EnsureKnownAsync(grains, who.Id);
+                    checkedDesires = true;
+                }
+                eligible.Add(new Candidate(who, from, read));
+            }
         }
         return eligible;
     }
@@ -28,27 +43,28 @@ public sealed class Mimesis(IGrainFactory grains, IWorldLlm llm, ILogger<Mimesis
     public static SystemOneQuestion Question(ParticipantView who, ParticipantView from)
         => new NoulQuestion($"{who.Name} came away from this wanting something {from.Name} has or wants.");
 
-    public async Task CatchAsync(Guid partyId, string transcript, IReadOnlyList<(ParticipantView Who, ParticipantView From)> eligible, SystemOneAnswers answers, IReadOnlyList<ParticipantView> present)
+    public async Task CatchAsync(Guid partyId, string transcript, IReadOnlyList<Candidate> eligible, SystemOneAnswers answers, IReadOnlyList<ParticipantView> present)
     {
-        var hits = eligible.Select(e => (e.Who, e.From, P: answers.Noul(Key(e.Who, e.From), 0)))
-            .Where(e => e.P >= MimesisRules.Threshold).OrderByDescending(e => e.P).ToList();
-        if (hits.Count == 0) return;
-        var hit = hits[0];
-        var mimesis = grains.GetGrain<IMimesisGrain>(partyId);
-        if (!await mimesis.TryCatchAsync(hit.Who.Id)) return;
+        var (hit, probability) = eligible.Select(e => (Candidate: e, P: answers.Noul(Key(e.Who, e.From), 0)))
+            .Where(e => e.P >= MimesisRules.Threshold(e.Candidate.Read?.Bent ?? Bent.Unset))
+            .OrderByDescending(e => e.P).FirstOrDefault();
+        if (hit is null) return;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var state = Self.BentRules.State(hit.Who.Name, hit.Read) is { } note ? $"{note}\n\n{transcript}" : transcript;
             var json = await llm.For(hit.Who.Id).CompleteJsonAsync(JobComplexity.General,
-                $"You read a conversation and say plainly what {hit.Who.Name} came away wanting, caught from {hit.From.Name}: something {hit.From.Name} has, or something {hit.From.Name} wants. Life-sized and concrete, nothing poetic.\nOutput ONLY JSON: {Shape}",
-                transcript, cts.Token, 0.6, ["kind", "want", "about"]);
+                $"You read a conversation and say plainly what {hit.Who.Name} came away wanting, caught from {hit.From.Name}: something {hit.From.Name} has, or something {hit.From.Name} wants. Life-sized and concrete, nothing poetic. Let what gets to them guide which want took hold, without quoting the note or labelling them. Having is wanting to get something; being is wanting to change or grow.\nOutput ONLY JSON: {Shape}",
+                state, cts.Token, 0.6, ["kind", "want", "about"]);
             var kind = json?["kind"]?.ToString()?.Contains("being", StringComparison.OrdinalIgnoreCase) == true ? DesireKind.Being : DesireKind.Having;
+            if (probability < MimesisRules.Threshold(hit.Read?.Bent ?? Bent.Unset, kind)) return;
             if (DesireRules.Parse(json?["want"]?.ToString(), kind, DesireSource.Mimesis, DateTimeOffset.UtcNow) is not { } desire) return;
+            if (!await grains.GetGrain<IMimesisGrain>(partyId).TryCatchAsync(hit.Who.Id)) return;
             desire.FromId = hit.From.Id;
             desire.TargetId = present.Where(p => p.Id != hit.Who.Id && MimesisRules.Names(json?["about"]?.ToString(), p.Name)).Select(p => (Guid?)p.Id).FirstOrDefault();
             await grains.GetGrain<IDesiresGrain>(WorldKeys.Life(partyId, hit.Who.Id)).AddAsync(desire);
-            logger.LogInformation("Mimesis: {Who} caught \"{Want}\" from {From} (p={P:F2})", hit.Who.Name, desire.Text, hit.From.Name, hit.P);
-            await RivalryAsync(partyId, hit.Who, hit.From, desire);
+            logger.LogInformation("Mimesis: {Who} caught \"{Want}\" from {From} (p={P:F2})", hit.Who.Name, desire.Text, hit.From.Name, probability);
+            await RivalryAsync(partyId, hit, desire);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -56,25 +72,41 @@ public sealed class Mimesis(IGrainFactory grains, IWorldLlm llm, ILogger<Mimesis
         }
     }
 
-    private async Task RivalryAsync(Guid partyId, ParticipantView who, ParticipantView from, Desire desire)
+    private async Task RivalryAsync(Guid partyId, Candidate hit, Desire desire)
     {
         if (desire.TargetId is not { } target) return;
+        var (who, from, read) = hit;
         var theirs = await grains.GetGrain<IDesiresGrain>(WorldKeys.Life(partyId, from.Id)).GetAsync();
         if (!theirs.All.Any(d => d.Status == DesireStatus.Active && d.TargetId == target && !DesireRules.IsPromise(d))) return;
         if (!await grains.GetGrain<IMimesisGrain>(partyId).TryRivalryAsync(who.Id, from.Id)) return;
-        await grains.GetGrain<Self.IPersonaTiesGrain>(WorldKeys.Life(partyId, who.Id)).ShiftWarmthAsync(from.Id, MimesisRules.Friction);
-        await grains.GetGrain<Self.IPersonaTiesGrain>(WorldKeys.Life(partyId, from.Id)).ShiftWarmthAsync(who.Id, MimesisRules.Friction);
+        var other = from.Driver == DriverKind.LLM ? await Self.Bents.EnsureKnownAsync(grains, from.Id) : null;
+        await grains.GetGrain<Self.IPersonaTiesGrain>(WorldKeys.Life(partyId, who.Id)).ShiftWarmthAsync(from.Id, MimesisRules.Friction(read?.Bent ?? Bent.Unset));
+        await grains.GetGrain<Self.IPersonaTiesGrain>(WorldKeys.Life(partyId, from.Id)).ShiftWarmthAsync(who.Id, MimesisRules.Friction(other?.Bent ?? Bent.Unset));
         logger.LogInformation("Rivalry: {Who} and {From} want the same person's attention", who.Name, from.Name);
     }
 }
 
 public static class MimesisRules
 {
-    public const double Threshold = 0.7;
     public const double KnowsAt = 10;
     public static readonly TimeSpan CatchEvery = TimeSpan.FromDays(3);
     public static readonly TimeSpan RivalryLasts = TimeSpan.FromDays(3);
-    public const double Friction = 0.35;
+
+    public static double Threshold(Bent bent, DesireKind kind = DesireKind.Having) => bent switch
+    {
+        Bent.Narcissist => 0.55,
+        Bent.Normie => 0.6,
+        Bent.Schizo or Bent.Autist => 0.85,
+        Bent.Psycho => kind == DesireKind.Having ? 0.65 : 0.9,
+        _ => 0.7,
+    };
+
+    public static double Friction(Bent bent) => bent switch
+    {
+        Bent.Narcissist or Bent.Psycho => 0.25,
+        Bent.Empath or Bent.Schizo => 0.45,
+        _ => 0.35,
+    };
 
     public static bool Knows(double exchanges) => exchanges >= KnowsAt;
 

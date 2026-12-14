@@ -59,10 +59,16 @@ const weighted = <T>(
 
 export const roll = (
     catalogue: BentCatalogue,
+    takenBents: readonly Bent[],
     random: () => number = Math.random,
 ): Build => {
+    const counts = new Map<Bent, number>();
+    for (const id of takenBents) counts.set(id, (counts.get(id) ?? 0) + 1);
     const bent = weighted(
-        catalogue.bents.map((kind) => [kind.bent, Number(kind.often)] as const),
+        catalogue.bents.map(({ bent, often }) => [
+            bent,
+            Number(often) / (1 + (counts.get(bent) ?? 0)),
+        ]),
         random(),
     );
     if (!bent) return { bent: 'Unset', tack: 'Unset' };
@@ -82,21 +88,4 @@ export const buildName = (build: Build): string => {
     return held.tack === 'Unset'
         ? BENT_NAMES[held.bent]
         : `${BENT_NAMES[held.bent]} → ${BENT_NAMES[held.tack]}`;
-};
-
-export type GradeTone = 'go' | 'neutral' | 'caution' | 'danger' | null;
-
-export const gradeTone = (grade: string): GradeTone => {
-    if (grade.startsWith('S')) return 'go';
-    if (grade === 'A-F') return 'danger';
-    if (grade.startsWith('A') || grade.startsWith('B')) return 'neutral';
-    if (grade === 'C') return 'caution';
-    return null;
-};
-
-export const gradeLabel = (grade: string): string => {
-    if (grade === 'solo') return 'Solo class';
-    if (grade === '?') return 'Ungraded';
-    if (grade === 'A-F') return 'Grade A to F';
-    return `Grade ${grade}`;
 };

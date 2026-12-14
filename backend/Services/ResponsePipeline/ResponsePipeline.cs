@@ -174,7 +174,7 @@ public sealed class ResponsePipeline(
             var beat = await PersonaRecall.ForBeatAsync(memoryRepository, grainFactory,
                 new BeatAnchors(persona.Id, partyId, presentPersonaIds, triggeringMessage.Content ?? string.Empty,
                     await PlaceOfAsync(roomCast, partyId, chatGroupId)),
-                memoryLimit: 10, stanceLimit: 5, logger, linkedCt);
+                memoryLimit: 10, stanceLimit: 5, logger, linkedCt, roomCast.Member(persona.Id));
             var recollections = beat.Memories;
             turnSpan?.SetTag("recall.candidate_count", recollections.Count);
 
@@ -406,7 +406,7 @@ public sealed class ResponsePipeline(
 
             var beat = await PersonaRecall.ForBeatAsync(memoryRepository, grainFactory,
                 new BeatAnchors(persona.Id, partyId, presentIds, intent, await PlaceOfAsync(roomCast, partyId, chatGroupId)),
-                memoryLimit: 0, stanceLimit: 5, logger, linkedCt);
+                memoryLimit: 0, stanceLimit: 5, logger, linkedCt, roomCast.Member(persona.Id));
             IReadOnlyList<string> stanceLines = beat.Stances.Select(StanceBlock.FormatLine).ToList();
 
             var spoken = await RunSpeakingPhaseAsync(
@@ -543,12 +543,14 @@ public sealed class ResponsePipeline(
         var router = grainFactory.GetGrain<ILlmRouterGrain>(0);
         var session = new SpeakingSession(router, fullParticipants, logger);
         var minding = MindOfAsync(chatGroupGrain, self.Id, chatGroupId);
+        var bent = Bents.Of(self.Id);
         var livedSheet = LivedSheets.Lived(self.Id, self.SystemPrompt);
         var weighing = Gravity.WeighAsync(judge.For(self.Id), self.Name,
             Gravity.State(self.Name, Gravity.Bio(self, livedSheet), self.Id, fullParticipants, history, answering, turnInstruction, inPerson,
-                Bents.Standpoint(self.Id)),
-            recalled.Select(r => r.Snippet).ToList(), logger, ct);
-        var presence = await PresenceAsync(chatGroupGrain, self, fullParticipants, history);
+                bent?.Standpoint),
+            recalled.Select(r => r.Snippet).ToList(), logger, ct, axes: Bents.Axes(self.Id));
+        var skill = await KnowHowAsync(chatGroupGrain, self.Id, history);
+        var presence = await PresenceAsync(chatGroupGrain, self, fullParticipants, World.Skills.SkillRules.Render(skill));
         if (livedSheet is { } lived)
             self = self with { Bio = null, SystemPrompt = lived };
         var avoidWords = await StaleWordsAsync(chatGroupGrain, self.Id);
@@ -678,7 +680,9 @@ public sealed class ResponsePipeline(
         Action? remember = null;
         if (result is { Passed: false } && !string.IsNullOrWhiteSpace(result.Message))
         {
-            _ = NoteSpokeAsync(chatGroupGrain, self, fullParticipants, history);
+            var effort = bent is { Tack: not Bent.Unset } && skill?.Id == World.Skills.TackSkills.Id(bent.Tack)
+                ? BentRules.CrossGrainEffort(bent.Bent, bent.Tack) : 0;
+            _ = NoteSpokeAsync(chatGroupGrain, self, fullParticipants, history, bent, skill is not null, weighed.Ideas, effort);
             if (mind is not null)
             {
                 var at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -765,9 +769,8 @@ public sealed class ResponsePipeline(
 
     private const int SkillWindow = 4;
 
-    private async Task<string?> PresenceAsync(IChatGroupGrain chatGroupGrain, SelfView self, IReadOnlyList<ParticipantView> present, IReadOnlyList<ChatMessage> history)
+    private async Task<string?> PresenceAsync(IChatGroupGrain chatGroupGrain, SelfView self, IReadOnlyList<ParticipantView> present, string knowHow)
     {
-        var knowHow = await KnowHowAsync(chatGroupGrain, self.Id, history);
         try
         {
             var partyId = await chatGroupGrain.GetPartyIdAsync();
@@ -793,20 +796,20 @@ public sealed class ResponsePipeline(
         }
     }
 
-    private async Task<string> KnowHowAsync(IChatGroupGrain chatGroupGrain, Guid personaId, IReadOnlyList<ChatMessage> history)
+    private async Task<World.Skills.SkillView?> KnowHowAsync(IChatGroupGrain chatGroupGrain, Guid personaId, IReadOnlyList<ChatMessage> history)
     {
         try
         {
             var live = string.Join("\n", history.TakeLast(SkillWindow).Select(m => m.Content).Where(c => !string.IsNullOrWhiteSpace(c)));
-            if (live.Length == 0) return string.Empty;
+            if (live.Length == 0) return null;
             var key = WorldKeys.Life(await chatGroupGrain.GetPartyIdAsync(), personaId);
             var skills = await grainFactory.GetGrain<World.Skills.ISkillsGrain>(key).GetAsync();
-            return World.Skills.SkillRules.Render(World.Skills.SkillRules.Match(skills, live));
+            return World.Skills.SkillRules.Match(skills, live);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogDebug(ex, "Skills lookup failed for {PersonaId}", personaId);
-            return string.Empty;
+            return null;
         }
     }
 
@@ -867,15 +870,21 @@ public sealed class ResponsePipeline(
         }
     }
 
-    private async Task NoteSpokeAsync(IChatGroupGrain chatGroupGrain, SelfView self, IReadOnlyList<ParticipantView> present, IReadOnlyList<ChatMessage> history)
+    private async Task NoteSpokeAsync(IChatGroupGrain chatGroupGrain, SelfView self, IReadOnlyList<ParticipantView> present,
+        IReadOnlyList<ChatMessage> history, BentRead? bent, bool skilled, bool ideas, double effort)
     {
         try
         {
             var partyId = await chatGroupGrain.GetPartyIdAsync();
             var key = WorldKeys.Life(partyId, self.Id);
-            await grainFactory.GetGrain<IPersonaSelfGrain>(key).NoteSpokeAsync(self.Chattiness, BentRules.Wear(Bents.Axes(self.Id)));
             var spoke = history.TakeLast(10).Where(m => !string.IsNullOrWhiteSpace(m.Content)).Select(m => m.SenderId).ToHashSet();
             var others = present.Where(p => p.Id != self.Id && p.Driver != DriverKind.System && spoke.Contains(p.Id)).Select(p => p.Id).ToList();
+            var direct = present.Count == 2;
+            var attended = bent?.Bent == Bent.Narcissist && history.TakeLast(SkillWindow).Any(m =>
+                m.SenderId != self.Id && (direct || UrgeMath.Names(self.Name, m.Content)));
+            var context = new SocialContext(Attended: attended, Direct: direct, Noisy: others.Count >= 3, Skilled: skilled, Ideas: ideas);
+            var wear = BentRules.Wear(BentRules.Axes(bent?.Bent ?? Bent.Unset), context, effort);
+            await grainFactory.GetGrain<IPersonaSelfGrain>(key).NoteSpokeAsync(self.Chattiness, wear);
             if (others.Count > 0)
                 await grainFactory.GetGrain<IPersonaTiesGrain>(key).NoteExchangeAsync(others, direct: present.Count == 2);
         }

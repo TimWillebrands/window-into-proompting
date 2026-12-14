@@ -1,6 +1,7 @@
 using Orleans.Concurrency;
 using PartyTown.Model;
 using PartyTown.Services.ResponsePipeline;
+using PartyTown.World.Self;
 
 namespace PartyTown.Grains;
 
@@ -46,7 +47,7 @@ public sealed class PersonaGrain(
             Impulsivity = Math.Clamp(persona.Impulsivity, 0, 1),
             Aura = Persona.CleanAura(persona.Aura),
             Bent = persona.Bent,
-            Tack = persona.Tack == persona.Bent ? Bent.Unset : persona.Tack
+            Tack = persona.Bent == Bent.Unset || persona.Tack == persona.Bent ? Bent.Unset : persona.Tack
         });
 
     public async Task SetAura(string? aura)
@@ -92,8 +93,11 @@ public sealed class PersonaGrain(
             Id = this.GetPrimaryKey()
         });
 
-    public Task DeletePersona() =>
-        state.ClearStateAsync();
+    public async Task DeletePersona()
+    {
+        await state.ClearStateAsync();
+        Bents.Forget(this.GetPrimaryKey());
+    }
 
     public async Task NotifyMessageAsync(Guid chatGroupId, ChatMessage triggeringMessage, CancellationToken ct = default)
     {
@@ -116,6 +120,9 @@ public sealed class PersonaGrain(
         var current = state.State ?? new Persona();
         state.State = update(current);
         await state.WriteStateAsync();
+        if (current.Name != state.State.Name || current.SystemPrompt != state.State.SystemPrompt || current.Bio != state.State.Bio
+            || current.Bent != state.State.Bent || current.Tack != state.State.Tack)
+            Bents.Forget(this.GetPrimaryKey());
     }
 }
 

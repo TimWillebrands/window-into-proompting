@@ -1,5 +1,6 @@
 using PartyTown.Model;
 using PartyTown.Services.ResponsePipeline;
+using PartyTown.World.Self;
 
 namespace BackendTest;
 
@@ -196,6 +197,50 @@ public class GravityTest
         Assert.Contains(1, picks);
         Assert.Contains(null, picks);
         Assert.DoesNotContain(2, picks);
+    }
+
+    [Fact]
+    public async Task Focus_NarrowsRecall_AndRoamingLeavesRoomForTheWeakerConnection()
+    {
+        var judge = new ScriptedJudge(_ => Answers(0.4, new Dictionary<string, double> { ["1"] = 0.75, ["2"] = 0.25 }));
+        async Task<int> Weaker(Bent bent)
+        {
+            var count = 0;
+            var axes = BentRules.Axes(bent);
+            for (var i = 0; i < 100; i++)
+            {
+                var weighed = await Gravity.WeighAsync(judge, "Pieter", "state", Memories,
+                    Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, CancellationToken.None, new Random(i), axes);
+                if (weighed.Memory == 2) count++;
+            }
+            return count;
+        }
+
+        var usual = await Weaker(Bent.Unset);
+        Assert.InRange(await Weaker(Bent.Autist), 1, usual - 1);
+        Assert.True(await Weaker(Bent.Schizo) > usual);
+    }
+
+    [Theory]
+    [InlineData(Bent.Schizo, 0.8, true)]
+    [InlineData(Bent.Schizo, 0.2, false)]
+    [InlineData(Bent.Normie, 0.8, false)]
+    public async Task Ideas_OnlyMattersWhenApart_AndDoesNotDependOnRecall(Bent bent, double explored, bool expected)
+    {
+        var judge = new ScriptedJudge(questions =>
+        {
+            var answers = Answers(0.4, new Dictionary<string, double> { ["1"] = 1 });
+            if (questions.ContainsKey(Gravity.IdeasKey)) answers.Nouls[Gravity.IdeasKey] = explored;
+            return answers;
+        });
+
+        foreach (var offered in new[] { Array.Empty<string>(), Memories })
+        {
+            var weighed = await Gravity.WeighAsync(judge, "Pieter", "state", offered,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, CancellationToken.None, axes: BentRules.Axes(bent));
+            Assert.Equal(expected, weighed.Ideas);
+            Assert.Equal(offered.Length > 0, weighed.RecallWeighed);
+        }
     }
 
     [Fact]

@@ -3448,6 +3448,45 @@
         }
       }
     },
+    "/Persona/cast-bents": {
+      "get": {
+        "tags": [
+          "Persona"
+        ],
+        "parameters": [
+          {
+            "name": "partyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CastBentSummary"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CastBentSummary"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CastBentSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/Persona/{id}/bent": {
       "get": {
         "tags": [
@@ -9039,6 +9078,35 @@
           }
         }
       },
+      "AxisCoverage": {
+        "type": "object",
+        "properties": {
+          "negative": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "neutral": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "positive": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "Bent": {
         "enum": [
           "Unset",
@@ -9569,6 +9637,129 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "CastBentMember": {
+        "required": [
+          "personaId",
+          "name",
+          "bent",
+          "tack",
+          "authored",
+          "regard",
+          "feeling",
+          "focus"
+        ],
+        "type": "object",
+        "properties": {
+          "personaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "bent": {
+            "$ref": "#/components/schemas/Bent"
+          },
+          "tack": {
+            "$ref": "#/components/schemas/Bent"
+          },
+          "authored": {
+            "type": "boolean"
+          },
+          "regard": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "feeling": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "focus": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "CastBentRole": {
+        "required": [
+          "bent",
+          "role",
+          "count",
+          "overrepresented"
+        ],
+        "type": "object",
+        "properties": {
+          "bent": {
+            "$ref": "#/components/schemas/Bent"
+          },
+          "role": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "overrepresented": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CastBentSummary": {
+        "required": [
+          "members",
+          "roles",
+          "regard",
+          "feeling",
+          "focus",
+          "dynamics"
+        ],
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CastBentMember"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CastBentRole"
+            }
+          },
+          "regard": {
+            "$ref": "#/components/schemas/AxisCoverage"
+          },
+          "feeling": {
+            "$ref": "#/components/schemas/AxisCoverage"
+          },
+          "focus": {
+            "$ref": "#/components/schemas/AxisCoverage"
+          },
+          "dynamics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -12474,6 +12665,16 @@
           },
           "read": {
             "type": "boolean"
+          },
+          "suggestedTack": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Bent"
+              }
+            ]
           }
         }
       },

@@ -109,6 +109,8 @@ public class ResponsePipelineTest
         factory.Setup(f => f.GetGrain<ILlmRouterGrain>(0L, null)).Returns(router.Object);
         factory.Setup(f => f.GetGrain<IPersonaRootGrain>(Guid.Empty, null)).Returns(personaRoot.Object);
         factory.Setup(f => f.GetGrain<IPartyGrain>(partyId, null)).Returns(partyGrain.Object);
+        factory.Setup(f => f.GetGrain<PartyTown.World.Self.ILivedSheetGrain>(It.IsAny<Guid>(), null))
+            .Returns(Mock.Of<PartyTown.World.Self.ILivedSheetGrain>());
 
         var thermostat = new Mock<PartyTown.World.Self.IConversationThermostatGrain>();
         thermostat.Setup(t => t.GetCueAsync()).ReturnsAsync(windingDown ? PartyTown.World.Self.Thermostat.Cue(0, 0, 0.9) : null);
@@ -1103,7 +1105,7 @@ public class ResponsePipelineTest
         Assert.Equal(new[] { MindKinds.Recalled, MindKinds.Aside, MindKinds.Said }, mind.Noted.Select(e => e.Kind));
         Assert.Equal(new[] { room.ToString("N"), null, null }, mind.Noted.Select(e => e.Privy));
         Assert.All(mind.Noted, e => Assert.Equal(room, e.RoomId));
-        Assert.Equal("Sam's mother was in hospital in May.", mind.Noted[0].Text);
+        Assert.EndsWith(remembered[0].Snippet, mind.Noted[0].Text);
         Assert.Equal("tired, but Sam asked properly", mind.Noted[1].Text);
         var said = mind.Noted[2];
         Assert.Equal("Honestly? Tired.", said.Text);

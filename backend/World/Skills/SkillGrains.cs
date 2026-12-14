@@ -5,6 +5,26 @@ using PartyTown.Model;
 
 namespace PartyTown.World.Skills;
 
+public static class TackSkills
+{
+    public static Guid Id(Bent tack) => new((int)tack, 0x1125, 0x4c75, 0xb9, 0x1b, 0x0d, 0xfe, 0x03, 0x37, 0x3f, 0x20);
+
+    public static Skill For(Bent tack)
+    {
+        var (name, how, cues) = tack switch
+        {
+            Bent.Empath => ("checking in", "Ask what would help before offering it. Leave time for the answer.", "hurt worried upset lonely trouble help sorry"),
+            Bent.Psycho => ("holding a boundary", "Decide what you need before negotiating. Separate a concession from an obligation.", "deal need price terms deadline refuse"),
+            Bent.Normie => ("putting people at ease", "Start with a small shared detail and let a pause pass without filling it.", "hello weekend weather coffee morning evening"),
+            Bent.Narcissist => ("taking the floor", "Lead with your contribution and pause where people can respond.", "credit attention turn audience presenting"),
+            Bent.Schizo => ("making connections", "Try the same problem in another setting and see which parts still fit.", "idea pattern connection theory imagine"),
+            Bent.Autist => ("working by checklist", "Write down the steps in order, then check the exception before committing.", "exact steps schedule plan list rules"),
+            _ => throw new ArgumentOutOfRangeException(nameof(tack)),
+        };
+        return new Skill { Id = Id(tack), Name = name, How = how, Cues = cues.Split(' ').ToList(), Source = SkillSource.Sheet, Practice = 30 };
+    }
+}
+
 public sealed class IntrinsicSkillsGrain(
     [PersistentState(stateName: "intrinsicSkills", storageName: "parties")]
     IPersistentState<IntrinsicSkillsState> state,
@@ -110,11 +130,19 @@ public sealed class SkillsGrain(
         var intrinsic = GrainFactory.GetGrain<IIntrinsicSkillsGrain>(participantId);
         var who = (await GrainFactory.GetGrain<IPartyGrain>(partyId).GetCastAsync()).FirstOrDefault(c => c.Id == participantId);
         if (who is { DefaultDriver: DriverKind.LLM } && await Self.LivedSheets.SourceAsync(GrainFactory, who) is { Length: > 0 } sheet)
-            await intrinsic.EnsureAsync(who.Name, Self.Bents.Of(who) is { Tack: not Bent.Unset } read && Self.BentRules.LearnedNote(who.Name, read.Tack) is { } learned
-                ? $"{sheet}\n\n{learned}"
-                : sheet);
-        return Views(await intrinsic.GetAsync());
+            await intrinsic.EnsureAsync(who.Name, sheet);
+        return Views(await WithTackAsync(participantId, who is null ? null : Self.Bents.Of(who)));
     }
+
+    private async Task<List<Skill>> WithTackAsync(Guid id, Self.BentRead? read)
+    {
+        var skills = await GrainFactory.GetGrain<IIntrinsicSkillsGrain>(id).GetAsync();
+        if (read is { Tack: not Bent.Unset }) skills.Add(TackSkills.For(read.Tack));
+        return skills;
+    }
+
+    public Task<Bent?> SuggestedTackAsync()
+        => Task.FromResult(state.State.Acquired.Any(s => s.Id == state.State.SuggestedBy) ? state.State.SuggestedTack : null);
 
     public async Task<SkillView?> PractiseAsync(SkillPractice practice)
     {
@@ -131,7 +159,7 @@ public sealed class SkillsGrain(
         }
 
         var (_, participantId) = WorldKeys.ParseLife(this.GetPrimaryKeyString());
-        var intrinsic = await GrainFactory.GetGrain<IIntrinsicSkillsGrain>(participantId).GetAsync();
+        var intrinsic = await WithTackAsync(participantId, await Self.Bents.EnsureKnownAsync(GrainFactory, participantId));
         if (tally.SkillId is { } id)
         {
             if (state.State.Acquired.FirstOrDefault(s => s.Id == id) is { } skill)
@@ -186,7 +214,7 @@ public sealed class SkillsGrain(
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             var who = (await GrainFactory.GetGrain<IPartyGrain>(partyId).GetCastAsync()).FirstOrDefault(c => c.Id == participantId);
-            var intrinsic = await GrainFactory.GetGrain<IIntrinsicSkillsGrain>(participantId).GetAsync();
+            var intrinsic = await WithTackAsync(participantId, who is null ? null : await Self.Bents.EnsureKnownAsync(GrainFactory, who));
             if (who is null || !state.State.Tallies.TryGetValue(key, out var tally)) return;
             var known = intrinsic.Concat(state.State.Acquired).ToList();
             var json = await llm.For(participantId).CompleteJsonAsync(JobComplexity.General, SkillPrompts.Learn(SkillRules.Level(tally.Count)),
@@ -240,11 +268,21 @@ public sealed class SkillsGrain(
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            var json = await llm.For(participantId).CompleteJsonAsync(JobComplexity.General, SkillPrompts.Grow(level),
-                SkillPrompts.GrowBrief(skill, recent), cts.Token, 0.5, ["how"]);
+            var read = await Self.Bents.EnsureKnownAsync(GrainFactory, participantId);
+            var consider = level >= SkillLevel.Practised && read is { Tack: Bent.Unset };
+            var prompt = SkillPrompts.Grow(level);
+            if (consider) prompt += SkillPrompts.Adaptation(read!.Bent);
+            var json = await llm.For(participantId).CompleteJsonAsync(JobComplexity.General, prompt,
+                SkillPrompts.GrowBrief(skill, recent), cts.Token, 0.5, consider ? ["how", "adaptation"] : ["how"]);
             if (json?["how"]?.ToString()?.Trim() is not { Length: >= 12 } how) return;
             skill.How = WorldStream.Clip(how, 400);
             if (SkillRules.Cues(json["cues"]) is { Count: > 0 } cues) skill.Cues = cues;
+            if (consider && int.TryParse(json["adaptation"]?.ToString(), out var number)
+                && number > 0 && number <= Self.BentRules.All.Length && Self.BentRules.All[number - 1] != read!.Bent)
+            {
+                state.State.SuggestedBy = skill.Id;
+                state.State.SuggestedTack = Self.BentRules.All[number - 1];
+            }
             await SaveAsync();
             logger.LogInformation("Skill {Skill} now {Level}", skill.Name, level);
         }
@@ -285,6 +323,7 @@ public sealed class SkillsGrain(
 public interface ISkillsGrain : IGrainWithStringKey
 {
     [Alias("GetAsync")] Task<List<SkillView>> GetAsync();
+    [Alias("SuggestedTackAsync")] Task<Bent?> SuggestedTackAsync();
     [Alias("PractiseAsync")] Task<SkillView?> PractiseAsync(SkillPractice practice);
     [Alias("AddAsync")] Task<SkillView> AddAsync(Skill skill);
     [Alias("RemoveAsync")] Task<Skill?> RemoveAsync(Guid skillId);
@@ -341,6 +380,14 @@ public static class SkillPrompts
         Output ONLY JSON: {"how": "...", "cues": ["..."]}
         """;
 
+    public static string Adaptation(Bent bent) => $"""
+
+        For the editor only, add a separate JSON string field "adaptation". This person naturally {Self.BentRules.Lean(bent)}.
+        Does their repeated practice show a different way of dealing with people that carries beyond this task?
+        Give its number, or "0" for ordinary craft or insufficient evidence. Never put this assessment in how or cues.
+        {string.Join("\n", Self.BentRules.All.Select((t, i) => $"{i + 1}: {Self.BentRules.Learned(t)}"))}
+        """;
+
     public static string GrowBrief(Skill skill, IReadOnlyList<string> recent) => $"""
         Know-how: {skill.Name}
         What they knew: {skill.How}
@@ -363,6 +410,8 @@ public sealed class SkillsState
     [Id(0)] public List<Skill> Acquired { get; set; } = new();
     [Id(1)] public Dictionary<string, SkillTally> Tallies { get; set; } = new();
     [Id(2)] public Dictionary<Guid, SkillMark> Marks { get; set; } = new();
+    [Id(3)] public Guid? SuggestedBy { get; set; }
+    [Id(4)] public Bent? SuggestedTack { get; set; }
 }
 
 [GenerateSerializer, Alias("PartyTown.World.Skills.SkillTally")]

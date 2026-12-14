@@ -375,7 +375,7 @@ public sealed class PersonaLifeGrain(
         var weighing = answers.Nouls.TryGetValue(Mulling.Key, out var w) ? w : Mulling.NoView;
         var ripe = Mulling.Ripeness(mind, now);
         var fresh = Mulling.Fresh(mind);
-        var chance = Mulling.Chance(ripe, weighing, fresh);
+        var chance = Mulling.Chance(ripe, weighing, fresh, bent);
         var drawn = Random.Shared.NextDouble() < chance;
         if (chance >= Mulling.Logged)
             logger.LogInformation("Mull {Persona} weighing={Weighing:F2} ripe={Ripe:F2}{Stale} chance={Chance:F2}{Drawn}", self.Name, weighing, ripe,

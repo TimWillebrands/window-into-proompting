@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../../api/bent-catalogue.mock.json';
 import type { BentCatalogue } from '../../api/model';
-import {
-    buildName,
-    buildOf,
-    flip,
-    gradeLabel,
-    gradeTone,
-    pick,
-    roll,
-    settle,
-} from './bent-build';
+import { buildName, buildOf, flip, pick, roll, settle } from './bent-build';
 
 const catalogue = fixture as BentCatalogue;
 const none = { bent: 'Unset', tack: 'Unset' } as const;
@@ -73,26 +64,23 @@ describe('picking a build on the pad', () => {
 });
 
 describe('the catalogue', () => {
-    it('knows every build, and direction matters', () => {
-        expect(
-            buildOf(catalogue, { bent: 'Autist', tack: 'Empath' })?.grade,
-        ).toBe('B+');
-        expect(
-            buildOf(catalogue, { bent: 'Empath', tack: 'Autist' })?.grade,
-        ).toBe('C');
-        expect(
-            buildOf(catalogue, { bent: 'Normie', tack: 'Unset' })?.grade,
-        ).toBe('solo');
+    it('keeps the original leaning when a tack points the other way', () => {
+        const pair = { bent: 'Empath', tack: 'Psycho' } as const;
+        expect(buildOf(catalogue, pair)?.feeling).toBe(1);
+        expect(buildOf(catalogue, flip(pair))?.feeling).toBe(-1);
+        expect(buildOf(catalogue, pair)?.note).not.toBe(
+            buildOf(catalogue, flip(pair))?.note,
+        );
         expect(buildOf(catalogue, none)).toBeNull();
         expect(buildOf(null, { bent: 'Normie', tack: 'Unset' })).toBeNull();
     });
 
     it('rolls a build the way the cast draw does', () => {
-        expect(roll(catalogue, dice(0, 0.9, 0))).toEqual({
+        expect(roll(catalogue, [], dice(0, 0.9, 0))).toEqual({
             bent: 'Normie',
             tack: 'Empath',
         });
-        expect(roll(catalogue, dice(0.999, 0.1))).toEqual({
+        expect(roll(catalogue, [], dice(0.999, 0.1))).toEqual({
             bent: 'Autist',
             tack: 'Unset',
         });
@@ -103,35 +91,30 @@ describe('the catalogue', () => {
             return seed / 2147483647;
         };
         for (let i = 0; i < 400; i++) {
-            const build = roll(catalogue, random);
+            const build = roll(catalogue, [], random);
             expect(build.bent).not.toBe('Unset');
             expect(build.tack).not.toBe(build.bent);
             seen.add(build.bent);
         }
         expect(seen.size).toBe(6);
     });
+
+    it('divides the first draw weight by one plus the number already present', () => {
+        const draw = (count: number, at: number) =>
+            roll(catalogue, Array(count).fill('Normie'), dice(at, 0)).bent;
+        expect(draw(0, 0.2)).toBe('Normie');
+        expect(draw(1, 0.2)).toBe('Empath');
+        expect(draw(2, 0.117)).toBe('Normie');
+        expect(draw(2, 0.118)).toBe('Empath');
+    });
 });
 
 describe('naming a build', () => {
-    it('reads as a class and its multiclass', () => {
+    it('shows the leaning before what they taught themselves', () => {
         expect(buildName(none)).toBe('Not set');
         expect(buildName({ bent: 'Psycho', tack: 'Unset' })).toBe('Psycho');
         expect(buildName({ bent: 'Psycho', tack: 'Schizo' })).toBe(
             'Psycho → Schizo',
         );
-    });
-
-    it('gives a grade its severity', () => {
-        expect(gradeTone('S+')).toBe('go');
-        expect(gradeTone('A+')).toBe('neutral');
-        expect(gradeTone('B')).toBe('neutral');
-        expect(gradeTone('C')).toBe('caution');
-        expect(gradeTone('A-F')).toBe('danger');
-        expect(gradeTone('?')).toBeNull();
-        expect(gradeTone('solo')).toBeNull();
-        expect(gradeLabel('S+')).toBe('Grade S+');
-        expect(gradeLabel('A-F')).toBe('Grade A to F');
-        expect(gradeLabel('?')).toBe('Ungraded');
-        expect(gradeLabel('solo')).toBe('Solo class');
     });
 });

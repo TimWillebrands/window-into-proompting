@@ -15,6 +15,7 @@ public partial class PlacesTest
     {
         public List<string> States { get; } = new();
         public List<IReadOnlyDictionary<string, SystemOneQuestion>> Asked { get; } = new();
+        public string Tone { get; set; } = "neither";
 
         public Task<SystemOneAnswers> AskAsync(string state, IReadOnlyDictionary<string, SystemOneQuestion> questions, CancellationToken ct)
         {
@@ -24,6 +25,11 @@ public partial class PlacesTest
             foreach (var (key, question) in questions)
             {
                 if (question is not ChoiceQuestion choice) continue;
+                if (key == Appraisal.ToneKey(stays))
+                {
+                    answers.Choices[key] = new Dictionary<string, double> { [Tone] = 1 };
+                    continue;
+                }
                 answers.Choices[key] = key.StartsWith("stay-", StringComparison.Ordinal)
                     ? choice.Options.Keys.ToDictionary(o => o, o => o == (key == Residue.Key(stays) ? pick : Residue.Nothing) ? 1.0 : 0.0)
                     : new Dictionary<string, double> { ["better"] = 1, ["same"] = 0, ["worse"] = 0 };
@@ -59,7 +65,7 @@ public partial class PlacesTest
 
         var state = Assert.Single(judge.States);
         Assert.StartsWith("What gets to Denise: Denise needs to be noticed", state);
-        Assert.Contains("Denise has also taught themselves to keep it ordinary around people", state);
+        Assert.Contains(BentRules.Learned(Bent.Normie), state);
         Assert.DoesNotContain("What gets to Pieter", state);
         Assert.EndsWith("Pieter: that talk you gave was the best of the night\nDenise: ha, thanks", state);
         Assert.DoesNotContain("arcissis", state);
@@ -79,6 +85,28 @@ public partial class PlacesTest
         Assert.DoesNotContain(Residue.Key(denise), judge.Asked[1].Keys);
         Assert.Contains(Residue.Key(pieter), judge.Asked[1].Keys);
         Assert.Single((await BentMindOf(partyId, denise)).Entries, e => e.Kind == MindKinds.Stayed);
+    }
+
+    [Fact]
+    public async Task AnotherPersonsDistressCostsEnergy_EvenWhenOnlyTheListenerRemembersAndFeelsBetter()
+    {
+        var (partyId, denise, pieter) = await _fx.CreateWorldAsync();
+        await _fx.GrainFactory.GetGrain<IPersonaRootGrain>(Guid.Empty)
+            .AddPersona(new Persona(denise, "Denise", "You are Denise.", "A hacker.") { Bent = Bent.Empath, Tack = Bent.Psycho });
+        var dm = await _fx.GrainFactory.GetGrain<IPartyGrain>(partyId).GetOrCreateDirectChatAsync(denise, pieter);
+        var judge = new StayingJudge(denise, "1") { Tone = "distress" };
+        var appraisal = new MomentAppraisal(judge, _fx.GrainFactory, NullLogger<MomentAppraisal>.Instance);
+        var self = _fx.GrainFactory.GetGrain<IPersonaSelfGrain>(WorldKeys.Life(partyId, denise));
+        var listener = new HashSet<Guid> { denise };
+
+        await appraisal.AppraiseAsync(BentTalk(partyId, dm.Id, denise, pieter, 1, "I just lost my job", "I'm here"), listener);
+        var after = await self.GetStateAsync();
+        Assert.True(after.Battery < 1);
+        Assert.True(after.Valence > 0);
+
+        judge.Tone = "warmth";
+        await appraisal.AppraiseAsync(BentTalk(partyId, dm.Id, denise, pieter, 10, "I'm glad you're here", "me too"), listener);
+        Assert.True((await self.GetStateAsync()).Battery > after.Battery);
     }
 
     [Fact]

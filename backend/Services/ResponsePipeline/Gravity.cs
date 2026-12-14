@@ -10,6 +10,8 @@ namespace PartyTown.Services.ResponsePipeline;
 public static class Gravity
 {
     public const string Key = "gravity";
+    public const string IdeasKey = "ideas";
+    private static readonly NoulQuestion Ideas = new("The people here are exploring an idea or an unexpected connection rather than making small talk.");
     public static readonly TimeSpan Budget = TimeSpan.FromMilliseconds(1200);
     public const int Lines = 6;
     public const int LineClip = 240;
@@ -81,30 +83,34 @@ public static class Gravity
         return new ChoiceQuestion($"Which of these memories, if any, is on {name}'s mind in this moment?", options);
     }
 
-    public sealed record Weighed(double? Gravity, int? Memory, bool RecallWeighed)
+    public sealed record Weighed(double? Gravity, int? Memory, bool RecallWeighed, bool Ideas = false)
     {
         public static readonly Weighed Unweighed = new(null, null, false);
     }
 
     public static async Task<Weighed> WeighAsync(
-        ISystemOneJudge judge, string name, string state, IReadOnlyList<string> memories, ILogger logger, CancellationToken ct, Random? random = null)
+        ISystemOneJudge judge, string name, string state, IReadOnlyList<string> memories, ILogger logger, CancellationToken ct,
+        Random? random = null, BentAxes axes = default)
     {
         try
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(Budget);
             var questions = new Dictionary<string, SystemOneQuestion> { [Key] = Question(name) };
+            var askIdeas = BentRules.Apart(axes) > 0;
+            if (askIdeas) questions[IdeasKey] = Ideas;
             if (memories.Count > 0) questions[RecallKey] = Recall(name, memories);
             var answers = await judge.AskAsync(state, questions, cts.Token);
             double? gravity = answers.Nouls.TryGetValue(Key, out var p) ? Math.Clamp(p, 0, 1) : null;
+            var ideas = askIdeas && answers.Noul(IdeasKey, 0) > 0.5;
             if (memories.Count == 0 || !answers.Choices.TryGetValue(RecallKey, out var dist) || dist.Count == 0)
-                return new Weighed(gravity, null, false);
+                return new Weighed(gravity, null, false, ideas);
             answers.Damp(RecallKey, option => dist[option] < RecallFloor ? 0 : 1);
-            var pick = answers.SampleChoice(RecallKey, RecallTemperature, random);
-            if (pick == Nothing) return new Weighed(gravity, null, true);
+            var pick = answers.SampleChoice(RecallKey, BentRules.ChoiceTemperature(RecallTemperature, axes), random);
+            if (pick == Nothing) return new Weighed(gravity, null, true, ideas);
             return int.TryParse(pick, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n >= 1 && n <= memories.Count
-                ? new Weighed(gravity, n, true)
-                : new Weighed(gravity, null, false);
+                ? new Weighed(gravity, n, true, ideas)
+                : new Weighed(gravity, null, false, ideas);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {

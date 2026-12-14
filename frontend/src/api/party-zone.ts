@@ -34,6 +34,7 @@ import type {
     BoardRespectRequest,
     BoardThread,
     BookSessionRequest,
+    CastBentSummary,
     CduLineSummary,
     CduOverview,
     ChatGroupInfo,
@@ -61,6 +62,7 @@ import type {
     FurniView,
     Gathering,
     GetPartyIdChatGroupsChatGroupIdPapertrailParams,
+    GetPersonaCastBentsParams,
     GetWorldsPartyIdActivitiesParams,
     GetWorldsPartyIdMessengerParams,
     GetWorldsPartyIdVoiceLinesParams,
@@ -14296,6 +14298,342 @@ export function useGetPersonaBentsSuspense<
     queryKey: DataTag<QueryKey, TData, TError>;
 } {
     const queryOptions = getGetPersonaBentsSuspenseQueryOptions(options);
+
+    const query = useSuspenseQuery(
+        queryOptions,
+        queryClient,
+    ) as UseSuspenseQueryResult<TData, TError> & {
+        queryKey: DataTag<QueryKey, TData, TError>;
+    };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export type getPersonaCastBentsResponse200TextPlain = {
+    data: CastBentSummary;
+    status: 200;
+};
+
+export type getPersonaCastBentsResponse200ApplicationJson = {
+    data: CastBentSummary;
+    status: 200;
+};
+
+export type getPersonaCastBentsResponse200TextJson = {
+    data: CastBentSummary;
+    status: 200;
+};
+
+export type getPersonaCastBentsResponseSuccess = (
+    | getPersonaCastBentsResponse200TextPlain
+    | getPersonaCastBentsResponse200ApplicationJson
+    | getPersonaCastBentsResponse200TextJson
+) & {
+    headers: Headers;
+};
+
+export type getPersonaCastBentsResponse = getPersonaCastBentsResponseSuccess;
+
+export const getGetPersonaCastBentsUrl = (
+    params?: GetPersonaCastBentsParams,
+) => {
+    const normalizedParams = new URLSearchParams();
+
+    Object.entries(params || {}).forEach(([key, value]) => {
+        if (value !== undefined) {
+            normalizedParams.append(
+                key,
+                value === null ? 'null' : value.toString(),
+            );
+        }
+    });
+
+    const stringifiedParams = normalizedParams.toString();
+
+    return stringifiedParams.length > 0
+        ? `/api/Persona/cast-bents?${stringifiedParams}`
+        : `/api/Persona/cast-bents`;
+};
+
+export const getPersonaCastBents = async (
+    params?: GetPersonaCastBentsParams,
+    options?: RequestInit,
+): Promise<getPersonaCastBentsResponse> => {
+    return customFetch<getPersonaCastBentsResponse>(
+        getGetPersonaCastBentsUrl(params),
+        {
+            ...options,
+            method: 'GET',
+        },
+    );
+};
+
+export const getGetPersonaCastBentsQueryKey = (
+    params?: GetPersonaCastBentsParams,
+) => {
+    return [`/api/Persona/cast-bents`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetPersonaCastBentsQueryOptions = <
+    TData = Awaited<ReturnType<typeof getPersonaCastBents>>,
+    TError = unknown,
+>(
+    params?: GetPersonaCastBentsParams,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaCastBents>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+        queryOptions?.queryKey ?? getGetPersonaCastBentsQueryKey(params);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getPersonaCastBents>>
+    > = ({ signal }) =>
+        getPersonaCastBents(params, { signal, ...requestOptions });
+
+    return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+        Awaited<ReturnType<typeof getPersonaCastBents>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPersonaCastBentsQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getPersonaCastBents>>
+>;
+export type GetPersonaCastBentsQueryError = unknown;
+
+export function useGetPersonaCastBents<
+    TData = Awaited<ReturnType<typeof getPersonaCastBents>>,
+    TError = unknown,
+>(
+    params: undefined | GetPersonaCastBentsParams,
+    options: {
+        query: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaCastBents>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                DefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof getPersonaCastBents>>,
+                    TError,
+                    Awaited<ReturnType<typeof getPersonaCastBents>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaCastBents<
+    TData = Awaited<ReturnType<typeof getPersonaCastBents>>,
+    TError = unknown,
+>(
+    params?: GetPersonaCastBentsParams,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaCastBents>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                UndefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof getPersonaCastBents>>,
+                    TError,
+                    Awaited<ReturnType<typeof getPersonaCastBents>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaCastBents<
+    TData = Awaited<ReturnType<typeof getPersonaCastBents>>,
+    TError = unknown,
+>(
+    params?: GetPersonaCastBentsParams,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaCastBents>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetPersonaCastBents<
+    TData = Awaited<ReturnType<typeof getPersonaCastBents>>,
+    TError = unknown,
+>(
+    params?: GetPersonaCastBentsParams,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaCastBents>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetPersonaCastBentsQueryOptions(params, options);
+
+    const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+        TData,
+        TError
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetPersonaCastBentsSuspenseQueryOptions = <
+    TData = Awaited<ReturnType<typeof getPersonaCastBents>>,
+    TError = unknown,
+>(
+    params?: GetPersonaCastBentsParams,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaCastBents>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+        queryOptions?.queryKey ?? getGetPersonaCastBentsQueryKey(params);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getPersonaCastBents>>
+    > = ({ signal }) =>
+        getPersonaCastBents(params, { signal, ...requestOptions });
+
+    return { queryKey, queryFn, ...queryOptions } as UseSuspenseQueryOptions<
+        Awaited<ReturnType<typeof getPersonaCastBents>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPersonaCastBentsSuspenseQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getPersonaCastBents>>
+>;
+export type GetPersonaCastBentsSuspenseQueryError = unknown;
+
+export function useGetPersonaCastBentsSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaCastBents>>,
+    TError = unknown,
+>(
+    params: undefined | GetPersonaCastBentsParams,
+    options: {
+        query: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaCastBents>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaCastBentsSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaCastBents>>,
+    TError = unknown,
+>(
+    params?: GetPersonaCastBentsParams,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaCastBents>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaCastBentsSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaCastBents>>,
+    TError = unknown,
+>(
+    params?: GetPersonaCastBentsParams,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaCastBents>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetPersonaCastBentsSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaCastBents>>,
+    TError = unknown,
+>(
+    params?: GetPersonaCastBentsParams,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaCastBents>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetPersonaCastBentsSuspenseQueryOptions(
+        params,
+        options,
+    );
 
     const query = useSuspenseQuery(
         queryOptions,

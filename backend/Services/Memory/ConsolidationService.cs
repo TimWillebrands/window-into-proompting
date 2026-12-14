@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using PartyTown.Model;
+using PartyTown.World.Self;
 
 namespace PartyTown.Services.Memory;
 
@@ -10,6 +12,12 @@ public sealed class ConsolidationService(
     public const double GaugeThreshold = 3.0;
 
     private readonly ConcurrentDictionary<(Guid PartyId, Guid PersonaId), byte> inFlight = new();
+
+    internal static async Task<ConsolidationSubject> SubjectAsync(IGrainFactory grains, CastMember member)
+    {
+        var read = await Bents.EnsureKnownAsync(grains, member);
+        return new ConsolidationSubject(member.Id, member.Name, member.Bio, read?.Standpoint);
+    }
 
     public Task<ConsolidationRunResult> RunAsync(
         Guid partyId,

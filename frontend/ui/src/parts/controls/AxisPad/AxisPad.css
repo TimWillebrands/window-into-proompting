@@ -109,6 +109,24 @@
             height var(--ui-dur-move) var(--ui-ease-out);
     }
 
+    .ui-axis-pad-peer {
+        position: absolute;
+        translate: -50% -50%;
+        border: 1px solid var(--ui-text-muted);
+        border-radius: 50%;
+        background: var(--ui-face);
+        color: var(--ui-text);
+        min-inline-size: 13px;
+        line-height: 13px;
+        text-align: center;
+    }
+
+    .ui-axis-pad-peer:empty {
+        min-inline-size: 6px;
+        block-size: 6px;
+        background: var(--ui-face-edge);
+    }
+
     .ui-axis-pad-link {
         position: absolute;
         inset: 0;

@@ -177,15 +177,17 @@ public static partial class MindProbes
         int Step, string At, string? New, List<string> Offers, double Ripe, bool Fresh, double Chance, string? Raw, string? Read,
         bool Same, double? OverlapWithLast, string Outcome);
 
-    [Probe("Mulling chains (ADR 0073): Noor at home after her evening, in a real PersonaMindGrain. Mull, note one new world-side entry, mull again, BENCH_MIND_MULLS times (default 5), every mull noted (or counted fruitless) as the Life grain does. Second arm: nothing new between mulls. Reports every mull, word overlap with the one before (TakingStock.Overlap), how many came to nothing and how many Mulling.Same dropped, with ripeness and chance at weighing 0.5.")]
+    [Probe("Mulling chains (ADR 0073/0075): Noor's evening including a line that stayed, in a real PersonaMindGrain. One new world-side entry between mulls versus nothing new. BENCH_MIND_MULLS steps (default 5). Check the first offer and <came-to-mind>, repetition, chance, and provider declines including reasoning_extraction.")]
     public static async Task Mind_Mull(Bench bench)
     {
-        var e = Stage();
+        var e = Stage(withResidue: true);
         var steps = Count("BENCH_MIND_MULLS", 5);
         var tally = new Tally();
         var llm = new WorldLlm(bench.Grains, bench.LoggerFactory.CreateLogger<WorldLlm>()).For(e.Self.Id);
         var brief = Mulling.Brief(WorldLlm.Identity(e.Self));
         var seeded = e.Entries.Last(x => x.Kind == MindKinds.Mull);
+        var residue = e.Entries.Single(x => x.Kind == MindKinds.Stayed);
+        bench.Observe("what stayed", residue);
         bench.Observe("routes", await BenchRouting.DescribeAsync(bench.Grains));
         bench.Observe("brief", brief);
 
@@ -201,7 +203,7 @@ public static partial class MindProbes
         foreach (var (arm, news) in new[] { ("something new between mulls", true), ("nothing new between mulls", false) })
         {
             var grain = bench.Grains.GetGrain<IPersonaMindGrain>(WorldKeys.Life(Guid.NewGuid(), e.Self.Id));
-            await grain.NoteAsync(e.Entries.ToList());
+            await grain.NoteAsync(e.Entries);
             await grain.MulledAsync(seeded.Ts, false, new List<string>());
             var chain = new List<Mulled>();
             var last = seeded.Text;
@@ -218,8 +220,17 @@ public static partial class MindProbes
                 var offers = Mulling.Offers(e.Day, mind, now);
                 var ripe = Mulling.Ripeness(mind, now);
                 var fresh = Mulling.Fresh(mind);
+                var view = MindView.Mull(mind, now);
+                var ask = Mulling.Ask(now, "at home", offers);
+                if (step == 1)
+                    bench.Observe($"first mull · {arm}", new
+                    {
+                        worldSide = view.Where(m => m.Role == MindView.User && m.Content.Contains("<came-to-mind")).ToList(),
+                        offeredFirst = offers.FirstOrDefault()?.Line == residue.Text,
+                        ask,
+                    });
                 var raw = await Within(bench, tally, $"{arm} {step}", c => llm.CompleteAsync(JobComplexity.CharacterThoughts, brief,
-                    MindView.Mull(mind, now), Mulling.Ask(now, "at home", offers), c, Mulling.Temperature));
+                    view, ask, c, Mulling.Temperature));
                 var read = Mulling.Read(raw);
                 var same = read is not null && Mulling.Same(read, Mulling.Earlier(mind));
                 var at = now.ToUnixTimeMilliseconds();
@@ -260,7 +271,15 @@ public static partial class MindProbes
             bench.Observe($"last mull view · {arm}", string.Join("\n", MindView.Mull(final, e.Now.AddMinutes(15 + 45 * steps)).Select(m => $"[{m.Role}] {m.Content}")));
         }
         bench.Observe("table per arm (overlaps = TakingStock.Overlap with the mull before, the first against the seeded 21:20 mull)", table);
-        bench.Observe("calls", new { tally.Total, tally.Lost });
+        var failures = LlmCallRecorder.Calls.Select(c => c.Failure).OfType<string>().ToList();
+        bench.Observe("calls", new
+        {
+            tally.Total, tally.Lost,
+            providerAttempts = LlmCallRecorder.Calls.Count,
+            declined = failures.Count(Declined),
+            reasoningExtraction = failures.Count(ReasoningExtraction),
+            failures,
+        });
     }
 
     [Probe("Folding (ADR 0073): a 60-entry Mind spanning six hours in a real PersonaMindGrain, one line from a DM carrying a marker word among the oldest (theirs like any other since ADR 0076). Tries Minds.TidyAsync at rest; when the bench can't read the World switch it makes the same calls TidyAsync makes. Reports the gist, its length, what was kept, and whether the marker reached the fold and the gist.")]

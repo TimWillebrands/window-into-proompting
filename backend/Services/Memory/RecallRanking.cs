@@ -1,3 +1,6 @@
+using PartyTown.Model;
+using PartyTown.World.Self;
+
 namespace PartyTown.Services.Memory;
 
 internal readonly record struct RecallCandidate(string Key, RecalledMemory Memory, bool Relevant);
@@ -8,7 +11,14 @@ internal static class RecallRanking
     public const int CandidatePool = 50;
     public const int RecentPoolPerSlot = 3;
 
-    public static int RelevantSlots(int limit) => Math.Min(RelevantArmSlots, (Math.Max(0, limit) + 1) / 2);
+    public static int RelevantSlots(int limit, BentRead? read = null)
+    {
+        var usual = Math.Min(RelevantArmSlots, (Math.Max(0, limit) + 1) / 2);
+        if (read is null || limit <= 2) return usual;
+        var inward = BentRules.Inward(BentRules.Axes(read.Bent, read.Tack));
+        var tilt = inward > 0 ? 1 : read.Bent == Bent.Normie ? -1 : 0;
+        return Math.Clamp(usual + tilt, 1, limit - 1);
+    }
 
     public static int RecentPool(int slots) => Math.Min(CandidatePool, Math.Max(1, slots) * RecentPoolPerSlot);
 
@@ -34,13 +44,13 @@ internal static class RecallRanking
         return order.Select(k => byKey[k]).ToList();
     }
 
-    public static IReadOnlyList<RecalledMemory> QuotaUnion(IReadOnlyList<RecallCandidate> candidates, int limit)
+    public static IReadOnlyList<RecalledMemory> QuotaUnion(IReadOnlyList<RecallCandidate> candidates, int limit, BentRead? read = null)
     {
         var relevantArm = candidates
             .Where(c => c.Relevant)
             .OrderByDescending(c => c.Memory.Salience)
             .ThenByDescending(c => c.Memory.CapturedAt)
-            .Take(RelevantSlots(limit))
+            .Take(RelevantSlots(limit, read))
             .ToList();
         var taken = relevantArm.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
 

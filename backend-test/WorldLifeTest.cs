@@ -16,6 +16,7 @@ using PartyTown.World.Apps;
 
 namespace BackendTest;
 
+[Collection(nameof(WorldLifeTest.ScriptedLlm))]
 public partial class WorldLifeTest : IClassFixture<WorldLifeTest.Fixture>
 {
     private readonly Fixture _fx;

@@ -62,7 +62,8 @@ public sealed record class PartyUnknownEventData(Guid PartyId, Guid ChatGroupId,
 
 public sealed record class PersonaGenerationDeltaData(string Data) : IPartyRealtimeData;
 
-public sealed record class PersonaGenerationCompletedData(string? Name, string? SystemPrompt, string? Bio, double? Chattiness = null, double? Impulsivity = null) : IPartyRealtimeData;
+public sealed record class PersonaGenerationCompletedData(string? Name, string? SystemPrompt, string? Bio, double? Chattiness = null,
+    double? Impulsivity = null, Bent? Bent = null, Bent? Tack = null) : IPartyRealtimeData;
 
 public sealed record class PersonaGenerationErrorData(string Message) : IPartyRealtimeData;
 

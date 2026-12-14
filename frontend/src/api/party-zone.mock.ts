@@ -2,6 +2,7 @@ import { fn } from 'storybook/test';
 import bentCatalogue from './bent-catalogue.mock.json';
 import type {
     BentCatalogue,
+    CastBentSummary,
     CduExchangeSummary,
     ChatGroupInfo,
     FreePersona,
@@ -436,6 +437,52 @@ export const useGetPersonaBents = fn(() =>
         headers: new Headers(),
     }),
 );
+
+const castBents: CastBentSummary = {
+    members: [
+        {
+            personaId: 'persona-2',
+            name: 'Wessel Kramer',
+            bent: Bent.Schizo,
+            tack: Bent.Empath,
+            authored: true,
+            regard: 1,
+            feeling: -1,
+            focus: -0.6,
+        },
+        {
+            personaId: 'persona-3',
+            name: 'Mirte de Wit',
+            bent: Bent.Autist,
+            tack: Bent.Unset,
+            authored: false,
+            regard: 0,
+            feeling: 0,
+            focus: 1,
+        },
+    ],
+    roles: (bentCatalogue as BentCatalogue).bents.map(({ bent, role }) => ({
+        bent,
+        role,
+        count: bent === Bent.Autist || bent === Bent.Schizo ? 1 : 0,
+        overrepresented: false,
+    })),
+    regard: { negative: 0, neutral: 1, positive: 1 },
+    feeling: { negative: 1, neutral: 1, positive: 0 },
+    focus: { negative: 1, neutral: 0, positive: 1 },
+    dynamics: [
+        'Someone has an unusual idea and someone else can work out the details. Who will get the regulars on board?',
+    ],
+};
+
+export const useGetPersonaCastBents = fn(() =>
+    queryResult({
+        data: castBents,
+        status: 200 as const,
+        headers: new Headers(),
+    }),
+);
+
 export const useGetPersonaIdBent = fn((id: string) =>
     queryResult(
         id === 'persona-2'
@@ -460,6 +507,7 @@ export const useGetPersonaIdBent = fn((id: string) =>
                             'Mirte is at ease when the timetable holds and she gets to go deep on signalling. A vague "we will see" wears on her, and she takes what people say at their word.',
                         authored: false,
                         read: true,
+                        suggestedTack: Bent.Empath,
                     },
                     status: 200 as const,
                     headers: new Headers(),

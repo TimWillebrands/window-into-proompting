@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using PartyTown.Grains.Generation;
+using PartyTown.World.Self;
 
 namespace PartyTown.Services.Memory;
 
@@ -61,6 +62,7 @@ Output STRICT JSON with this shape:
 
 Rules:
 - Propose a stance ONLY where the new memories genuinely support a belief forming or shifting. Most runs should propose 0-2 stances; an empty array is a perfectly good answer.
+- Let what gets to them shape which beliefs crystallise, but never quote or paraphrase that note or label the person. The evidence must come from the memories.
 - Do NOT restate a current stance unless the new memories meaningfully change its valence or reasoning.
 - target_kind "participant": target MUST be one of the roster names, verbatim. "concept": target is a short topic tag (one or two lowercase words). "self": a belief about themselves — target is ignored.
 - valence: how they feel about the target. -1 hostile, 0 neutral, +1 warm.
@@ -70,12 +72,8 @@ Rules:
 Output ONLY the JSON object. No prose, no code fences.
 """;
 
-        var bio = subject.Bio is { Length: > 0 } b
-            ? b.Length > MaxBioChars ? b[..MaxBioChars] : b
-            : "(no bio)";
         var user = $"""
-Persona: {subject.Name}
-Bio: {bio}
+{SubjectState(subject)}
 
 Others they know:
 {rosterBlock}
@@ -118,6 +116,17 @@ New memories to sleep on (oldest first, weight = how much it stuck):
         }
 
         return ParseProposals(json, subject, roster);
+    }
+
+    internal static string SubjectState(ConsolidationSubject subject)
+    {
+        var bio = subject.Bio is { Length: > 0 } b
+            ? b.Length > MaxBioChars ? b[..MaxBioChars] : b
+            : "(no bio)";
+        var note = string.IsNullOrWhiteSpace(subject.Standpoint)
+            ? string.Empty
+            : $"\n{BentRules.State(subject.Name, subject.Standpoint)}";
+        return $"Persona: {subject.Name}\nBio: {bio}{note}";
     }
 
     private IReadOnlyList<StanceProposal> ParseProposals(

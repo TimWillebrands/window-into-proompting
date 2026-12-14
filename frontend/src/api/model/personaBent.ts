@@ -13,4 +13,5 @@ export interface PersonaBent {
     standpoint: string | null;
     authored: boolean;
     read: boolean;
+    suggestedTack?: null | Bent;
 }

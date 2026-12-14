@@ -127,7 +127,7 @@ public sealed class MemoryController(
         }
 
         var result = await consolidationService.RunAsync(
-            partyId, ToSubject(member), ToRoster(cast, personaId), ct);
+            partyId, await ConsolidationService.SubjectAsync(grains, member), ToRoster(cast, personaId), ct);
         return Ok(ToResponse(result));
     }
 
@@ -142,14 +142,11 @@ public sealed class MemoryController(
         foreach (var member in cast.Where(c => c.DefaultDriver == DriverKind.LLM))
         {
             var result = await consolidationService.RunAsync(
-                partyId, ToSubject(member), ToRoster(cast, member.Id), ct);
+                partyId, await ConsolidationService.SubjectAsync(grains, member), ToRoster(cast, member.Id), ct);
             responses.Add(ToResponse(result));
         }
         return Ok(responses);
     }
-
-    private static ConsolidationSubject ToSubject(CastMember member)
-        => new(member.Id, member.Name, member.Bio);
 
     private static List<ConsolidationRosterEntry> ToRoster(
         IReadOnlyList<CastMember> cast, Guid subjectPersonaId)

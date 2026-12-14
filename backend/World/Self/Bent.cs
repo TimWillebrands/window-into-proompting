@@ -1,10 +1,14 @@
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
+using PartyTown.Grains;
 using PartyTown.Model;
 
 namespace PartyTown.World.Self;
 
 public readonly record struct BentAxes(double Regard, double Feeling, double Focus);
+
+public readonly record struct SocialContext(bool Attended = false, bool Tense = false, bool Warm = false,
+    bool Noisy = false, bool Direct = false, bool Skilled = false, bool Ideas = false);
 
 [GenerateSerializer, Alias("PartyTown.World.Self.BentRead")]
 public sealed record BentRead(
@@ -16,8 +20,6 @@ public sealed record BentRead(
 
 public static class BentRules
 {
-    public const double TackWeight = 0.4;
-    public const double Sharpen = 1.3;
     public const int StandpointMin = 40;
     public const int StandpointMax = 420;
 
@@ -42,18 +44,24 @@ public static class BentRules
     public static BentAxes Axes(Bent bent, Bent tack)
     {
         var own = Axes(bent);
-        if (bent == Bent.Unset || tack == Bent.Unset || tack == bent) return own;
-        if (tack == Bent.Autist)
-            return new(Math.Clamp(own.Regard * Sharpen, -1, 1), Math.Clamp(own.Feeling * Sharpen, -1, 1), Math.Max(own.Focus, 0.5));
-        var learned = Axes(tack);
-        return new(Lerp(own.Regard, learned.Regard), Lerp(own.Feeling, learned.Feeling), Lerp(own.Focus, learned.Focus));
+        return bent != Bent.Unset && tack == Bent.Autist ? own with { Focus = Math.Max(own.Focus, 0.5) } : own;
     }
 
-    private static double Lerp(double from, double to) => from + (to - from) * TackWeight;
+    public static double CrossGrainEffort(Bent bent, Bent tack)
+    {
+        if (bent == Bent.Unset || tack == Bent.Unset || bent == tack) return 0;
+        var a = Axes(bent);
+        var b = Axes(tack);
+        var opposition = Math.Max(0, -a.Regard * b.Regard - a.Feeling * b.Feeling);
+        var attention = (bent == Bent.Autist && tack == Bent.Narcissist) || (bent == Bent.Narcissist && tack == Bent.Autist);
+        return 0.1 + (attention ? 0.2 : 0.1 * opposition);
+    }
 
     public static double Fed(BentAxes a) => Math.Max(0, a.Feeling) * Math.Max(0, -a.Regard);
 
     public static double Apart(BentAxes a) => Math.Max(0, -a.Feeling) * Math.Max(0, a.Regard);
+
+    public static double Inward(BentAxes a) => Math.Max(a.Focus, Apart(a));
 
     public static double ChoiceTemperature(double usual, BentAxes a) => usual * Math.Pow(2, -0.35 * Math.Clamp(a.Focus, -1, 1));
 
@@ -64,7 +72,14 @@ public static class BentRules
     public const double WearLeast = 0.5;
     public const double WearMost = 1.6;
 
-    public static double Wear(BentAxes a) => Math.Clamp(1 - 0.4 * Fed(a) + 0.3 * Apart(a) + 0.2 * Math.Max(0, a.Focus), WearLeast, WearMost);
+    public static double Wear(BentAxes a, SocialContext room = default, double effort = 0)
+    {
+        var attention = Fed(a) * (room.Attended ? -0.4 : 0.25);
+        var contagion = Math.Max(0, a.Regard) * Math.Max(0, a.Feeling) * (room.Tense ? 0.3 : room.Warm ? -0.15 : 0);
+        var focus = Math.Max(0, a.Focus) * (room.Skilled ? -0.2 : room.Noisy ? 0.4 : room.Direct ? -0.1 : 0.2);
+        var routine = Apart(a) * (room.Ideas ? -0.15 : 0.3);
+        return Math.Clamp(1 + attention + contagion + focus + routine + effort, WearLeast, WearMost);
+    }
 
     public static double Stamina(BentAxes a) => (WearMost - Wear(a)) / (WearMost - WearLeast);
 
@@ -116,13 +131,8 @@ public static class BentRules
             Bent.Autist => $"{n} is at ease when things are exact and go as expected, and when they get to go deep on what they know. Vagueness, hints and teasing wear on them; they take what people say at face value.",
             _ => $"{n} likes things easy and usual: a friendly chat where nobody makes a scene lifts them, and anything intense, odd or awkward they'd rather be without.",
         };
-        return tack == Bent.Unset || tack == bent ? own : $"{own} {n} has also taught themselves to {Learned(tack)}.";
+        return tack == Bent.Unset || tack == bent ? own : $"{own} When it counts, {n} has taught themselves to {Learned(tack)}, though switching gears takes effort.";
     }
-
-    public static string? LearnedNote(string name, Bent tack)
-        => tack == Bent.Unset
-            ? null
-            : $"Something {First(name)} taught themselves and still has to work at: to {Learned(tack)}. One of the things they know how to do is this, in their own particulars.";
 
     public static string First(string name) => name.Trim().Split(' ')[0];
 
@@ -130,10 +140,12 @@ public static class BentRules
     {
         var t = string.Join(' ', (standpoint ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Trim('"');
         if (t.Length < StandpointMin) return null;
-        var lower = t.ToLowerInvariant() + " ";
-        if (Labels.Any(l => lower.Contains(l, StringComparison.Ordinal))) return null;
+        if (HasLabel(t)) return null;
         return WorldStream.Clip(t, StandpointMax);
     }
+
+    public static bool HasLabel(string text)
+        => Labels.Any(label => text.Contains(label.TrimEnd(), StringComparison.OrdinalIgnoreCase));
 
     public static string State(string name, string standpoint) => $"What gets to {First(name)}: {standpoint.Trim()}";
 
@@ -180,7 +192,7 @@ public static class BentRules
 
 public static class BentPrompts
 {
-    public const int Version = 1;
+    public const int Version = 2;
 
     public static string Distill(Bent bent, Bent tack)
     {
@@ -208,7 +220,8 @@ public static class BentPrompts
 
             standpoint: two sentences, at most 55 words, third person, by first name. What lifts them, what stings or wears
             on them, and whose troubles reach them, in their own particulars: their work, their people, what they care
-            about. If they have a tack, a third short sentence on how that learned way shows and that it takes them effort.
+            about. For a tack, add a short sentence on when they switch to that learned way and what it costs them.
+            What hits them first still hits just as hard.
             What moves them, not what they're like: no adjectives for their character, no advice, nothing they would say.
             Never name a bent or a type, and use no clinical or internet word for one (empath, narcissist, psychopath,
             schizoid, autistic, neurotypical, normie): say what happens instead.
@@ -231,12 +244,18 @@ public static class BentPrompts
 
 public static class Bents
 {
-    private static readonly ConcurrentDictionary<Guid, (string Hash, BentRead Read)> Cache = new();
+    private sealed class Entry(string hash, BentRead? read)
+    {
+        public readonly string Hash = hash;
+        public volatile BentRead? Read = read;
+    }
+
+    private static readonly ConcurrentDictionary<Guid, Entry> Cache = new();
 
     public static string Hash(string source, Bent bent, Bent tack)
         => LivedSheets.Hash($"bent v{BentPrompts.Version}\n{bent}>{tack}\n{source}");
 
-    public static void Remember(Guid personaId, string hash, BentRead read) => Cache[personaId] = (hash, read);
+    public static void Remember(Guid personaId, string hash, BentRead read) => Cache[personaId] = new(hash, read);
 
     public static void Forget(Guid personaId) => Cache.TryRemove(personaId, out _);
 
@@ -244,13 +263,34 @@ public static class Bents
 
     public static BentRead? Of(CastMember who)
     {
-        if (who.DefaultDriver != DriverKind.LLM) return null;
-        if (Cache.TryGetValue(who.Id, out var known) && (who.Bent == Bent.Unset || (known.Read.Bent == who.Bent && known.Read.Tack == Tack(who))))
-            return known.Read;
+        if (who.DefaultDriver != DriverKind.LLM || who.Id == Narrator.PersonaId) return null;
+        if (Of(who.Id) is { } known && (who.Bent == Bent.Unset
+            ? !known.Authored
+            : known.Authored && known.Bent == who.Bent && known.Tack == Tack(who)))
+            return known;
         return who.Bent == Bent.Unset ? null : new BentRead(who.Bent, Tack(who), BentRules.Standpoint(who.Name, who.Bent, Tack(who)), Authored: true);
     }
 
-    private static Bent Tack(CastMember who) => who.Tack == who.Bent ? Bent.Unset : who.Tack;
+    private static Bent Tack(CastMember who) => who.Bent == Bent.Unset || who.Tack == who.Bent ? Bent.Unset : who.Tack;
+
+    public static Task<BentRead?> EnsureKnownAsync(IGrainFactory grains, Persona p)
+        => EnsureKnownAsync(grains, CastMember.Create(new PartyParticipant { Id = p.Id, Name = p.Name }, p));
+
+    public static async Task<BentRead?> EnsureKnownAsync(IGrainFactory grains, Guid id)
+    {
+        if (id == Narrator.PersonaId) return null;
+        if (Of(id) is { Distilled: true } known) return known;
+        return await EnsureKnownAsync(grains, await grains.GetGrain<IPersonaGrain>(id).GetPersona());
+    }
+
+    public static async Task<BentRead?> EnsureKnownAsync(IGrainFactory grains, CastMember who)
+    {
+        if (who.DefaultDriver != DriverKind.LLM || who.Id == Narrator.PersonaId) return null;
+        if (Of(who) is { Distilled: true } known) return known;
+        var source = string.IsNullOrWhiteSpace(who.SystemPrompt) ? who.Bio : LivedSheets.Lived(who.Id, who.SystemPrompt) ?? who.SystemPrompt;
+        await WarmAsync(grains, who, source);
+        return Of(who);
+    }
 
     public static string? Standpoint(Guid personaId) => Of(personaId)?.Standpoint;
 
@@ -262,9 +302,15 @@ public static class Bents
 
     public static async Task WarmAsync(IGrainFactory grains, CastMember who, string? source)
     {
-        if (who.DefaultDriver != DriverKind.LLM || string.IsNullOrWhiteSpace(source)) return;
-        var hash = Hash(source, who.Bent, Tack(who));
-        if (Cache.TryGetValue(who.Id, out var known) && known.Hash == hash && known.Read.Distilled) return;
-        await grains.GetGrain<ILivedSheetGrain>(who.Id).EnsureBentAsync(who.Name, source, who.Bent, Tack(who));
+        if (who.DefaultDriver != DriverKind.LLM || who.Id == Narrator.PersonaId || string.IsNullOrWhiteSpace(source)) return;
+        var hash = Hash($"{who.Name}\n{source}", who.Bent, Tack(who));
+        if (!Cache.TryGetValue(who.Id, out var slot) || slot.Hash != hash)
+        {
+            slot = new Entry(hash, who.Bent == Bent.Unset ? null : new BentRead(who.Bent, Tack(who),
+                BentRules.Standpoint(who.Name, who.Bent, Tack(who)), Authored: true));
+            Cache[who.Id] = slot;
+        }
+        if (slot.Read is { Distilled: true }) return;
+        slot.Read = await grains.GetGrain<ILivedSheetGrain>(who.Id).EnsureBentAsync(who.Name, source, who.Bent, Tack(who));
     }
 }

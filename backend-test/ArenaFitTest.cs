@@ -1,4 +1,6 @@
+using PartyTown.Model;
 using PartyTown.World.Places;
+using PartyTown.World.Self;
 
 namespace BackendTest;
 
@@ -57,6 +59,30 @@ public class ArenaFitTest
         Assert.Equal(TimeSpan.FromMinutes(45), ArenaFit.Restless(0.5));
         Assert.Equal(TimeSpan.FromMinutes(22.5), ArenaFit.Restless(0));
         Assert.Equal(TimeSpan.FromMinutes(90), ArenaFit.Restless(1));
+    }
+
+    [Theory]
+    [InlineData(Bent.Schizo)]
+    [InlineData(Bent.Autist)]
+    public void Inward_LingersAloneOrAtAHaunt_ButTiresOfAPublicCrowd(Bent bent)
+    {
+        var axes = BentRules.Axes(bent);
+        var usual = ArenaFit.Restless(null);
+        Assert.True(ArenaFit.Restless(null, axes, company: 0) > usual);
+        Assert.True(ArenaFit.Restless(null, axes, company: 4, isPublic: true) < usual);
+        Assert.True(ArenaFit.Restless(null, axes, company: 4, isPublic: true, haunt: true) > usual);
+        Assert.Equal(usual, ArenaFit.Restless(null, axes, company: 1, isPublic: true));
+        Assert.Equal(usual, ArenaFit.Restless(null, axes, company: 4, isPublic: false));
+    }
+
+    [Fact]
+    public void Attention_MakesCompanyWorthStayingFor_WithoutOverridingFit()
+    {
+        var axes = BentRules.Axes(Bent.Narcissist);
+        var usual = ArenaFit.Restless(null);
+        Assert.True(ArenaFit.Restless(null, axes, company: 0) < usual);
+        Assert.True(ArenaFit.Restless(null, axes, company: 1) > usual);
+        Assert.True(ArenaFit.Restless(0, axes, company: 4) < ArenaFit.Restless(1, axes, company: 0));
     }
 
     [Fact]

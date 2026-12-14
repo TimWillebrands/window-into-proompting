@@ -239,12 +239,12 @@ public sealed class WorldMemory(
                 "{Source} capture in {ThreadId}@{Mark}: event={Event} recollections={Count}",
                 moment.Source, threadId, moment.MarkIndex, result.EventCreated, result.RecollectionsCreated);
 
-            if (appraisal is not null && result.EventCreated && result.RecollectionPersonaIds.Count > 0)
+            var witnesses = result.RecollectionPersonaIds.Count > 0 ? result.RecollectionPersonaIds.ToHashSet() : null;
+            if (appraisal is not null && result.EventCreated && witnesses is not null)
             {
-                var who = result.RecollectionPersonaIds.ToHashSet();
                 _ = Task.Run(async () =>
                 {
-                    try { await appraisal.AppraiseAsync(moment, who); }
+                    try { await appraisal.AppraiseAsync(moment, witnesses); }
                     catch (Exception ex) { logger.LogDebug(ex, "Appraisal failed for {ThreadId}", threadId); }
                 });
             }
@@ -253,13 +253,14 @@ public sealed class WorldMemory(
                 _ = grains.GetGrain<Places.IPlacesGrain>(partyId).NoteTopicsAsync(
                     result.Concepts.ToList(), moment.Lines.Select(l => l.SenderId).Distinct().ToList());
 
-            if (result.RecollectionPersonaIds.Count > 0)
+            if (witnesses is not null)
             {
                 var cast = await grains.GetGrain<IPartyGrain>(partyId).GetCastAsync();
-                var grew = result.RecollectionPersonaIds.ToHashSet();
-                consolidation.TriggerGaugedRuns(partyId,
-                    cast.Where(c => grew.Contains(c.Id) && c.DefaultDriver == DriverKind.LLM)
-                        .Select(c => new ConsolidationSubject(c.Id, c.Name, c.Bio)).ToList(),
+                var subjects = new List<ConsolidationSubject>(witnesses.Count);
+                foreach (var member in cast)
+                    if (member.DefaultDriver == DriverKind.LLM && witnesses.Contains(member.Id))
+                        subjects.Add(await ConsolidationService.SubjectAsync(grains, member));
+                consolidation.TriggerGaugedRuns(partyId, subjects,
                     cast.Select(c => new ConsolidationRosterEntry(c.Id, c.Name)).ToList());
             }
             return result;
@@ -276,7 +277,7 @@ public sealed class WorldMemory(
         try
         {
             return await consolidation.RunAsync(partyId,
-                new ConsolidationSubject(self.Id, self.Name, self.Bio),
+                await ConsolidationService.SubjectAsync(grains, self),
                 cast.Select(c => new ConsolidationRosterEntry(c.Id, c.Name)).ToList(), ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
