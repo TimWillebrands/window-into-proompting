@@ -8,7 +8,7 @@ import {
     ModelRuntime,
     SessionManager,
 } from '@earendil-works/pi-coding-agent';
-import type { Mind } from './cdu.ts';
+import { CutOff, type Mind } from './cdu.ts';
 import type { Model } from './meter.ts';
 
 export type MeterModel = Model & { reasoning?: boolean; provider?: string; tier?: 'free' | 'small' | 'capable' };
@@ -121,17 +121,42 @@ export async function createPiMind(options: PiOptions): Promise<Mind> {
             soul = next;
             await session.reload();
         },
+        async startOver() {
+            session.sessionManager.newSession({ parentSession: session.sessionFile });
+            session.refreshContext();
+        },
     };
 }
 
-async function think(session: AgentSession, text: string, onEvent: (event: Record<string, unknown>) => void) {
-    const off = session.subscribe((event) => onEvent(event as unknown as Record<string, unknown>));
+export interface Said {
+    role?: string;
+    stopReason?: string;
+    errorMessage?: string;
+    content?: { type: string; text?: string }[];
+}
+
+export type Session = Pick<AgentSession, 'subscribe' | 'prompt'>;
+
+export async function think(session: Session, text: string, onEvent: (event: Record<string, unknown>) => void) {
+    let said: Said | undefined;
+    const off = session.subscribe((event) => {
+        const raw = event as unknown as Record<string, unknown>;
+        const message = raw.message as Said | undefined;
+        if (raw.type === 'message_end' && message?.role === 'assistant') said = message;
+        onEvent(raw);
+    });
     try {
         await session.prompt(text);
     } finally {
         off();
     }
-    const last = session.state.messages.at(-1) as { role?: string; stopReason?: string; errorMessage?: string } | undefined;
-    if (last?.role === 'assistant' && last.stopReason === 'error') throw new Error(last.errorMessage ?? 'the model failed');
-    return session.getLastAssistantText() ?? '';
+    return replyOf(said);
+}
+
+export function replyOf(said: Said | undefined): string {
+    if (!said) throw new Error('the model never answered');
+    if (said.stopReason === 'error') throw new Error(said.errorMessage ?? 'the model failed');
+    const text = (said.content ?? []).flatMap((c) => (c.type === 'text' && c.text ? [c.text] : [])).join('').trim();
+    if (!text && said.stopReason === 'length') throw new CutOff('cut off before it said a word: its working memory has no room left to answer in');
+    return text;
 }

@@ -32,7 +32,15 @@ export interface Mind {
     readonly model: string;
     think(text: string, onEvent: (event: Record<string, unknown>) => void, model?: string): Promise<string>;
     resoul?(soul: string): Promise<void>;
+    startOver?(): Promise<void>;
 }
+
+export class CutOff extends Error {}
+
+export const foldFailed = (event: Record<string, unknown>) =>
+    event.type === 'compaction_end' && event.aborted !== true && typeof event.errorMessage === 'string';
+
+export const refused = (error: string, model: string) => /^4(00|03|04|10)\b/.test(error) && error.includes(model);
 
 export interface MindChoice {
     id: string;
@@ -86,6 +94,7 @@ const KeptResets = 10;
 const MaxText = 4000;
 const ToldLanded = 12;
 const ToldSubject = 80;
+const ToldLastSaid = 600;
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
@@ -102,6 +111,11 @@ export function landed(commits: Commit[]): string | null {
 }
 
 export const emailOf = (who: Speaker) => `${who.name.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '') || 'someone'}@cytheurgists.proompting.party`;
+
+export function startedOver(last: Turn | undefined): string {
+    const woke = 'Your working memory filled up and could not be folded any more, so you woke with it empty. What you kept is in your Book; what you built is in git.';
+    return last?.reply ? `${woke} The last thing you said was to ${last.from.name}: "${clip(last.reply, ToldLastSaid)}"` : woke;
+}
 
 export function compose(turn: Turn, notes: string[]): string {
     const does = { ask: 'asks you a question', talk: 'hands you work', answer: 'answers you' }[turn.kind];
@@ -130,7 +144,7 @@ export class Cdu {
     private readonly book: Book;
     private readonly store: Store;
     private readonly allowance: () => Promise<Allowance | null>;
-    private readonly models: MindChoice[];
+    private models: MindChoice[];
     private readonly soulPath: string;
     private readonly now: () => number;
     private chain: Promise<unknown> = Promise.resolve();
@@ -193,9 +207,19 @@ export class Cdu {
         const spent = await this.allowance().catch(() => null);
         const transcript = new Transcript(this.tide.repo);
         const line = (l: { kind: string; text: string }) => this.lines.push(l.kind, l.text, { turn: turn.id });
+        let full = false;
+        const feed = (event: Record<string, unknown>) => {
+            if (foldFailed(event)) full = true;
+            transcript.feed(event).forEach(line);
+        };
         try {
             await this.tide.author(turn.from.name, emailOf(turn.from));
-            const reply = await this.mind.think(compose(turn, notes), (event) => transcript.feed(event).forEach(line), turn.model);
+            const reply = await this.mind.think(compose(turn, notes), feed, turn.model).catch(async (error) => {
+                transcript.flush().forEach(line);
+                if (!(error instanceof CutOff) || !(await this.startOver(turn))) throw error;
+                full = false;
+                return this.mind.think(compose(turn, [...notes, startedOver(this.lastSaid())]), feed, turn.model);
+            });
             transcript.flush().forEach(line);
             turn.reply = spoken(reply);
             turn.asked = asks(turn.reply);
@@ -206,7 +230,9 @@ export class Cdu {
             turn.status = 'failed';
             turn.error = String(error instanceof Error ? error.message : error).slice(0, 600);
             this.lines.push('failed', `fell over: ${turn.error}`, { turn: turn.id });
+            if (turn.model && refused(turn.error, turn.model)) this.retire(turn.model, turn.id);
         }
+        if (full && (await this.startOver(turn))) this.state.notes.push(startedOver(this.lastSaid()));
         if (before) turn.commits = await this.tide.since(before).catch(() => []);
         const after = await this.allowance().catch(() => null);
         if (spent && after) turn.usd = Math.max(0, after.usd - spent.usd);
@@ -217,6 +243,28 @@ export class Cdu {
         this.news.push(turn.status === 'done' ? 'replied' : 'failed', turn.reply ?? turn.error ?? '', {
             turn: turn.id, to: turn.from, asked: turn.asked ?? false, commits: turn.commits.length, usd: turn.usd ?? null,
         });
+    }
+
+    private async startOver(turn: Turn): Promise<boolean> {
+        if (!this.mind.startOver) return false;
+        try {
+            await this.mind.startOver();
+        } catch (error) {
+            this.lines.push('failed', `could not start over: ${String(error instanceof Error ? error.message : error).slice(0, 300)}`, { turn: turn.id });
+            return false;
+        }
+        this.lines.push('status', 'its working memory was full and would not fold: it starts over with an empty head and its Book', { turn: turn.id });
+        return true;
+    }
+
+    private lastSaid(): Turn | undefined {
+        return [...this.state.turns].reverse().find((t) => t.status === 'done' && t.reply);
+    }
+
+    private retire(model: string, turnId: string) {
+        if (this.models.length <= 1) return;
+        this.models = this.models.filter((m) => m.id !== model);
+        this.lines.push('status', `the mind ${model} would not wake, so it is off the list of minds`, { turn: turnId });
     }
 
     tideIn() {

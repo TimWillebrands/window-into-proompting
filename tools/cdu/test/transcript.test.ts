@@ -35,6 +35,15 @@ test('failures and retries are said', () => {
     assert.deepEqual(t.feed({ type: 'auto_retry_start', errorMessage: '429' }), [{ kind: 'status', text: 'trying again: 429' }]);
 });
 
+test('a fold that failed is said with why; a fold that worked or was stopped is not', () => {
+    const t = new Transcript();
+    assert.deepEqual(t.feed({ type: 'compaction_end', reason: 'threshold', aborted: false, errorMessage: 'Auto-compaction failed: Summarization failed: generation hit the token cap and the summary is incomplete' }), [
+        { kind: 'failed', text: 'folding failed: Auto-compaction failed: Summarization failed: generation hit the token cap and the summary is incomplete' },
+    ]);
+    assert.deepEqual(t.feed({ type: 'compaction_end', reason: 'threshold', aborted: false, result: { summary: 's' } }), []);
+    assert.deepEqual(t.feed({ type: 'compaction_end', reason: 'threshold', aborted: true }), []);
+});
+
 test('describes a command, a path, or plain arguments', () => {
     assert.equal(describe('bash', { command: 'dotnet build' }), 'bash dotnet build');
     assert.equal(describe('mcp__postgres__execute_sql', { sql: 'select 1' }), 'mcp__postgres__execute_sql {"sql":"select 1"}');

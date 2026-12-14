@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { Book } from '../src/book.ts';
-import { asks, Cdu, compose, emailOf, landed, type Mind, Store, type Turn } from '../src/cdu.ts';
+import { asks, Cdu, compose, CutOff, emailOf, landed, type Mind, refused, Store, type Turn } from '../src/cdu.ts';
 import { must } from '../src/exec.ts';
 import { Feed } from '../src/feed.ts';
 import { Tide } from '../src/tide.ts';
@@ -15,6 +15,8 @@ class FakeMind implements Mind {
     minds: (string | undefined)[] = [];
     souls: string[] = [];
     next: (repo: string, book: string) => Promise<string> = async () => 'Done.';
+    events: Record<string, unknown>[] = [];
+    startedOver = 0;
     repo = '';
     book = '';
 
@@ -22,13 +24,20 @@ class FakeMind implements Mind {
         this.heard.push(text);
         this.minds.push(model);
         onEvent({ type: 'tool_execution_start', toolName: 'bash', args: { command: 'dotnet build' } });
+        this.events.splice(0).forEach(onEvent);
         return this.next(this.repo, this.book);
     }
 
     async resoul(soul: string) {
         this.souls.push(soul);
     }
+
+    async startOver() {
+        this.startedOver++;
+    }
 }
+
+const foldFailure = { type: 'compaction_end', reason: 'threshold', aborted: false, errorMessage: 'Auto-compaction failed: Summarization failed: generation hit the token cap and the summary is incomplete' };
 
 async function setup(statePath?: string) {
     const w = await world();
@@ -282,6 +291,82 @@ test('the mind whoever spoke chose is the one that wakes; an unknown one wakes t
     await done(s.cdu, s.cdu.talk(denise, 'odd thing', 'talk', 'nonsense'));
     assert.deepEqual(s.mind.minds, ['free-one', 'big-one', undefined]);
     assert.deepEqual((await s.cdu.status()).models.map((m) => m.tier), ['free', 'capable']);
+});
+
+test('a mind the upstream refuses comes off the list, and whoever picks it next wakes the default', async () => {
+    const s = await setup();
+    s.mind.next = async () => {
+        throw new Error('400: {"type":"server_error","message":"Model big-one isn\'t included in OpenCode Go. See the models it includes at https://opencode.ai/console/go."}');
+    };
+    const failed = await done(s.cdu, s.cdu.talk(denise, 'build it', 'talk', 'big-one'));
+    assert.equal(failed.status, 'failed');
+    assert.deepEqual((await s.cdu.status()).models.map((m) => m.id), ['free-one']);
+    assert.ok(s.cdu.lines.after(0).some((l) => l.kind === 'status' && /big-one would not wake/.test(l.text)));
+    s.mind.next = async () => 'Built.';
+    const again = await done(s.cdu, s.cdu.talk(denise, 'build it', 'talk', 'big-one'));
+    assert.equal(again.status, 'done');
+    assert.equal(s.mind.minds.at(-1), undefined);
+});
+
+test('a spent allowance, a busy upstream or a broken build takes no mind off the list', async () => {
+    assert.equal(refused('410: {"type":"ModelDeprecated","message":"Model beam-free has been deprecated."}', 'beam-free'), true);
+    assert.equal(refused('403: {"error":"model not allowed: big-one"}', 'big-one'), true);
+    assert.equal(refused('429: {"type":"GoUsageLimitError","message":"OpenCode Go usage limit reached"}', 'big-one'), false);
+    assert.equal(refused('402: {"message":"allowance spent for today"}', 'big-one'), false);
+    assert.equal(refused('400: {"message":"Prompt too long"}', 'big-one'), false);
+    const s = await setup();
+    s.mind.next = async () => {
+        throw new Error('429: {"type":"GoUsageLimitError","message":"OpenCode Go usage limit reached for big-one"}');
+    };
+    await done(s.cdu, s.cdu.talk(denise, 'build it', 'talk', 'big-one'));
+    assert.deepEqual((await s.cdu.status()).models.map((m) => m.id), ['free-one', 'big-one']);
+});
+
+test('cut off before a word for want of room, it starts over with an empty head and answers', async () => {
+    const s = await setup();
+    s.mind.next = async () => 'The kamidana note is stored nowhere.';
+    await done(s.cdu, s.cdu.talk(denise, 'where is the kamidana note?', 'ask'));
+    let tries = 0;
+    s.mind.next = async () => {
+        if (tries++ === 0) throw new CutOff('cut off before it said a word');
+        return 'The mixer checklist is not stored either.';
+    };
+    const turn = await done(s.cdu, s.cdu.talk({ id: 'p-justin', name: 'Justin' }, 'and the mixer checklist?', 'ask'));
+    assert.equal(turn.status, 'done');
+    assert.equal(turn.reply, 'The mixer checklist is not stored either.');
+    assert.equal(s.mind.startedOver, 1);
+    assert.equal(s.mind.heard.length, 3);
+    assert.match(s.mind.heard[2], /^Justin, a Cytheurgist, asks you a question:\n\nand the mixer checklist\?\n\nWhile you slept:\n- Your working memory filled up and could not be folded any more, so you woke with it empty\./);
+    assert.match(s.mind.heard[2], /The last thing you said was to Denise: "The kamidana note is stored nowhere\."/);
+    assert.ok(s.cdu.lines.after(0).some((l) => l.kind === 'status' && /starts over/.test(l.text)));
+    assert.equal(s.cdu.news.after(0).at(-1)?.kind, 'replied');
+});
+
+test('cut off again after starting over, the turn fails once and does not loop', async () => {
+    const s = await setup();
+    s.mind.next = async () => {
+        throw new CutOff('cut off before it said a word');
+    };
+    const turn = await done(s.cdu, s.cdu.talk(denise, 'anything?', 'ask'));
+    assert.equal(turn.status, 'failed');
+    assert.match(turn.error ?? '', /cut off/);
+    assert.equal(s.mind.startedOver, 1);
+    assert.equal(s.mind.heard.length, 2);
+});
+
+test('a fold that fails mid-turn lets the turn answer, then the next waking starts over', async () => {
+    const s = await setup();
+    s.mind.events = [foldFailure];
+    s.mind.next = async () => 'Read only: nothing is on the shared desk.';
+    const turn = await done(s.cdu, s.cdu.talk(denise, 'what is on the shared desk?', 'ask'));
+    assert.equal(turn.status, 'done');
+    assert.equal(turn.reply, 'Read only: nothing is on the shared desk.');
+    assert.equal(s.mind.startedOver, 1);
+    assert.ok(s.cdu.lines.after(0).some((l) => l.kind === 'failed' && /folding failed/.test(l.text)));
+    s.mind.next = async () => 'ok';
+    await done(s.cdu, s.cdu.talk(denise, 'thanks', 'answer'));
+    assert.match(s.mind.heard.at(-1) ?? '', /While you slept:\n- Your working memory filled up .*The last thing you said was to Denise: "Read only: nothing is on the shared desk\."/s);
+    assert.equal(s.mind.startedOver, 1);
 });
 
 test('a question is in the last paragraph', () => {

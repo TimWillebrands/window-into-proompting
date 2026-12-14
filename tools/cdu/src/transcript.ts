@@ -48,6 +48,8 @@ export class Transcript {
                 return [{ kind: 'status', text: clip(`trying again: ${event.errorMessage ?? 'the model failed'}`) }];
             case 'compaction_start':
                 return [{ kind: 'status', text: 'folding older memory away' }];
+            case 'compaction_end':
+                return typeof event.errorMessage === 'string' && event.aborted !== true ? [{ kind: 'failed', text: clip(`folding failed: ${event.errorMessage}`) }] : [];
             default:
                 return [];
         }
