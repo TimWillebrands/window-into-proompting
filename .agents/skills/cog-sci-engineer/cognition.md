@@ -509,7 +509,8 @@ Code: `backend/World/Self/PersonaSelfGrain.cs` (`SelfMath.DayBrief`, `SelfMath.D
 
 Not a ninth instance: a fact about the Persona that the instances above read (ADR 0075). A Bent, and a Tack on top of
 it, is authored or read off the lived sheet; it reaches a model only as a Standpoint, one or two sentences with no
-label in them.
+label in them. An author sets Leanings, six numbers (ADR 0078): the highest is the Bent, a runner-up from 30 the Tack.
+How far the Bent goes is a degree: a slight one halves the numbers below, a full-on one is said in the Standpoint.
 
 | Where | How it gets there | In diagrams |
 | --- | --- | --- |
@@ -523,4 +524,4 @@ label in them.
 | Mulling | never the Standpoint: a Residue is offered first; inward attention changes cadence, focus affects sampling and repetition | 8 |
 | The voice | never the Standpoint: the Tack is separate know-how. Sustained practice can suggest a Tack to the author; cast balance is also author-only | 5, 7 |
 
-Code: `backend/World/Self/Bent.cs` (`BentRules`, `BentPrompts`, `Bents`), `backend/World/Self/LivedSheet.cs` (`EnsureBentAsync`), `backend/World/Self/Residue.cs`, `docs/adr/0075-bent.md`
+Code: `backend/World/Self/Bent.cs` (`BentRules`, `BentPrompts`, `Bents`), `backend/World/Self/LivedSheet.cs` (`EnsureBentAsync`), `backend/World/Self/Residue.cs`, `backend/World/Self/Leanings.cs` (`LeaningRules`), `docs/adr/0075-bent.md`, `docs/adr/0078-leanings.md`

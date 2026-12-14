@@ -24,7 +24,7 @@ public sealed class MomentAppraisal(
                 if (!cast.TryGetValue(p.Id, out var who)) continue;
                 if (await Bents.EnsureKnownAsync(grains, who) is not { } read) continue;
                 lines.Add(BentRules.State(p.Name, read.Standpoint));
-                axes[p.Id] = BentRules.Axes(read.Bent, read.Tack);
+                axes[p.Id] = read.Axes;
             }
         }
         catch (Exception ex)

@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { Bent } from './bent';
+import type { Leanings } from './leanings';
 
 export interface CastBentMember {
     personaId: string;
@@ -18,4 +19,5 @@ export interface CastBentMember {
     feeling: number | string;
     /** @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$ */
     focus: number | string;
+    leanings: Leanings;
 }

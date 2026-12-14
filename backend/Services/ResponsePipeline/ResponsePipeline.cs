@@ -883,7 +883,7 @@ public sealed class ResponsePipeline(
             var attended = bent?.Bent == Bent.Narcissist && history.TakeLast(SkillWindow).Any(m =>
                 m.SenderId != self.Id && (direct || UrgeMath.Names(self.Name, m.Content)));
             var context = new SocialContext(Attended: attended, Direct: direct, Noisy: others.Count >= 3, Skilled: skilled, Ideas: ideas);
-            var wear = BentRules.Wear(BentRules.Axes(bent?.Bent ?? Bent.Unset), context, effort);
+            var wear = BentRules.Wear(BentRules.Axes(bent?.Bent ?? Bent.Unset, Bent.Unset, bent?.Degree ?? BentDegree.Plain), context, effort);
             await grainFactory.GetGrain<IPersonaSelfGrain>(key).NoteSpokeAsync(self.Chattiness, wear);
             if (others.Count > 0)
                 await grainFactory.GetGrain<IPersonaTiesGrain>(key).NoteExchangeAsync(others, direct: present.Count == 2);

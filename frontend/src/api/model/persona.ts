@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { Bent } from './bent';
+import type { Leanings } from './leanings';
 
 export interface Persona {
     systemPrompt?: string;
@@ -18,6 +19,7 @@ export interface Persona {
     aura?: string | null;
     bent?: Bent;
     tack?: Bent;
+    leanings?: null | Leanings;
     id?: string;
     name?: string;
 }

@@ -23,7 +23,9 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
 
     private const string BentKeys = "normie, empath, psycho, schizo, narcissist or autist";
 
-    [McpServerTool(Name = "get_persona", ReadOnly = true), Description("Someone's sheet as authored: name, bio, aura and system prompt. The World reads a distilled version of the prompt. With their Bent (what gets to them) and Tack (a second way they taught themselves), authored or read off the sheet, and the standpoint System One weighs with; the Persona never reads those.")]
+    private const string LeaningsHow = "How far they lean each of the six ways, 0 to 100, as 'autist 90, empath 45'; what you leave out is 0. The highest is their Bent, a runner-up of 30 or more their Tack; under 40 the Bent is slight, from 85 full-on. Use this or bent and tack, not both.";
+
+    [McpServerTool(Name = "get_persona", ReadOnly = true), Description("Someone's sheet as authored: name, bio, aura and system prompt. The World reads a distilled version of the prompt. With their Leanings (how far they lean each of six ways), the Bent (what gets to them) and Tack (a second way they taught themselves) those give, authored or read off the sheet, and the standpoint System One weighs with; the Persona never reads those.")]
     public Task<PersonaSheet> GetPersonaAsync([Description(Whom)] Guid participantId) => Guard(async () =>
         await SheetAsync(await PersonaAsync(participantId)));
 
@@ -37,6 +39,15 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
                 ? bent
                 : throw new McpException($"A {what} is {BentKeys}, or none.");
 
+    private static Leanings? ParseLeanings(string? text, string? bent, string? tack)
+    {
+        if (text is null) return null;
+        if (bent is not null || tack is not null) throw new McpException("Give leanings, or a bent and tack, not both.");
+        if (text.Trim().ToLowerInvariant() is "" or "none" or "unset" or "read") return PartyTown.World.Self.LeaningRules.None;
+        return PartyTown.World.Self.LeaningRules.Parse(text)
+            ?? throw new McpException($"Leanings are words with a number from 0 to 100, like 'autist 90, empath 45'. The words: {BentKeys}.");
+    }
+
     [McpServerTool(Name = "edit_persona"), Description("Admins: rewrite someone's system prompt, bio and/or name; what you leave out stays. The sheet is who they are in every World: Nature, not what's going on today.")]
     public Task<PersonaSheet> EditPersonaAsync(
         ClaimsPrincipal user,
@@ -45,9 +56,11 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
         [Description("The whole new bio: plain fact, third person, 2-3 sentences.")] string? bio = null,
         [Description("A new full name, here and in the library; Worlds they left keep the old one. Say it in the prompt and bio too.")] string? name = null,
         [Description("Their Bent, what gets to them: " + BentKeys + ". 'none' lets the World read it off the sheet again.")] string? bent = null,
-        [Description("Their Tack, a second one they taught themselves on top: same words, or 'none'. Only counts with a Bent set.")] string? tack = null) => Guard(async () =>
+        [Description("Their Tack, a second one they taught themselves on top: same words, or 'none'. Only counts with a Bent set.")] string? tack = null,
+        [Description(LeaningsHow + " 'none' lets the World read them off the sheet again.")] string? leanings = null) => Guard(async () =>
     {
         RequireAdmin(user);
+        var leans = ParseLeanings(leanings, bent, tack);
         if (systemPrompt is not null && string.IsNullOrWhiteSpace(systemPrompt)) throw new McpException("A system prompt can't be blank.");
         if (name is not null && name.Trim() is not { Length: > 0 and <= MaxName }) throw new McpException($"A name is 1 to {MaxName} characters.");
         var persona = await PersonaAsync(participantId);
@@ -62,8 +75,9 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
             Name = name?.Trim() ?? persona.Name,
             SystemPrompt = systemPrompt?.Trim() ?? persona.SystemPrompt,
             Bio = bio is null ? persona.Bio : bio.Trim(),
-            Bent = bent is null ? persona.Bent : ParseBent(bent, "Bent"),
-            Tack = tack is null ? persona.Tack : ParseBent(tack, "Tack"),
+            Bent = leans is not null ? Bent.Unset : bent is null ? persona.Bent : ParseBent(bent, "Bent"),
+            Tack = leans is not null ? Bent.Unset : tack is null ? persona.Tack : ParseBent(tack, "Tack"),
+            Leanings = leans ?? (bent is null && tack is null ? persona.Leanings : null),
         });
         return await SheetAsync(await grains.GetGrain<IPersonaGrain>(participantId).GetPersona());
     });
@@ -85,9 +99,11 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
         [Description("0 broods, 1 always chimes in. Default 0.5.")] double chattiness = 0.5,
         [Description("0 deliberates, 1 barrels on. Default 0.5.")] double impulsivity = 0.5,
         [Description("Their Bent, what gets to them: " + BentKeys + ". Leave out and the World reads it off the sheet.")] string? bent = null,
-        [Description("Their Tack, a second one they taught themselves on top: same words. Only counts with a Bent set.")] string? tack = null) => Guard(async () =>
+        [Description("Their Tack, a second one they taught themselves on top: same words. Only counts with a Bent set.")] string? tack = null,
+        [Description(LeaningsHow)] string? leanings = null) => Guard(async () =>
     {
         RequireAdmin(user);
+        var leans = ParseLeanings(leanings, bent, tack);
         if (name.Trim() is not { Length: > 0 and <= MaxName } named) throw new McpException($"A name is 1 to {MaxName} characters.");
         if (string.IsNullOrWhiteSpace(systemPrompt) || string.IsNullOrWhiteSpace(bio)) throw new McpException("A newcomer needs a system prompt and a bio.");
         var id = Guid.NewGuid();
@@ -96,6 +112,7 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
             Id = id, Name = named, SystemPrompt = systemPrompt.Trim(), Bio = bio.Trim(),
             Chattiness = Math.Clamp(chattiness, 0, 1), Impulsivity = Math.Clamp(impulsivity, 0, 1),
             Bent = bent is null ? Bent.Unset : ParseBent(bent, "Bent"), Tack = tack is null ? Bent.Unset : ParseBent(tack, "Tack"),
+            Leanings = leans,
         });
         await grains.GetGrain<IPartyGrain>(World).AddParticipantsAsync(new List<PartyParticipant> { new() { Id = id, Name = named, Driver = DriverKind.LLM } });
         await grains.GetGrain<IWorldClockGrain>(World).RecordAsync(new WorldActivity
@@ -263,11 +280,19 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
 }
 
 public sealed record PersonaSheet(Guid Id, string Name, string? Bio, string? Aura, string SystemPrompt,
-    string Bent = "none", string Tack = "none", bool BentAuthored = false, string? Standpoint = null)
+    string Bent = "none", string Tack = "none", bool BentAuthored = false, string? Standpoint = null,
+    string Leanings = "none", string? Build = null)
 {
-    public static PersonaSheet Of(Persona p, PersonaBent? bent = null) => new(p.Id, p.Name, p.Bio, p.Aura, p.SystemPrompt,
-        PartyTown.World.Self.BentRules.Key(bent?.Bent ?? p.Bent), PartyTown.World.Self.BentRules.Key(bent?.Tack ?? p.Tack),
-        bent?.Authored ?? p.Bent != Model.Bent.Unset, bent?.Standpoint);
+    public static PersonaSheet Of(Persona p, PersonaBent? bent = null)
+    {
+        var leanings = bent?.Leanings ?? p.Leanings ?? PartyTown.World.Self.LeaningRules.From(p.Bent, p.Tack);
+        var (lean, tack) = (bent?.Bent ?? p.Bent, bent?.Tack ?? p.Tack);
+        return new(p.Id, p.Name, p.Bio, p.Aura, p.SystemPrompt,
+            PartyTown.World.Self.BentRules.Key(lean), PartyTown.World.Self.BentRules.Key(tack),
+            bent?.Authored ?? p.Bent != Model.Bent.Unset, bent?.Standpoint,
+            PartyTown.World.Self.LeaningRules.Text(leanings),
+            lean == Model.Bent.Unset ? null : PartyTown.World.Self.BentBuilds.Label(lean, tack, leanings));
+    }
 }
 
 public sealed record RelationRow(Guid Id, string A, Guid AId, string B, Guid BId, RelationKind Kind, string? Story, bool Current, bool LiveTogether);

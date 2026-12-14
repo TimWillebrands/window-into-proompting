@@ -1,13 +1,10 @@
 import {
-    AxisPad,
-    type AxisPadPoint,
     Columns,
-    ComboBox,
     CommandButton,
     Expander,
-    FieldRow,
     Meter,
     PropertyList,
+    RadarPad,
     Stack,
     Text,
 } from '@partytown/ui';
@@ -16,41 +13,58 @@ import {
     useGetPersonaCastBents,
     useGetPersonaIdBent,
 } from '#api/party-zone';
-import type { Bent, BentCatalogue, CastBentSummary } from '../../../api/model';
+import type {
+    Bent,
+    BentCatalogue,
+    BentDegree,
+    CastBentSummary,
+    Leanings,
+} from '../../../api/model';
 import { WORLD_ID } from '../../../lib/world';
 import {
     BENT_NAMES,
     type Build,
     buildName,
-    buildOf,
     flip,
-    pick,
+    grow,
+    isUnset,
+    type Kind,
+    type Leans,
+    leansOf,
+    NO_LEANS,
     roll,
-    settle,
+    SPOKES,
+    STEP,
+    shapeOf,
+    teach,
+    usualLeans,
 } from '../bent-build';
 
-const X_AXIS = { low: 'Others', high: 'Self' };
-const Y_AXIS = { low: 'Unmoved', high: 'Moved' };
-const Z_AXIS = { low: 'Roams', high: 'Locks on' };
+const HOW_FAR: Record<BentDegree, string> = {
+    Kinda: 'Slightly. Most days it hardly shows.',
+    Plain: 'Plain to see.',
+    FullOn: 'Far more than most people. It shows every day.',
+};
 
-const points = (catalogue: BentCatalogue): AxisPadPoint[] =>
-    catalogue.bents.map((kind) => {
-        const regard = Number(kind.regard);
-        const feeling = Number(kind.feeling);
-        const focus = Number(kind.focus);
-        const label = BENT_NAMES[kind.bent];
-        return regard === 0 && feeling === 0 && focus !== 0
-            ? { id: kind.bent, label, z: focus }
-            : { id: kind.bent, label, x: -regard, y: feeling };
-    });
+const labelOf = (
+    catalogue: BentCatalogue | null,
+    held: Build & { leanings?: Leanings | null },
+): string => {
+    const leans = leansOf(held.leanings);
+    return catalogue && leans
+        ? shapeOf(catalogue, leans).name
+        : buildName(held);
+};
 
 function CastBalance({
     cast,
     lands,
+    catalogue,
     personaId,
 }: {
     cast: CastBentSummary;
     lands: Build | null;
+    catalogue: BentCatalogue | null;
     personaId?: string | null;
 }) {
     const role = cast.roles.find((entry) => entry.bent === lands?.bent);
@@ -88,7 +102,9 @@ function CastBalance({
                 {role
                     ? shared
                     : 'Roll favours leanings that fewer people have.'}
-                {role && lands?.tack !== 'Unset' ? ` ${role.role}` : null}
+                {role && lands && lands.tack !== 'Unset'
+                    ? ` ${role.role}`
+                    : null}
             </Text>
             <Expander
                 title="Saved cast"
@@ -128,7 +144,7 @@ function CastBalance({
                     <PropertyList
                         items={cast.members.map((member) => ({
                             label: member.name,
-                            value: buildName(member),
+                            value: labelOf(catalogue, member),
                         }))}
                     />
                 </Stack>
@@ -137,11 +153,14 @@ function CastBalance({
     );
 }
 
+export type BentDraft = Build & { leanings: Leans | null };
+
 export default function BentSheet({
     personaId,
     name,
     bent,
     tack,
+    leanings,
     saving,
     unsaved,
     onChange,
@@ -150,9 +169,10 @@ export default function BentSheet({
     name: string;
     bent: Bent;
     tack: Bent;
+    leanings: Leans | null;
     saving: boolean;
     unsaved: boolean;
-    onChange: (build: Build) => void;
+    onChange: (draft: BentDraft) => void;
 }) {
     const catalogue =
         useGetPersonaBents({
@@ -168,17 +188,33 @@ export default function BentSheet({
     const kept = useGetPersonaIdBent(personaId ?? '');
     const updating = saving || unsaved || (!!personaId && kept.isPending);
     const read = !updating && kept.data?.status === 200 ? kept.data.data : null;
-    const held = settle({ bent, tack });
-    const set = (next: Build) => onChange(settle(next));
-    const build = buildOf(catalogue, held);
-    const seen =
-        held.bent === 'Unset' && read && !read.authored
-            ? buildOf(catalogue, read)
-            : null;
-    const lands = build ?? seen;
-    const kind = catalogue?.bents.find((k) => k.bent === held.bent);
     const who = name.trim().split(' ')[0] || 'This one';
+
+    if (!catalogue)
+        return (
+            <Text as="p" tone="muted">
+                {buildName({ bent, tack })}
+            </Text>
+        );
+
+    const held = leanings ?? usualLeans(catalogue, { bent, tack });
+    const shape = shapeOf(catalogue, held);
+    const set = (next: Leans) => {
+        const { bent, tack } = shapeOf(catalogue, next);
+        onChange({ bent, tack, leanings: isUnset(next) ? null : next });
+    };
+    const seen =
+        shape.bent === 'Unset' && read && !read.authored
+            ? leansOf(read.leanings)
+            : null;
+    const lands =
+        shape.bent === 'Unset' && seen ? shapeOf(catalogue, seen) : shape;
+    const kind = catalogue.bents.find((k) => k.bent === shape.bent);
     const suggestion = read?.suggestedTack;
+    const base =
+        shape.bent === 'Unset' && read
+            ? (leansOf(read.leanings) ?? usualLeans(catalogue, read))
+            : held;
 
     return (
         <Stack gap="md">
@@ -187,94 +223,49 @@ export default function BentSheet({
                 where their mind goes. They never see these labels.
             </Text>
             <Columns gap="lg" narrowBelow={520}>
-                {catalogue ? (
-                    <Columns.Column weight={0.9} minWidth="276px" gap="xs">
-                        <AxisPad
-                            label="Leaning"
-                            xAxis={X_AXIS}
-                            yAxis={Y_AXIS}
-                            zAxis={Z_AXIS}
-                            points={points(catalogue)}
-                            peers={peers.map((peer) => ({
-                                id: peer.personaId,
-                                label: `${peer.name}: ${buildName(peer)}`,
-                                x: -Number(peer.regard),
-                                y: Number(peer.feeling),
-                                z: Number(peer.focus),
-                            }))}
-                            first={held.bent === 'Unset' ? null : held.bent}
-                            second={held.tack === 'Unset' ? null : held.tack}
-                            firstLabel="bent"
-                            secondLabel="tack"
-                            marker={
-                                lands
-                                    ? {
-                                          x: -Number(lands.regard),
-                                          y: Number(lands.feeling),
-                                          z: Number(lands.focus),
-                                      }
-                                    : null
-                            }
-                            onPick={(id) => set(pick(held, id as Bent))}
-                        />
-                        <Text as="p" tone="muted">
-                            Pick a leaning, then a second they taught
-                            themselves. Pick one again to drop it.
-                            {peers.length > 0
-                                ? ' Grey dots show the others.'
-                                : null}
-                        </Text>
-                    </Columns.Column>
-                ) : null}
+                <Columns.Column weight={0.9} minWidth="284px" gap="xs">
+                    <RadarPad
+                        label="Leanings"
+                        stats={SPOKES.map((id) => ({
+                            id,
+                            label: BENT_NAMES[id],
+                            value: held[id],
+                        }))}
+                        max={Number(catalogue.max)}
+                        step={STEP}
+                        floor={Number(catalogue.tackFloor)}
+                        first={shape.bent === 'Unset' ? null : shape.bent}
+                        second={shape.tack === 'Unset' ? null : shape.tack}
+                        firstLabel="bent"
+                        secondLabel="tack"
+                        outline={seen}
+                        marks={peers.map((peer) => ({
+                            id: peer.personaId,
+                            stat: peer.bent,
+                            value: Math.max(
+                                0,
+                                ...Object.values(
+                                    leansOf(peer.leanings) ??
+                                        usualLeans(catalogue, peer),
+                                ),
+                            ),
+                            label: `${peer.name}: ${labelOf(catalogue, peer)}`,
+                        }))}
+                        onChange={(id, value) =>
+                            set(grow(held, id as Kind, value))
+                        }
+                    />
+                    <Text as="p" tone="muted">
+                        Drag a point out to grow a leaning. The highest is their
+                        bent. A runner-up past the dashed ring is a tack they
+                        taught themselves.
+                        {peers.length > 0
+                            ? ' Grey dots show the others.'
+                            : null}
+                    </Text>
+                </Columns.Column>
                 <Columns.Column gap="sm">
-                    <FieldRow label="Bent" labelWidth="compact">
-                        <ComboBox
-                            options={[
-                                { value: 'Unset', label: 'Read off the sheet' },
-                                ...(Object.keys(BENT_NAMES) as Bent[])
-                                    .filter((b) => b !== 'Unset')
-                                    .map((b) => ({
-                                        value: b,
-                                        label: BENT_NAMES[b],
-                                    })),
-                            ]}
-                            value={held.bent}
-                            onChange={(event) =>
-                                set({
-                                    bent: event.currentTarget.value as Bent,
-                                    tack: held.tack,
-                                })
-                            }
-                        />
-                    </FieldRow>
-                    <FieldRow
-                        label="Tack"
-                        labelWidth="compact"
-                        hint="A way of acting they learnt. It still takes effort."
-                    >
-                        <ComboBox
-                            disabled={held.bent === 'Unset'}
-                            options={[
-                                { value: 'Unset', label: 'None' },
-                                ...(Object.keys(BENT_NAMES) as Bent[])
-                                    .filter(
-                                        (b) => b !== 'Unset' && b !== held.bent,
-                                    )
-                                    .map((b) => ({
-                                        value: b,
-                                        label: BENT_NAMES[b],
-                                    })),
-                            ]}
-                            value={held.tack}
-                            onChange={(event) =>
-                                set({
-                                    bent: held.bent,
-                                    tack: event.currentTarget.value as Bent,
-                                })
-                            }
-                        />
-                    </FieldRow>
-                    {build ? (
+                    {shape.build ? (
                         <Stack gap="xs" aria-live="polite">
                             <Stack
                                 direction="row"
@@ -283,11 +274,17 @@ export default function BentSheet({
                                 wrap
                             >
                                 <Text as="h3" size="title" strong>
-                                    {buildName(held)}
+                                    {shape.name}
                                 </Text>
-                                <Text tone="muted">{build.grade}</Text>
+                                <Text tone="muted">
+                                    {shape.secret
+                                        ? `Secret build: ${shape.degree?.prefix ?? ''}${buildName(shape)}`
+                                        : shape.build.grade}
+                                </Text>
                             </Stack>
-                            <Text as="p">{build.note}</Text>
+                            <Text as="p">
+                                {shape.secret?.note ?? shape.build.note}
+                            </Text>
                             <PropertyList
                                 layout="stacked"
                                 items={[
@@ -295,16 +292,20 @@ export default function BentSheet({
                                         label: 'What gets to them',
                                         value: `${who} ${kind.lean}.`,
                                     },
-                                    build.learned !== null && {
-                                        label: 'Taught themselves',
-                                        value: `To ${build.learned}.`,
+                                    shape.degree && {
+                                        label: 'How far',
+                                        value: `${shape.strength} of ${catalogue.max}. ${HOW_FAR[shape.degree.degree]}`,
                                     },
-                                    {
+                                    shape.build.learned !== null && {
+                                        label: 'Taught themselves',
+                                        value: `To ${shape.build.learned}.`,
+                                    },
+                                    shape.stamina !== null && {
                                         label: 'Stamina in group chatter',
                                         value: (
                                             <Meter
                                                 tone="go"
-                                                value={Number(build.stamina)}
+                                                value={shape.stamina}
                                                 label="Stamina in group chatter"
                                             />
                                         ),
@@ -315,18 +316,21 @@ export default function BentSheet({
                     ) : (
                         <Text as="p" tone="muted">
                             {seen
-                                ? `Not set. The World read ${buildName(seen)} off who they are; the pad shows where that lands.`
-                                : 'Not set. The World reads it off who they are. Pick a leaning to set it yourself, or roll for one.'}
+                                ? `Not set. The World read ${lands.name} off who they are; the outline shows that shape.`
+                                : 'Not set. The World reads it off who they are. Grow a leaning to set it yourself, or roll for a shape.'}
                         </Text>
                     )}
+                    <Text as="p" tone="muted">
+                        {catalogue.secrets.length} rare shapes have a name of
+                        their own.
+                    </Text>
                 </Columns.Column>
             </Columns>
             <Stack direction="row" gap="sm" wrap>
                 <CommandButton
                     type="button"
-                    disabled={!catalogue || party.isPending}
+                    disabled={party.isPending}
                     onClick={() =>
-                        catalogue &&
                         set(
                             roll(
                                 catalogue,
@@ -339,15 +343,15 @@ export default function BentSheet({
                 </CommandButton>
                 <CommandButton
                     type="button"
-                    disabled={held.tack === 'Unset'}
-                    onClick={() => set(flip(held))}
+                    disabled={shape.tack === 'Unset'}
+                    onClick={() => set(flip(catalogue, held))}
                 >
                     Flip
                 </CommandButton>
                 <CommandButton
                     type="button"
-                    disabled={held.bent === 'Unset'}
-                    onClick={() => set({ bent: 'Unset', tack: 'Unset' })}
+                    disabled={shape.bent === 'Unset'}
+                    onClick={() => set(NO_LEANS)}
                 >
                     Read off the sheet
                 </CommandButton>
@@ -358,27 +362,33 @@ export default function BentSheet({
                         ? 'Updating standpoint… Save Changes to apply this draft.'
                         : 'Updating standpoint…'
                     : read?.read && read.standpoint
-                      ? `${read.authored ? 'As set' : 'Read off the sheet'}: ${buildName(read)}. ${read.standpoint}`
+                      ? `${read.authored ? 'As set' : 'Read off the sheet'}: ${labelOf(catalogue, read)}. ${read.standpoint}`
                       : 'Standpoint unavailable.'}
             </Text>
             {read &&
             read.bent !== 'Unset' &&
+            shapeOf(catalogue, base).bent === read.bent &&
             suggestion &&
             suggestion !== 'Unset' ? (
                 <Stack direction="row" gap="sm" align="center" wrap>
-                    <Text>Learned in play: {BENT_NAMES[suggestion]}.</Text>
+                    <Text>Grew in play: {BENT_NAMES[suggestion]}.</Text>
                     <CommandButton
                         type="button"
                         onClick={() =>
-                            set({ bent: read.bent, tack: suggestion })
+                            set(teach(catalogue, base, suggestion as Kind))
                         }
                     >
-                        Use {buildName({ bent: read.bent, tack: suggestion })}
+                        Grow {BENT_NAMES[suggestion]} into a tack
                     </CommandButton>
                 </Stack>
             ) : null}
             {cast ? (
-                <CastBalance cast={cast} lands={lands} personaId={personaId} />
+                <CastBalance
+                    cast={cast}
+                    lands={lands.bent === 'Unset' ? null : lands}
+                    catalogue={catalogue}
+                    personaId={personaId}
+                />
             ) : party.isError ? (
                 <Text tone="muted">
                     Cast unavailable. Roll uses the usual odds.

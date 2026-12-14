@@ -14,12 +14,27 @@ public sealed record BentBuild(
     double Feeling,
     double Focus,
     double Stamina,
-    double Workable);
+    double Workable,
+    double StaminaKinda);
 
-public sealed record BentCatalogue(IReadOnlyList<BentKind> Bents, IReadOnlyList<BentBuild> Builds, double NoTack);
+public sealed record BentDegreeKind(BentDegree Degree, int From, string Prefix, double Gain);
+
+public sealed record SecretBuild(string Name, string Note, Leanings AtLeast, Leanings AtMost);
+
+public sealed record BentCatalogue(
+    IReadOnlyList<BentKind> Bents,
+    IReadOnlyList<BentBuild> Builds,
+    double NoTack,
+    IReadOnlyList<BentDegreeKind> Degrees,
+    IReadOnlyList<SecretBuild> Secrets,
+    int Max,
+    int TackFloor,
+    int Usual,
+    int UsualTack);
 
 public sealed record CastBentMember(
-    Guid PersonaId, string Name, Bent Bent, Bent Tack, bool Authored, double Regard, double Feeling, double Focus);
+    Guid PersonaId, string Name, Bent Bent, Bent Tack, bool Authored, double Regard, double Feeling, double Focus,
+    Leanings Leanings);
 
 public sealed record CastBentRole(Bent Bent, string Role, int Count, bool Overrepresented);
 
@@ -140,8 +155,9 @@ public static class BentBuilds
         {
             var bent = read?.Bent ?? Bent.Unset;
             var tack = read?.Tack ?? Bent.Unset;
-            var axes = BentRules.Axes(bent, tack);
-            members.Add(new(id, name, bent, tack, read?.Authored ?? false, axes.Regard, axes.Feeling, axes.Focus));
+            var axes = read?.Axes ?? default;
+            members.Add(new(id, name, bent, tack, read?.Authored ?? false, axes.Regard, axes.Feeling, axes.Focus,
+                read?.Leanings ?? LeaningRules.From(bent, tack)));
             if (bent == Bent.Unset) continue;
             known++;
             counts[bent] = counts.GetValueOrDefault(bent) + 1;
@@ -175,8 +191,56 @@ public static class BentBuilds
         var axes = BentRules.Axes(bent, tack);
         var grade = Grade(bent, tack);
         return new BentBuild(bent, tack, grade, Note(bent, tack), tack == Bent.Unset ? null : BentRules.Learned(tack),
-            axes.Regard, axes.Feeling, axes.Focus, BentRules.Stamina(axes), Weight(grade));
+            axes.Regard, axes.Feeling, axes.Focus, BentRules.Stamina(axes), Weight(grade),
+            BentRules.Stamina(BentRules.Axes(bent, tack, BentDegree.Kinda)));
     }
+
+    private static readonly Leanings Any = LeaningRules.Each(LeaningRules.Max);
+
+    public static readonly IReadOnlyList<SecretBuild> Secrets = new List<SecretBuild>
+    {
+        new("Identity Crisis", "Leans every way at once, as far as it goes. Whoever the moment needs turns up, and all of them are tired.",
+            LeaningRules.Each(80), Any),
+        new("Well-Adjusted", "Leans every way about as far, and none of them much. Clinically unheard of.",
+            LeaningRules.Each(40), LeaningRules.Each(60)),
+        new("NPC", "Says the usual thing at the usual moment, every time. Nobody has seen them surprised.",
+            LeaningRules.None with { Normie = 95 }, LeaningRules.Each(10) with { Normie = LeaningRules.Max }),
+        new("Savant", "One subject, all the way down. Everything else is weather.",
+            LeaningRules.None with { Autist = 95 }, LeaningRules.Each(10) with { Autist = LeaningRules.Max }),
+        new("Hermit", "Watches from so far off that the room forgot they were in it.",
+            LeaningRules.None with { Schizo = 95 }, LeaningRules.Each(10) with { Schizo = LeaningRules.Max }),
+        new("Codependent", "Everyone's troubles are theirs. Their own can wait, and have been waiting for years.",
+            LeaningRules.None with { Empath = 95 }, Any with { Psycho = 5, Narcissist = 5 }),
+        new("Dark Triad", "Wants it, wants to be seen getting it, and has the spreadsheet to make it happen.",
+            LeaningRules.None with { Psycho = 75, Narcissist = 75, Autist = 75 }, Any with { Empath = 25 }),
+        new("Stepford", "Perfectly pleasant. Nobody can say what's wrong, and something is.",
+            LeaningRules.None with { Normie = 85, Psycho = 85 }, Any),
+        new("Borderline", "All in on someone by lunch and done with them by dinner.",
+            LeaningRules.None with { Empath = 85, Psycho = 85 }, Any),
+        new("Histrionic", "Feels the whole room and needs the whole room to feel them back.",
+            LeaningRules.None with { Empath = 85, Narcissist = 85 }, Any),
+        new("Messiah Complex", "Has seen how it all fits together and needs the street to hear it.",
+            LeaningRules.None with { Schizo = 85, Narcissist = 85 }, Any),
+        new("Galaxy Brain", "Has a theory of everything, with footnotes.",
+            LeaningRules.None with { Schizo = 85, Autist = 85 }, Any),
+    };
+
+    public static SecretBuild? Secret(Leanings? leanings)
+        => leanings is null
+            ? null
+            : Secrets.FirstOrDefault(secret => BentRules.All.All(bent =>
+                leanings.Of(bent) >= secret.AtLeast.Of(bent) && leanings.Of(bent) <= secret.AtMost.Of(bent)));
+
+    public static string Name(Bent bent, Bent tack, BentDegree degree = BentDegree.Plain)
+        => bent == Bent.Unset
+            ? "Not set"
+            : $"{LeaningRules.Prefix(degree)}{bent}{(tack == Bent.Unset || tack == bent ? string.Empty : $" → {tack}")}";
+
+    public static string Label(Bent bent, Bent tack, Leanings? leanings)
+        => Secret(leanings)?.Name ?? Name(bent, tack, LeaningRules.Degree(leanings));
+
+    private static BentDegreeKind Degree(BentDegree degree, int from)
+        => new(degree, from, LeaningRules.Prefix(degree), LeaningRules.Gain(degree));
 
     public static BentKind Kind(Bent bent)
     {
@@ -187,5 +251,14 @@ public static class BentBuilds
     public static readonly BentCatalogue Catalogue = new(
         BentRules.All.Select(Kind).ToList(),
         BentRules.All.SelectMany(b => new[] { Bent.Unset }.Concat(BentRules.All.Where(t => t != b)).Select(t => Of(b, t))).ToList(),
-        BentRules.NoTack);
+        BentRules.NoTack,
+        new List<BentDegreeKind>
+        {
+            Degree(BentDegree.Kinda, 1), Degree(BentDegree.Plain, LeaningRules.PlainFrom), Degree(BentDegree.FullOn, LeaningRules.FullOnFrom),
+        },
+        Secrets,
+        LeaningRules.Max,
+        LeaningRules.TackFloor,
+        LeaningRules.Usual,
+        LeaningRules.UsualTack);
 }

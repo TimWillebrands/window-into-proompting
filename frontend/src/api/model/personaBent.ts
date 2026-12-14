@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { Bent } from './bent';
+import type { Leanings } from './leanings';
 
 export interface PersonaBent {
     bent: Bent;
@@ -14,4 +15,5 @@ export interface PersonaBent {
     authored: boolean;
     read: boolean;
     suggestedTack?: null | Bent;
+    leanings?: null | Leanings;
 }

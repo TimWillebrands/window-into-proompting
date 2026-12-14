@@ -44,6 +44,9 @@ public sealed record class Persona : PersonaMetadata
     [Id(8)]
     public Bent Tack { get; set; }
 
+    [Id(9)]
+    public Leanings? Leanings { get; set; }
+
     public const int MaxAura = 64;
 
     public static string? CleanAura(string? aura)

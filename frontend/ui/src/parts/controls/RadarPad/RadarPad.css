@@ -1,0 +1,260 @@
+@layer ui {
+    .ui-radar-pad {
+        --ui-radar-pad-lit: var(--ui-select);
+        position: relative;
+        flex: none;
+        box-sizing: border-box;
+        inline-size: var(--ui-radar-pad-width);
+        block-size: var(--ui-radar-pad-height);
+        color: var(--ui-text);
+        font-family: var(--ui-font-ui);
+        font-size: var(--ui-text-chrome);
+        line-height: var(--ui-leading-chrome);
+        user-select: none;
+    }
+
+    .ui-radar-pad-field {
+        position: absolute;
+        inset: 0;
+        box-sizing: border-box;
+        border: 1px solid var(--ui-field-edge);
+        border-radius: var(--ui-radius-control);
+        background: var(--ui-field);
+        box-shadow: inset 1px 1px 2px
+            color-mix(in oklab, var(--ui-face-edge) 45%, transparent);
+    }
+
+    .ui-radar-pad-web {
+        position: absolute;
+        inset: 0;
+        overflow: visible;
+    }
+
+    .ui-radar-pad-ring {
+        fill: none;
+        stroke: var(--ui-face-edge);
+        stroke-width: 1;
+    }
+
+    .ui-radar-pad-ring[data-ring="outer"] {
+        fill: color-mix(in oklab, var(--ui-face) 55%, transparent);
+        stroke: var(--ui-field-edge);
+    }
+
+    .ui-radar-pad-spoke {
+        stroke: var(--ui-face-edge);
+        stroke-width: 1;
+    }
+
+    .ui-radar-pad-spoke[data-order] {
+        stroke: var(--ui-radar-pad-lit);
+        stroke-width: 2;
+        stroke-linecap: round;
+    }
+
+    .ui-radar-pad-spoke[data-order="2"] {
+        stroke-dasharray: 1 4;
+    }
+
+    .ui-radar-pad-floor {
+        fill: none;
+        stroke: var(--ui-text-muted);
+        stroke-width: 1;
+        stroke-dasharray: 3 3;
+    }
+
+    .ui-radar-pad-shape {
+        fill: color-mix(in oklab, var(--ui-radar-pad-lit) 32%, transparent);
+        stroke: var(--ui-radar-pad-lit);
+        stroke-width: 2;
+        stroke-linejoin: round;
+    }
+
+    .ui-radar-pad-outline {
+        fill: none;
+        stroke: var(--ui-text-muted);
+        stroke-width: 1.5;
+        stroke-linejoin: round;
+        stroke-dasharray: 5 3;
+    }
+
+    .ui-radar-pad-track {
+        stroke: transparent;
+        stroke-width: 24;
+        pointer-events: stroke;
+        touch-action: none;
+    }
+
+    .ui-radar-pad-mark {
+        position: absolute;
+        translate: -50% -50%;
+        border: 1px solid var(--ui-text-muted);
+        border-radius: 50%;
+        background: var(--ui-face);
+        color: var(--ui-text);
+        min-inline-size: 13px;
+        line-height: 13px;
+        text-align: center;
+        pointer-events: none;
+    }
+
+    .ui-radar-pad-mark:empty {
+        min-inline-size: 6px;
+        block-size: 6px;
+        background: var(--ui-face-edge);
+    }
+
+    .ui-radar-pad-cap {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+
+    .ui-radar-pad-cap[data-side="top"] {
+        align-items: center;
+        translate: -50% -100%;
+    }
+
+    .ui-radar-pad-cap[data-side="bottom"] {
+        align-items: center;
+        translate: -50% 0;
+    }
+
+    .ui-radar-pad-cap[data-side="end"] {
+        align-items: flex-start;
+        translate: 0 -50%;
+    }
+
+    .ui-radar-pad-cap[data-side="start"] {
+        align-items: flex-end;
+        translate: -100% -50%;
+    }
+
+    .ui-radar-pad-name {
+        color: var(--ui-text-muted);
+    }
+
+    .ui-radar-pad-cap[data-order] .ui-radar-pad-name {
+        color: var(--ui-text);
+        font-weight: bold;
+    }
+
+    .ui-radar-pad-value {
+        font-weight: bold;
+    }
+
+    .ui-radar-pad-said {
+        margin-inline-start: var(--ui-space-1);
+        color: var(--ui-text-muted);
+        font-weight: normal;
+    }
+
+    .ui-radar-pad-handle {
+        position: absolute;
+        display: grid;
+        place-items: center;
+        box-sizing: border-box;
+        inline-size: 24px;
+        block-size: 24px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: none;
+        color: inherit;
+        font: inherit;
+        translate: -50% -50%;
+        cursor: grab;
+        touch-action: none;
+    }
+
+    .ui-radar-pad-handle:enabled:active {
+        cursor: grabbing;
+    }
+
+    .ui-radar-pad-lamp {
+        display: grid;
+        place-items: center;
+        box-sizing: border-box;
+        inline-size: 16px;
+        block-size: 16px;
+        border: 1px solid var(--ui-control-edge);
+        border-radius: 50%;
+        background: var(--ui-control);
+        box-shadow: var(--ui-shadow-control);
+        color: var(--ui-text);
+        font-weight: bold;
+        line-height: 1;
+        transition: box-shadow var(--ui-dur-quick) var(--ui-ease-out);
+    }
+
+    .ui-radar-pad-handle:enabled:is(:hover, [data-ui-preview~="hover"])
+        .ui-radar-pad-lamp {
+        box-shadow:
+            0 0 0 2px var(--ui-control-hot),
+            var(--ui-shadow-control);
+    }
+
+    .ui-radar-pad-handle:enabled:is(:active, [data-ui-preview~="active"])
+        .ui-radar-pad-lamp {
+        background: var(--ui-control-active);
+    }
+
+    .ui-radar-pad-handle[data-order="1"] .ui-radar-pad-lamp {
+        border-color: oklch(from var(--ui-radar-pad-lit) calc(l - 0.15) c h);
+        background: radial-gradient(
+            circle at 35% 30%,
+            oklch(from var(--ui-radar-pad-lit) calc(l + 0.12) c h) 0%,
+            var(--ui-radar-pad-lit) 65%,
+            oklch(from var(--ui-radar-pad-lit) calc(l - 0.08) c h) 100%
+        );
+        color: var(--ui-select-text);
+    }
+
+    .ui-radar-pad-handle[data-order="2"] .ui-radar-pad-lamp {
+        border: 2px solid var(--ui-radar-pad-lit);
+        background: var(--ui-content);
+    }
+
+    .ui-radar-pad-handle[data-order="1"] .ui-radar-pad-lamp::after {
+        content: "1";
+    }
+
+    .ui-radar-pad-handle[data-order="2"] .ui-radar-pad-lamp::after {
+        content: "2";
+    }
+
+    .ui-radar-pad-handle:focus-visible,
+    .ui-radar-pad-handle[data-ui-preview~="focus"] {
+        outline: 2px solid var(--ui-focus);
+        outline-offset: 0;
+    }
+
+    .ui-radar-pad-handle:disabled {
+        cursor: default;
+    }
+
+    .ui-radar-pad-handle:disabled .ui-radar-pad-lamp {
+        filter: grayscale(1);
+        opacity: 0.6;
+    }
+
+    .ui-radar-pad[data-disabled] {
+        color: var(--ui-text-disabled);
+    }
+
+    .ui-radar-pad[data-disabled] :is(.ui-radar-pad-name, .ui-radar-pad-said) {
+        color: var(--ui-text-disabled);
+    }
+
+    .ui-radar-pad[data-disabled]
+        :is(.ui-radar-pad-shape, .ui-radar-pad-outline, .ui-radar-pad-spoke) {
+        opacity: 0.4;
+    }
+
+    .ui-radar-pad[data-disabled] .ui-radar-pad-shape {
+        filter: grayscale(1);
+    }
+}

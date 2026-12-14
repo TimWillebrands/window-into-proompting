@@ -15,7 +15,7 @@ internal static class RecallRanking
     {
         var usual = Math.Min(RelevantArmSlots, (Math.Max(0, limit) + 1) / 2);
         if (read is null || limit <= 2) return usual;
-        var inward = BentRules.Inward(BentRules.Axes(read.Bent, read.Tack));
+        var inward = BentRules.Inward(read.Axes);
         var tilt = inward > 0 ? 1 : read.Bent == Bent.Normie ? -1 : 0;
         return Math.Clamp(usual + tilt, 1, limit - 1);
     }

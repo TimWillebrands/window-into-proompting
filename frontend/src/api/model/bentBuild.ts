@@ -23,4 +23,6 @@ export interface BentBuild {
     stamina: number | string;
     /** @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$ */
     workable: number | string;
+    /** @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$ */
+    staminaKinda: number | string;
 }

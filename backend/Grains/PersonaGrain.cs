@@ -37,7 +37,10 @@ public sealed class PersonaGrain(
     }
 
     public async Task SetPersona(Persona persona)
-        => await UpdateStateAsync(current => current with
+    {
+        var leanings = LeaningRules.Clean(persona.Leanings);
+        var (bent, tack) = leanings is null ? (persona.Bent, persona.Tack) : LeaningRules.Build(leanings);
+        await UpdateStateAsync(current => current with
         {
             Id = this.GetPrimaryKey(),
             Name = persona.Name,
@@ -46,9 +49,11 @@ public sealed class PersonaGrain(
             Chattiness = Math.Clamp(persona.Chattiness, 0, 1),
             Impulsivity = Math.Clamp(persona.Impulsivity, 0, 1),
             Aura = Persona.CleanAura(persona.Aura),
-            Bent = persona.Bent,
-            Tack = persona.Bent == Bent.Unset || persona.Tack == persona.Bent ? Bent.Unset : persona.Tack
+            Bent = bent,
+            Tack = bent == Bent.Unset || tack == bent ? Bent.Unset : tack,
+            Leanings = bent == Bent.Unset ? null : leanings
         });
+    }
 
     public async Task SetAura(string? aura)
         => await UpdateStateAsync(current => current with
@@ -121,7 +126,7 @@ public sealed class PersonaGrain(
         state.State = update(current);
         await state.WriteStateAsync();
         if (current.Name != state.State.Name || current.SystemPrompt != state.State.SystemPrompt || current.Bio != state.State.Bio
-            || current.Bent != state.State.Bent || current.Tack != state.State.Tack)
+            || current.Bent != state.State.Bent || current.Tack != state.State.Tack || current.Leanings != state.State.Leanings)
             Bents.Forget(this.GetPrimaryKey());
     }
 }

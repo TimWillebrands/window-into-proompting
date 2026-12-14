@@ -92,12 +92,16 @@ How committed the Persona is to a reply once they've started forming one. Low = 
 
 ### What gets to them
 
+**Leanings**:
+How far a **Persona** leans each of six ways, 0 to 100 each: the author's sheet for what gets to them. The highest is their **Bent**; a runner-up of 30 or more is their **Tack**; the rest only colour the **Standpoint**. How far the Bent itself goes is its degree: kinda (under 40), plain, or full-on (85 and up). A slight Bent pulls half as hard on the numbers; a full-on one is said in the Standpoint, not multiplied. A few rare shapes have a secret name for the author (`NPC`, `Dark Triad`), which changes nothing in the World. A Persona with a Bent and no Leanings counts as the usual shape. See [ADR 0078](docs/adr/0078-leanings.md).
+_Avoid_: stats, scores, traits, levels, EVs.
+
 **Bent**:
-Which of six ways a **Persona** leans in what moves them: `Normie` (wants things easy and usual), `Empath` (takes on the mood of whoever they're with), `Psycho` (hard to move, after their own gain), `Schizo` (watches from a little way off, lifted by an odd idea), `Narcissist` (needs to be noticed), `Autist` (at ease when things are exact, takes people at their word). Part of their **Nature**: authored, or else read off their lived sheet by the World. The six names are the author's vocabulary, from the video essay the model comes from; they stay in code, the editor and the author tools, and no prompt that plays or weighs a Persona contains one. A Bent only ever reaches a model as a **Standpoint**. Humans and the **Narrator** have none. See [ADR 0075](docs/adr/0075-bent.md).
+Which of six ways a **Persona** leans most in what moves them: `Normie` (wants things easy and usual), `Empath` (takes on the mood of whoever they're with), `Psycho` (hard to move, after their own gain), `Schizo` (watches from a little way off, lifted by an odd idea), `Narcissist` (needs to be noticed), `Autist` (at ease when things are exact, takes people at their word). Part of their **Nature**: the highest of their authored **Leanings**, or else read off their lived sheet by the World. The six names are the author's vocabulary, from the video essay the model comes from; they stay in code, the editor and the author tools, and no prompt that plays or weighs a Persona contains one. A Bent only ever reaches a model as a **Standpoint**. Humans and the **Narrator** have none. See [ADR 0075](docs/adr/0075-bent.md).
 _Avoid_: personality, type, class, archetype, alignment, diagnosis, trait.
 
 **Tack**:
-A second of the six that a **Persona** taught themselves on top of their **Bent**: a way of going at things that doesn't come by itself. Direction matters: an Autist with an Empath Tack works out how others are doing; an Empath with an Autist Tack feels it first and then makes a list. It is procedural knowing, so it reaches the voice the way know-how does, as one of their **Intrinsic Skills**, and what weighs for them reads it as a sentence of the **Standpoint**. Never the same as the Bent; most have none.
+A second of the six that a **Persona** taught themselves on top of their **Bent**: a way of going at things that doesn't come by itself. With **Leanings** authored it is the runner-up, from 30. Direction matters: an Autist with an Empath Tack works out how others are doing; an Empath with an Autist Tack feels it first and then makes a list. It is procedural knowing, so it reaches the voice the way know-how does, as one of their **Intrinsic Skills**, and what weighs for them reads it as a sentence of the **Standpoint**. Never the same as the Bent; most have none.
 It never cancels the Bent. Switching takes effort. Sustained practice of an Acquired Skill can suggest a Tack in that World; the author decides whether it becomes part of Nature.
 _Avoid_: multiclass, spec, secondary type, subclass.
 
@@ -812,6 +816,7 @@ _Avoid_: dev-mode, test-mode, live-session.
 - A **Persona** has **Intrinsic Desires**; each **Participant** may add **Acquired Desires**.
 - A **Persona** has **Intrinsic Skills**; each **Participant** may learn **Acquired Skills** by doing.
 - A **Persona** has zero or one **Bent** and, with a Bent, zero or one **Tack**; the World holds one **Standpoint** per Persona with a Bent.
+- A **Persona** with **Leanings** has the **Bent** and **Tack** those give; a Bent can also stand without Leanings.
 - A **Piece** is made by one **Participant** at one **Studio**.
 - A closed **Place** has zero or more **Key** holders; a **Key** is given by a host and held by one **Participant**.
 - A workplace **Place** has one **Door**, its staff (from **Occupations**) and an access list; a workplace has no **Keys**.

@@ -449,6 +449,7 @@ const castBents: CastBentSummary = {
             regard: 1,
             feeling: -1,
             focus: -0.6,
+            leanings: { schizo: 70, empath: 45 },
         },
         {
             personaId: 'persona-3',
@@ -459,6 +460,7 @@ const castBents: CastBentSummary = {
             regard: 0,
             feeling: 0,
             focus: 1,
+            leanings: { autist: 70 },
         },
     ],
     roles: (bentCatalogue as BentCatalogue).bents.map(({ bent, role }) => ({
@@ -494,6 +496,7 @@ export const useGetPersonaIdBent = fn((id: string) =>
                           'Wessel watches the lobby from a little way off: who thinks what of him mostly passes him by, and a guest with an odd story lifts his whole night. He has taught himself to ask the night staff how they are, and it still takes him effort.',
                       authored: true,
                       read: true,
+                      leanings: { schizo: 70, empath: 45 },
                   },
                   status: 200 as const,
                   headers: new Headers(),
@@ -508,6 +511,7 @@ export const useGetPersonaIdBent = fn((id: string) =>
                         authored: false,
                         read: true,
                         suggestedTack: Bent.Empath,
+                        leanings: { autist: 70 },
                     },
                     status: 200 as const,
                     headers: new Headers(),

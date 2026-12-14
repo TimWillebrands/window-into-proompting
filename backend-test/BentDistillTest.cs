@@ -67,7 +67,8 @@ public class BentDistillTest : IClassFixture<BentDistillTest.Fixture>
         var kept = await _fx.GrainFactory.GetGrain<ILivedSheetGrain>(who.Id).GetBentAsync();
         Assert.Equal(read with { Distilled = true }, kept);
         var shown = await PersonaBent.OfAsync(_fx.GrainFactory, persona);
-        Assert.Equal(new PersonaBent(Bent.Schizo, Bent.Empath, read.Standpoint, Authored: false, Read: true), shown);
+        Assert.Equal(new PersonaBent(Bent.Schizo, Bent.Empath, read.Standpoint, Authored: false, Read: true,
+            Leanings: LeaningRules.From(Bent.Schizo, Bent.Empath)), shown);
 
         Bents.Forget(who.Id);
         await Bents.WarmAsync(_fx.GrainFactory, who, lived);
@@ -132,6 +133,48 @@ public class BentDistillTest : IClassFixture<BentDistillTest.Fixture>
         Assert.Contains(_fx.Llm.Calls, c => c.User.Contains("repairs clocks"));
         await grain.DeletePersona();
         Assert.Null(Bents.Of(p.Id));
+    }
+
+    [Fact]
+    public async Task AuthoredLeanings_DecideTheBentAndTack_AndTheModelIsToldHowFar()
+    {
+        var leanings = new Leanings { Narcissist = 95, Autist = 40, Schizo = 20, Empath = 400 };
+        var root = _fx.GrainFactory.GetGrain<IPersonaRootGrain>(Guid.Empty);
+        var id = Guid.NewGuid();
+        await root.AddPersona(new Persona(id, "Noor Smit", "You are Noor Smit.", "Noor Smit runs a bar.") { Bent = Bent.Normie, Leanings = leanings });
+        var grain = _fx.GrainFactory.GetGrain<IPersonaGrain>(id);
+        var persona = await grain.GetPersona();
+        Assert.Equal(Bent.Empath, persona.Bent);
+        Assert.Equal(Bent.Narcissist, persona.Tack);
+        Assert.Equal(leanings with { Empath = 100 }, persona.Leanings);
+
+        var read = await Bents.EnsureKnownAsync(_fx.GrainFactory, persona);
+        Assert.NotNull(read);
+        Assert.True(read.Distilled);
+        Assert.Equal(persona.Leanings, read.Leanings);
+        Assert.Equal(BentDegree.FullOn, read.Degree);
+        var call = Assert.Single(_fx.Llm.Calls, c => c.User.Contains("Name: Noor Smit"));
+        Assert.Contains("This person's bent is given: empath, and far more than most people", call.System);
+        Assert.Contains("the way of narcissist", call.System);
+        Assert.Contains("Fainter in them, as a colour only: autist, schizo.", call.System);
+        var shown = await PersonaBent.OfAsync(_fx.GrainFactory, persona);
+        Assert.Equal(persona.Leanings, shown.Leanings);
+        Assert.Equal(persona.Leanings, (await _fx.GrainFactory.GetGrain<ILivedSheetGrain>(id).GetBentAsync())!.Leanings);
+
+        await grain.SetPersona(persona with { Leanings = persona.Leanings! with { Empath = 30 } });
+        Assert.Null(Bents.Of(id));
+        var grown = await grain.GetPersona();
+        Assert.Equal((Bent.Narcissist, Bent.Autist), (grown.Bent, grown.Tack));
+        var again = await Bents.EnsureKnownAsync(_fx.GrainFactory, grown);
+        Assert.Equal(Bent.Narcissist, again!.Bent);
+        Assert.Equal(2, _fx.Llm.Calls.Count(c => c.User.Contains("Name: Noor Smit")));
+
+        await grain.SetPersona(grown with { Leanings = new Leanings() });
+        var cleared = await grain.GetPersona();
+        Assert.Null(cleared.Leanings);
+        Assert.Equal(Bent.Narcissist, cleared.Bent);
+        await grain.SetPersona(cleared with { Bent = Bent.Unset });
+        Assert.Equal(Bent.Unset, (await grain.GetPersona()).Bent);
     }
 
     [Fact]

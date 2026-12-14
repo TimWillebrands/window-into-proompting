@@ -32,39 +32,41 @@ public sealed class LivedSheetGrain(
         return null;
     }
 
-    public async Task<BentRead?> EnsureBentAsync(string name, string source, Bent bent, Bent tack)
+    public async Task<BentRead?> EnsureBentAsync(string name, string source, Bent bent, Bent tack, Leanings? leanings = null)
     {
+        if (bent == Bent.Unset) leanings = null;
         if (state.State.Text is { Length: > 0 } lived && state.State.SourceHash == LivedSheets.Hash(source)) source = lived;
-        var hash = Bents.Hash($"{name}\n{source}", bent, tack);
+        var hash = Bents.Hash($"{name}\n{source}", bent, tack, leanings);
         if (state.State.BentHash == hash && state.State.Standpoint is { Length: > 0 } kept)
-            return new BentRead(state.State.Bent, state.State.Tack, kept, bent != Bent.Unset, Distilled: true);
+            return new BentRead(state.State.Bent, state.State.Tack, kept, bent != Bent.Unset, Distilled: true, state.State.Leanings);
         if (_attemptedHash != hash || DateTimeOffset.UtcNow - _lastBentAttempt >= Retry)
         {
             _attemptedHash = hash;
             _lastBentAttempt = DateTimeOffset.UtcNow;
-            if (await DistillBentAsync(name, source, hash, bent, tack) is { } fresh) return fresh;
+            if (await DistillBentAsync(name, source, hash, bent, tack, leanings) is { } fresh) return fresh;
         }
-        return bent == Bent.Unset ? null : new BentRead(bent, tack, BentRules.Standpoint(name, bent, tack), Authored: true);
+        return bent == Bent.Unset ? null : Bents.Authored(name, bent, tack, leanings);
     }
 
     public Task<BentRead?> GetBentAsync()
         => Task.FromResult((_attemptedHash is null || state.State.BentHash == _attemptedHash) && state.State.Standpoint is { Length: > 0 } kept && state.State.Bent != Bent.Unset
-            ? new BentRead(state.State.Bent, state.State.Tack, kept, state.State.BentAuthored, Distilled: true)
+            ? new BentRead(state.State.Bent, state.State.Tack, kept, state.State.BentAuthored, Distilled: true, state.State.Leanings)
             : null);
 
-    private async Task<BentRead?> DistillBentAsync(string name, string source, string hash, Bent bent, Bent tack)
+    private async Task<BentRead?> DistillBentAsync(string name, string source, string hash, Bent bent, Bent tack, Leanings? leanings)
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         try
         {
-            var json = await llm.For(this.GetPrimaryKey()).CompleteJsonAsync(JobComplexity.General, BentPrompts.Distill(bent, tack),
+            var json = await llm.For(this.GetPrimaryKey()).CompleteJsonAsync(JobComplexity.General, BentPrompts.Distill(bent, tack, leanings),
                 $"Name: {name}\n\nWho they are:\n{source}", cts.Token, 0.4, ["bent", "tack", "standpoint"]);
-            if (BentPrompts.Read(json, name, bent, tack) is not { } read) return null;
+            if (BentPrompts.Read(json, name, bent, tack, leanings) is not { } read) return null;
             state.State.BentHash = hash;
             state.State.Bent = read.Bent;
             state.State.Tack = read.Tack;
             state.State.Standpoint = read.Standpoint;
             state.State.BentAuthored = read.Authored;
+            state.State.Leanings = read.Leanings;
             await state.WriteStateAsync();
             logger.LogInformation("Bent for {Name}: {Bent}{Tack}{Authored}: {Standpoint}", name, read.Bent,
                 read.Tack == Bent.Unset ? string.Empty : $" > {read.Tack}", read.Authored ? " (authored)" : " (read off the sheet)", read.Standpoint);
@@ -200,7 +202,7 @@ public static class LivedSheets
 public interface ILivedSheetGrain : IGrainWithGuidKey
 {
     [Alias("EnsureAsync")] Task<string?> EnsureAsync(string name, string source);
-    [Alias("EnsureBentAsync")] Task<BentRead?> EnsureBentAsync(string name, string source, Bent bent, Bent tack);
+    [Alias("EnsureBentAsync")] Task<BentRead?> EnsureBentAsync(string name, string source, Bent bent, Bent tack, Leanings? leanings = null);
     [Alias("GetBentAsync")] Task<BentRead?> GetBentAsync();
 }
 
@@ -214,4 +216,5 @@ public sealed class LivedSheetState
     [Id(4)] public Bent Tack { get; set; }
     [Id(5)] public string? Standpoint { get; set; }
     [Id(6)] public bool BentAuthored { get; set; }
+    [Id(7)] public Leanings? Leanings { get; set; }
 }

@@ -16,7 +16,13 @@ public sealed record BentRead(
     [property: Id(1)] Bent Tack,
     [property: Id(2)] string Standpoint,
     [property: Id(3)] bool Authored,
-    [property: Id(4)] bool Distilled = false);
+    [property: Id(4)] bool Distilled = false,
+    [property: Id(5)] Leanings? Leanings = null)
+{
+    public BentDegree Degree => LeaningRules.Degree(Leanings);
+
+    public BentAxes Axes => BentRules.Axes(Bent, Tack, Degree);
+}
 
 public static class BentRules
 {
@@ -41,10 +47,14 @@ public static class BentRules
         _ => default,
     };
 
-    public static BentAxes Axes(Bent bent, Bent tack)
+    public static BentAxes Axes(Bent bent, Bent tack) => Axes(bent, tack, BentDegree.Plain);
+
+    public static BentAxes Axes(Bent bent, Bent tack, BentDegree degree)
     {
+        var gain = LeaningRules.Gain(degree);
         var own = Axes(bent);
-        return bent != Bent.Unset && tack == Bent.Autist ? own with { Focus = Math.Max(own.Focus, 0.5) } : own;
+        var scaled = new BentAxes(own.Regard * gain, own.Feeling * gain, own.Focus * gain);
+        return bent != Bent.Unset && tack == Bent.Autist ? scaled with { Focus = Math.Max(scaled.Focus, 0.5) } : scaled;
     }
 
     public static double CrossGrainEffort(Bent bent, Bent tack)
@@ -119,10 +129,26 @@ public static class BentRules
         _ => string.Empty,
     };
 
-    public static string Standpoint(string name, Bent bent, Bent tack)
+    public static string Standpoint(string name, Bent bent, Bent tack, BentDegree degree = BentDegree.Plain)
     {
         var n = First(name);
-        var own = bent switch
+        var own = (bent, degree) switch
+        {
+            (Bent.Normie, BentDegree.FullOn) => $"{n} needs things normal: the usual talk at the usual moments lifts them, and anything intense, odd or out of line really bothers {n}, enough that they push to get things back to ordinary.",
+            _ => Own(n, bent),
+        };
+        var much = degree switch
+        {
+            BentDegree.Kinda => $" With {n} this is slight: most days it hardly shows.",
+            BentDegree.FullOn when bent != Bent.Normie => $" With {n} this is strong, far more than with most people, and it shows every day.",
+            _ => string.Empty,
+        };
+        own += much;
+        return tack == Bent.Unset || tack == bent ? own : $"{own} When it counts, {n} has taught themselves to {Learned(tack)}, though switching gears takes effort.";
+    }
+
+    private static string Own(string n, Bent bent)
+        => bent switch
         {
             Bent.Empath => $"{n} takes on the mood of whoever they're with: someone near them hurting stays with {n}, and a room that's getting on lifts them.",
             Bent.Psycho => $"{n} is hard to move: other people's feelings and what they think of {n} leave them cold. Getting what they came for lifts {n}; being thwarted sours them.",
@@ -131,8 +157,6 @@ public static class BentRules
             Bent.Autist => $"{n} is at ease when things are exact and go as expected, and when they get to go deep on what they know. Vagueness, hints and teasing wear on them; they take what people say at face value.",
             _ => $"{n} likes things easy and usual: a friendly chat where nobody makes a scene lifts them, and anything intense, odd or awkward they'd rather be without.",
         };
-        return tack == Bent.Unset || tack == bent ? own : $"{own} When it counts, {n} has taught themselves to {Learned(tack)}, though switching gears takes effort.";
-    }
 
     public static string First(string name) => name.Trim().Split(' ')[0];
 
@@ -194,8 +218,18 @@ public static class BentPrompts
 {
     public const int Version = 2;
 
-    public static string Distill(Bent bent, Bent tack)
+    private static string Much(BentDegree degree) => degree switch
     {
+        BentDegree.Kinda => ", and only slightly: they are close to how most people are",
+        BentDegree.FullOn => ", and far more than most people: it shows every day",
+        _ => string.Empty,
+    };
+
+    public static string Distill(Bent bent, Bent tack, Leanings? leanings = null)
+    {
+        var fainter = LeaningRules.Fainter(leanings, bent, tack);
+        var colour = fainter.Count == 0 ? string.Empty : $" Fainter in them, as a colour only: {string.Join(", ", fainter.Select(BentRules.Key))}.";
+        var much = leanings is null ? string.Empty : " How far they lean decides how hard things hit: say it in how much, never with a number.";
         var leans = string.Join("\n", BentRules.All.Select(b => $"- {BentRules.Key(b)}: {BentRules.Lean(b)}"));
         var which = bent == Bent.Unset
             ? """
@@ -206,8 +240,8 @@ public static class BentPrompts
               worked at, that doesn't come by itself. Most people have none.
               """
             : $"""
-              This person's bent is given: {BentRules.Key(bent)}.{(tack == Bent.Unset || tack == bent ? string.Empty : $" On top of it they taught themselves the way of {BentRules.Key(tack)}: to {BentRules.Learned(tack)}.")}
-              Write from that and repeat it as given.
+              This person's bent is given: {BentRules.Key(bent)}{Much(LeaningRules.Degree(leanings))}.{(tack == Bent.Unset || tack == bent ? string.Empty : $" On top of it they taught themselves the way of {BentRules.Key(tack)}: to {BentRules.Learned(tack)}.")}{colour}
+              Write from that and repeat bent and tack as given.{much}
               """;
         return $$"""
             You read who someone is and say what gets to them. Other systems read it to judge how a moment lands with this
@@ -229,7 +263,7 @@ public static class BentPrompts
             """;
     }
 
-    public static BentRead? Read(JsonObject? json, string name, Bent bent, Bent tack)
+    public static BentRead? Read(JsonObject? json, string name, Bent bent, Bent tack, Leanings? leanings = null)
     {
         if (json is null) return null;
         var authored = bent != Bent.Unset;
@@ -238,7 +272,8 @@ public static class BentPrompts
         var learned = authored ? tack : BentRules.Parse(json["tack"]?.ToString());
         if (learned == read) learned = Bent.Unset;
         var written = BentRules.Clean(json["standpoint"]?.ToString());
-        return new BentRead(read, learned, written ?? BentRules.Standpoint(name, read, learned), authored, Distilled: true);
+        var kept = authored ? leanings : null;
+        return new BentRead(read, learned, written ?? BentRules.Standpoint(name, read, learned, LeaningRules.Degree(kept)), authored, Distilled: true, kept);
     }
 }
 
@@ -252,8 +287,11 @@ public static class Bents
 
     private static readonly ConcurrentDictionary<Guid, Entry> Cache = new();
 
-    public static string Hash(string source, Bent bent, Bent tack)
-        => LivedSheets.Hash($"bent v{BentPrompts.Version}\n{bent}>{tack}\n{source}");
+    public static string Hash(string source, Bent bent, Bent tack, Leanings? leanings = null)
+        => LivedSheets.Hash($"bent v{BentPrompts.Version}\n{bent}>{tack}{LeaningRules.Key(leanings)}\n{source}");
+
+    public static BentRead Authored(string name, Bent bent, Bent tack, Leanings? leanings)
+        => new(bent, tack, BentRules.Standpoint(name, bent, tack, LeaningRules.Degree(leanings)), Authored: true, Leanings: leanings);
 
     public static void Remember(Guid personaId, string hash, BentRead read) => Cache[personaId] = new(hash, read);
 
@@ -266,10 +304,12 @@ public static class Bents
         if (who.DefaultDriver != DriverKind.LLM || who.Id == Narrator.PersonaId) return null;
         if (Of(who.Id) is { } known && (who.Bent == Bent.Unset
             ? !known.Authored
-            : known.Authored && known.Bent == who.Bent && known.Tack == Tack(who)))
+            : known.Authored && known.Bent == who.Bent && known.Tack == Tack(who) && known.Leanings == LeaningsOf(who)))
             return known;
-        return who.Bent == Bent.Unset ? null : new BentRead(who.Bent, Tack(who), BentRules.Standpoint(who.Name, who.Bent, Tack(who)), Authored: true);
+        return who.Bent == Bent.Unset ? null : Authored(who.Name, who.Bent, Tack(who), LeaningsOf(who));
     }
+
+    private static Leanings? LeaningsOf(CastMember who) => who.Bent == Bent.Unset ? null : who.Leanings;
 
     private static Bent Tack(CastMember who) => who.Bent == Bent.Unset || who.Tack == who.Bent ? Bent.Unset : who.Tack;
 
@@ -294,23 +334,22 @@ public static class Bents
 
     public static string? Standpoint(Guid personaId) => Of(personaId)?.Standpoint;
 
-    public static BentAxes Axes(Guid personaId) => Of(personaId) is { } read ? BentRules.Axes(read.Bent, read.Tack) : default;
+    public static BentAxes Axes(Guid personaId) => Of(personaId)?.Axes ?? default;
 
-    public static BentAxes Axes(CastMember who) => Of(who) is { } read ? BentRules.Axes(read.Bent, read.Tack) : default;
+    public static BentAxes Axes(CastMember who) => Of(who)?.Axes ?? default;
 
     public static string? State(Guid personaId, string name) => BentRules.State(name, Of(personaId));
 
     public static async Task WarmAsync(IGrainFactory grains, CastMember who, string? source)
     {
         if (who.DefaultDriver != DriverKind.LLM || who.Id == Narrator.PersonaId || string.IsNullOrWhiteSpace(source)) return;
-        var hash = Hash($"{who.Name}\n{source}", who.Bent, Tack(who));
+        var hash = Hash($"{who.Name}\n{source}", who.Bent, Tack(who), LeaningsOf(who));
         if (!Cache.TryGetValue(who.Id, out var slot) || slot.Hash != hash)
         {
-            slot = new Entry(hash, who.Bent == Bent.Unset ? null : new BentRead(who.Bent, Tack(who),
-                BentRules.Standpoint(who.Name, who.Bent, Tack(who)), Authored: true));
+            slot = new Entry(hash, who.Bent == Bent.Unset ? null : Authored(who.Name, who.Bent, Tack(who), LeaningsOf(who)));
             Cache[who.Id] = slot;
         }
         if (slot.Read is { Distilled: true }) return;
-        slot.Read = await grains.GetGrain<ILivedSheetGrain>(who.Id).EnsureBentAsync(who.Name, source, who.Bent, Tack(who));
+        slot.Read = await grains.GetGrain<ILivedSheetGrain>(who.Id).EnsureBentAsync(who.Name, source, who.Bent, Tack(who), LeaningsOf(who));
     }
 }

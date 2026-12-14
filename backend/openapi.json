@@ -9494,7 +9494,8 @@
           "feeling",
           "focus",
           "stamina",
-          "workable"
+          "workable",
+          "staminaKinda"
         ],
         "type": "object",
         "properties": {
@@ -9555,6 +9556,14 @@
               "string"
             ],
             "format": "double"
+          },
+          "staminaKinda": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -9562,7 +9571,13 @@
         "required": [
           "bents",
           "builds",
-          "noTack"
+          "noTack",
+          "degrees",
+          "secrets",
+          "max",
+          "tackFloor",
+          "usual",
+          "usualTack"
         ],
         "type": "object",
         "properties": {
@@ -9579,6 +9594,90 @@
             }
           },
           "noTack": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "degrees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BentDegreeKind"
+            }
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SecretBuild"
+            }
+          },
+          "max": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "tackFloor": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "usual": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "usualTack": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "BentDegree": {
+        "enum": [
+          "Plain",
+          "Kinda",
+          "FullOn"
+        ]
+      },
+      "BentDegreeKind": {
+        "required": [
+          "degree",
+          "from",
+          "prefix",
+          "gain"
+        ],
+        "type": "object",
+        "properties": {
+          "degree": {
+            "$ref": "#/components/schemas/BentDegree"
+          },
+          "from": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "gain": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
               "number",
@@ -10014,7 +10113,8 @@
           "authored",
           "regard",
           "feeling",
-          "focus"
+          "focus",
+          "leanings"
         ],
         "type": "object",
         "properties": {
@@ -10057,6 +10157,9 @@
               "string"
             ],
             "format": "double"
+          },
+          "leanings": {
+            "$ref": "#/components/schemas/Leanings"
           }
         }
       },
@@ -12249,6 +12352,59 @@
           }
         }
       },
+      "Leanings": {
+        "type": "object",
+        "properties": {
+          "normie": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "empath": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "psycho": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "schizo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "narcissist": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "autist": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "LeaveGroupRequest": {
         "type": "object",
         "properties": {
@@ -13190,6 +13346,16 @@
           "tack": {
             "$ref": "#/components/schemas/Bent"
           },
+          "leanings": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Leanings"
+              }
+            ]
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -13234,6 +13400,16 @@
               },
               {
                 "$ref": "#/components/schemas/Bent"
+              }
+            ]
+          },
+          "leanings": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Leanings"
               }
             ]
           }
@@ -14220,6 +14396,29 @@
           "going": {
             "type": "boolean",
             "default": true
+          }
+        }
+      },
+      "SecretBuild": {
+        "required": [
+          "name",
+          "note",
+          "atLeast",
+          "atMost"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "atLeast": {
+            "$ref": "#/components/schemas/Leanings"
+          },
+          "atMost": {
+            "$ref": "#/components/schemas/Leanings"
           }
         }
       },

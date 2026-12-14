@@ -13,6 +13,7 @@ public sealed record class CastMember
     [Id(7)] public string? Aura { get; init; }
     [Id(8)] public Bent Bent { get; init; }
     [Id(9)] public Bent Tack { get; init; }
+    [Id(10)] public Leanings? Leanings { get; init; }
 
     public static CastMember Create(PartyParticipant link, Persona? persona)
     {
@@ -35,7 +36,8 @@ public sealed record class CastMember
             Impulsivity = persona.Impulsivity,
             Aura = persona.Aura,
             Bent = persona.Bent,
-            Tack = persona.Tack
+            Tack = persona.Tack,
+            Leanings = persona.Leanings
         };
     }
 

@@ -76,6 +76,7 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
   - Never put it in speech or thought. Residue offers a line to the Mind. A Tack is a distinct Intrinsic Skill (`TackSkills`); sustained practice can suggest one to an author without writing Nature. Cast balance informs generation and Roll, not a Persona's choices.
   - Baseline sensitivity survives a Tack. Dynamics: attention, distress, noise, skill match, ideas and switching effort affect battery; focus shapes Recall, Residue and Mulling; Mimesis and rivalry vary by leaning, and company changes restlessness.
   - Unknown means nothing: no Bent, no line, and every call weighs as before. Humans have none.
+  - Authored as Leanings (ADR 0078, `Leanings.cs`): six numbers, highest is the Bent, runner-up from 30 the Tack. Read axes off `BentRead.Axes`, never off the Bent alone: a slight Bent pulls half as hard. Full-on goes in the Standpoint's words, never a gain.
 - **Dampers**:
   - recall: `SalienceMath.Refractory`, `backend/World/Self/StaleRecall.cs`, `RecallVariety.cs`
   - options: Life's recent-app count, `Settling`, `Shifts.Damping`, `BoardApp.ThreadFatigue`

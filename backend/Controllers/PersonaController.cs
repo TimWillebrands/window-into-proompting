@@ -21,7 +21,8 @@ namespace PartyTown.Controllers;
 
 internal sealed record GeneratedPersona(string Name, string SystemPrompt, string Bio, double? Chattiness, double? Impulsivity);
 
-public sealed record PersonaBent(Bent Bent, Bent Tack, string? Standpoint, bool Authored, bool Read, Bent? SuggestedTack = null)
+public sealed record PersonaBent(Bent Bent, Bent Tack, string? Standpoint, bool Authored, bool Read, Bent? SuggestedTack = null,
+    Leanings? Leanings = null)
 {
     public static async Task<PersonaBent> OfAsync(IGrainFactory grains, Persona persona)
     {
@@ -34,7 +35,7 @@ public sealed record PersonaBent(Bent Bent, Bent Tack, string? Standpoint, bool 
             suggestion = await grains.GetGrain<ISkillsGrain>(World.WorldKeys.Life(party, persona.Id)).SuggestedTackAsync();
         }
         return new PersonaBent(read.Bent, read.Tack, read.Standpoint, read.Authored, read.Distilled,
-            suggestion == read.Bent ? null : suggestion);
+            suggestion == read.Bent ? null : suggestion, read.Leanings ?? LeaningRules.From(read.Bent, read.Tack));
     }
 }
 

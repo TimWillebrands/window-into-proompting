@@ -5,11 +5,23 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { BentBuild } from './bentBuild';
+import type { BentDegreeKind } from './bentDegreeKind';
 import type { BentKind } from './bentKind';
+import type { SecretBuild } from './secretBuild';
 
 export interface BentCatalogue {
     bents: BentKind[];
     builds: BentBuild[];
     /** @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$ */
     noTack: number | string;
+    degrees: BentDegreeKind[];
+    secrets: SecretBuild[];
+    /** @pattern ^-?(?:0|[1-9]\d*)$ */
+    max: number | string;
+    /** @pattern ^-?(?:0|[1-9]\d*)$ */
+    tackFloor: number | string;
+    /** @pattern ^-?(?:0|[1-9]\d*)$ */
+    usual: number | string;
+    /** @pattern ^-?(?:0|[1-9]\d*)$ */
+    usualTack: number | string;
 }

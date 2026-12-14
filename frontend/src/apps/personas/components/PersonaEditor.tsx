@@ -23,6 +23,7 @@ import { personaWsStream } from '#lib/persona-ws-stream';
 import type { Bent, Persona } from '../../../api/model';
 import Portrait from '../../../components/Portrait';
 import { AURA_MAX, WORLD_ID } from '../../../lib/world';
+import { type Leans, leaningsOf, leansOf, sameLeans } from '../bent-build';
 import BentSheet from './BentSheet';
 import Residence from './Residence';
 
@@ -59,6 +60,9 @@ export default function PersonaEditor({
     );
     const [bent, setBent] = useState<Bent>(persona.bent ?? 'Unset');
     const [tack, setTack] = useState<Bent>(persona.tack ?? 'Unset');
+    const [leanings, setLeanings] = useState<Leans | null>(() =>
+        leansOf(persona.leanings),
+    );
     const [isGeneratingBio, setIsGeneratingBio] = useState(false);
     const [bioGenError, setBioGenError] = useState('');
     const abortRef = useRef<AbortController | null>(null);
@@ -164,6 +168,8 @@ export default function PersonaEditor({
                         bent,
                         tack:
                             bent === 'Unset' || tack === bent ? 'Unset' : tack,
+                        leanings:
+                            bent === 'Unset' ? null : leaningsOf(leanings),
                     },
                 });
             }}
@@ -235,17 +241,20 @@ export default function PersonaEditor({
                     name={name}
                     bent={bent}
                     tack={tack}
+                    leanings={leanings}
                     saving={saveMutation.isPending}
                     unsaved={
                         name !== (persona.name ?? '') ||
                         bio !== (persona.bio ?? '') ||
                         systemPrompt !== (persona.systemPrompt ?? '') ||
                         bent !== (persona.bent ?? 'Unset') ||
-                        tack !== (persona.tack ?? 'Unset')
+                        tack !== (persona.tack ?? 'Unset') ||
+                        !sameLeans(leanings, leansOf(persona.leanings))
                     }
-                    onChange={(build) => {
-                        setBent(build.bent);
-                        setTack(build.tack);
+                    onChange={(draft) => {
+                        setBent(draft.bent);
+                        setTack(draft.tack);
+                        setLeanings(draft.leanings);
                     }}
                 />
             </GroupBox>

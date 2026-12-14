@@ -16,6 +16,12 @@ export { PictureStack } from './PictureStack/PictureStack';
 export type { PresenceStatus } from './Presence/Presence';
 export { Presence } from './Presence/Presence';
 export { ProgressBar } from './ProgressBar/ProgressBar';
+export type {
+    RadarPadMark,
+    RadarPadProps,
+    RadarPadStat,
+} from './RadarPad/RadarPad';
+export { RadarPad } from './RadarPad/RadarPad';
 export { RadioButton, RadioGroup } from './RadioButton/RadioButton';
 export { Slider } from './Slider/Slider';
 export { StatusText } from './StatusText/StatusText';

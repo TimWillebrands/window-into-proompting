@@ -66,7 +66,8 @@
             "feeling": 0,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 0
+            "workable": 0,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Normie",
@@ -78,7 +79,8 @@
             "feeling": 0,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 3
+            "workable": 3,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Normie",
@@ -90,7 +92,8 @@
             "feeling": 0,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 1
+            "workable": 1,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Normie",
@@ -102,7 +105,8 @@
             "feeling": 0,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 2
+            "workable": 2,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Normie",
@@ -114,7 +118,8 @@
             "feeling": 0,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 1
+            "workable": 1,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Normie",
@@ -126,7 +131,8 @@
             "feeling": 0,
             "focus": 0.5,
             "stamina": 0.45454545454545453,
-            "workable": 2
+            "workable": 2,
+            "staminaKinda": 0.45454545454545453
         },
         {
             "bent": "Empath",
@@ -138,7 +144,8 @@
             "feeling": 1,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 0
+            "workable": 0,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Empath",
@@ -150,7 +157,8 @@
             "feeling": 1,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 3
+            "workable": 3,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Empath",
@@ -162,7 +170,8 @@
             "feeling": 1,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 0.5
+            "workable": 0.5,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Empath",
@@ -174,7 +183,8 @@
             "feeling": 1,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 5
+            "workable": 5,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Empath",
@@ -186,7 +196,8 @@
             "feeling": 1,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 3
+            "workable": 3,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Empath",
@@ -198,7 +209,8 @@
             "feeling": 1,
             "focus": 0.5,
             "stamina": 0.45454545454545453,
-            "workable": 1
+            "workable": 1,
+            "staminaKinda": 0.45454545454545453
         },
         {
             "bent": "Psycho",
@@ -210,7 +222,8 @@
             "feeling": -1,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 0
+            "workable": 0,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Psycho",
@@ -222,7 +235,8 @@
             "feeling": -1,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 0.5
+            "workable": 0.5,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Psycho",
@@ -234,7 +248,8 @@
             "feeling": -1,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 0.5
+            "workable": 0.5,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Psycho",
@@ -246,7 +261,8 @@
             "feeling": -1,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 3.5
+            "workable": 3.5,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Psycho",
@@ -258,7 +274,8 @@
             "feeling": -1,
             "focus": 0,
             "stamina": 0.5454545454545455,
-            "workable": 1.5
+            "workable": 1.5,
+            "staminaKinda": 0.5454545454545455
         },
         {
             "bent": "Psycho",
@@ -270,7 +287,8 @@
             "feeling": -1,
             "focus": 0.5,
             "stamina": 0.45454545454545453,
-            "workable": 4
+            "workable": 4,
+            "staminaKinda": 0.45454545454545453
         },
         {
             "bent": "Schizo",
@@ -282,7 +300,8 @@
             "feeling": -1,
             "focus": -0.6,
             "stamina": 0.27272727272727276,
-            "workable": 0
+            "workable": 0,
+            "staminaKinda": 0.47727272727272735
         },
         {
             "bent": "Schizo",
@@ -294,7 +313,8 @@
             "feeling": -1,
             "focus": -0.6,
             "stamina": 0.27272727272727276,
-            "workable": 2
+            "workable": 2,
+            "staminaKinda": 0.47727272727272735
         },
         {
             "bent": "Schizo",
@@ -306,7 +326,8 @@
             "feeling": -1,
             "focus": -0.6,
             "stamina": 0.27272727272727276,
-            "workable": 5
+            "workable": 5,
+            "staminaKinda": 0.47727272727272735
         },
         {
             "bent": "Schizo",
@@ -318,7 +339,8 @@
             "feeling": -1,
             "focus": -0.6,
             "stamina": 0.27272727272727276,
-            "workable": 0.5
+            "workable": 0.5,
+            "staminaKinda": 0.47727272727272735
         },
         {
             "bent": "Schizo",
@@ -330,7 +352,8 @@
             "feeling": -1,
             "focus": -0.6,
             "stamina": 0.27272727272727276,
-            "workable": 1
+            "workable": 1,
+            "staminaKinda": 0.47727272727272735
         },
         {
             "bent": "Schizo",
@@ -342,7 +365,8 @@
             "feeling": -1,
             "focus": 0.5,
             "stamina": 0.18181818181818177,
-            "workable": 4
+            "workable": 4,
+            "staminaKinda": 0.38636363636363635
         },
         {
             "bent": "Narcissist",
@@ -354,7 +378,8 @@
             "feeling": 1,
             "focus": 0,
             "stamina": 0.31818181818181823,
-            "workable": 0
+            "workable": 0,
+            "staminaKinda": 0.4886363636363637
         },
         {
             "bent": "Narcissist",
@@ -366,7 +391,8 @@
             "feeling": 1,
             "focus": 0,
             "stamina": 0.31818181818181823,
-            "workable": 2
+            "workable": 2,
+            "staminaKinda": 0.4886363636363637
         },
         {
             "bent": "Narcissist",
@@ -378,7 +404,8 @@
             "feeling": 1,
             "focus": 0,
             "stamina": 0.31818181818181823,
-            "workable": 3
+            "workable": 3,
+            "staminaKinda": 0.4886363636363637
         },
         {
             "bent": "Narcissist",
@@ -390,7 +417,8 @@
             "feeling": 1,
             "focus": 0,
             "stamina": 0.31818181818181823,
-            "workable": 1.5
+            "workable": 1.5,
+            "staminaKinda": 0.4886363636363637
         },
         {
             "bent": "Narcissist",
@@ -402,7 +430,8 @@
             "feeling": 1,
             "focus": 0,
             "stamina": 0.31818181818181823,
-            "workable": 0.5
+            "workable": 0.5,
+            "staminaKinda": 0.4886363636363637
         },
         {
             "bent": "Narcissist",
@@ -414,7 +443,8 @@
             "feeling": 1,
             "focus": 0.5,
             "stamina": 0.22727272727272727,
-            "workable": 0.5
+            "workable": 0.5,
+            "staminaKinda": 0.3977272727272727
         },
         {
             "bent": "Autist",
@@ -426,7 +456,8 @@
             "feeling": 0,
             "focus": 1,
             "stamina": 0.3636363636363637,
-            "workable": 0
+            "workable": 0,
+            "staminaKinda": 0.45454545454545453
         },
         {
             "bent": "Autist",
@@ -438,7 +469,8 @@
             "feeling": 0,
             "focus": 1,
             "stamina": 0.3636363636363637,
-            "workable": 2
+            "workable": 2,
+            "staminaKinda": 0.45454545454545453
         },
         {
             "bent": "Autist",
@@ -450,7 +482,8 @@
             "feeling": 0,
             "focus": 1,
             "stamina": 0.3636363636363637,
-            "workable": 2.5
+            "workable": 2.5,
+            "staminaKinda": 0.45454545454545453
         },
         {
             "bent": "Autist",
@@ -462,7 +495,8 @@
             "feeling": 0,
             "focus": 1,
             "stamina": 0.3636363636363637,
-            "workable": 4
+            "workable": 4,
+            "staminaKinda": 0.45454545454545453
         },
         {
             "bent": "Autist",
@@ -474,7 +508,8 @@
             "feeling": 0,
             "focus": 1,
             "stamina": 0.3636363636363637,
-            "workable": 4
+            "workable": 4,
+            "staminaKinda": 0.45454545454545453
         },
         {
             "bent": "Autist",
@@ -486,8 +521,275 @@
             "feeling": 0,
             "focus": 1,
             "stamina": 0.3636363636363637,
-            "workable": 1
+            "workable": 1,
+            "staminaKinda": 0.45454545454545453
         }
     ],
-    "noTack": 0.5
+    "noTack": 0.5,
+    "degrees": [
+        {
+            "degree": "Kinda",
+            "from": 1,
+            "prefix": "Kinda ",
+            "gain": 0.5
+        },
+        {
+            "degree": "Plain",
+            "from": 40,
+            "prefix": "",
+            "gain": 1
+        },
+        {
+            "degree": "FullOn",
+            "from": 85,
+            "prefix": "Full-on ",
+            "gain": 1
+        }
+    ],
+    "secrets": [
+        {
+            "name": "Identity Crisis",
+            "note": "Leans every way at once, as far as it goes. Whoever the moment needs turns up, and all of them are tired.",
+            "atLeast": {
+                "normie": 80,
+                "empath": 80,
+                "psycho": 80,
+                "schizo": 80,
+                "narcissist": 80,
+                "autist": 80
+            },
+            "atMost": {
+                "normie": 100,
+                "empath": 100,
+                "psycho": 100,
+                "schizo": 100,
+                "narcissist": 100,
+                "autist": 100
+            }
+        },
+        {
+            "name": "Well-Adjusted",
+            "note": "Leans every way about as far, and none of them much. Clinically unheard of.",
+            "atLeast": {
+                "normie": 40,
+                "empath": 40,
+                "psycho": 40,
+                "schizo": 40,
+                "narcissist": 40,
+                "autist": 40
+            },
+            "atMost": {
+                "normie": 60,
+                "empath": 60,
+                "psycho": 60,
+                "schizo": 60,
+                "narcissist": 60,
+                "autist": 60
+            }
+        },
+        {
+            "name": "NPC",
+            "note": "Says the usual thing at the usual moment, every time. Nobody has seen them surprised.",
+            "atLeast": {
+                "normie": 95,
+                "empath": 0,
+                "psycho": 0,
+                "schizo": 0,
+                "narcissist": 0,
+                "autist": 0
+            },
+            "atMost": {
+                "normie": 100,
+                "empath": 10,
+                "psycho": 10,
+                "schizo": 10,
+                "narcissist": 10,
+                "autist": 10
+            }
+        },
+        {
+            "name": "Savant",
+            "note": "One subject, all the way down. Everything else is weather.",
+            "atLeast": {
+                "normie": 0,
+                "empath": 0,
+                "psycho": 0,
+                "schizo": 0,
+                "narcissist": 0,
+                "autist": 95
+            },
+            "atMost": {
+                "normie": 10,
+                "empath": 10,
+                "psycho": 10,
+                "schizo": 10,
+                "narcissist": 10,
+                "autist": 100
+            }
+        },
+        {
+            "name": "Hermit",
+            "note": "Watches from so far off that the room forgot they were in it.",
+            "atLeast": {
+                "normie": 0,
+                "empath": 0,
+                "psycho": 0,
+                "schizo": 95,
+                "narcissist": 0,
+                "autist": 0
+            },
+            "atMost": {
+                "normie": 10,
+                "empath": 10,
+                "psycho": 10,
+                "schizo": 100,
+                "narcissist": 10,
+                "autist": 10
+            }
+        },
+        {
+            "name": "Codependent",
+            "note": "Everyone's troubles are theirs. Their own can wait, and have been waiting for years.",
+            "atLeast": {
+                "normie": 0,
+                "empath": 95,
+                "psycho": 0,
+                "schizo": 0,
+                "narcissist": 0,
+                "autist": 0
+            },
+            "atMost": {
+                "normie": 100,
+                "empath": 100,
+                "psycho": 5,
+                "schizo": 100,
+                "narcissist": 5,
+                "autist": 100
+            }
+        },
+        {
+            "name": "Dark Triad",
+            "note": "Wants it, wants to be seen getting it, and has the spreadsheet to make it happen.",
+            "atLeast": {
+                "normie": 0,
+                "empath": 0,
+                "psycho": 75,
+                "schizo": 0,
+                "narcissist": 75,
+                "autist": 75
+            },
+            "atMost": {
+                "normie": 100,
+                "empath": 25,
+                "psycho": 100,
+                "schizo": 100,
+                "narcissist": 100,
+                "autist": 100
+            }
+        },
+        {
+            "name": "Stepford",
+            "note": "Perfectly pleasant. Nobody can say what's wrong, and something is.",
+            "atLeast": {
+                "normie": 85,
+                "empath": 0,
+                "psycho": 85,
+                "schizo": 0,
+                "narcissist": 0,
+                "autist": 0
+            },
+            "atMost": {
+                "normie": 100,
+                "empath": 100,
+                "psycho": 100,
+                "schizo": 100,
+                "narcissist": 100,
+                "autist": 100
+            }
+        },
+        {
+            "name": "Borderline",
+            "note": "All in on someone by lunch and done with them by dinner.",
+            "atLeast": {
+                "normie": 0,
+                "empath": 85,
+                "psycho": 85,
+                "schizo": 0,
+                "narcissist": 0,
+                "autist": 0
+            },
+            "atMost": {
+                "normie": 100,
+                "empath": 100,
+                "psycho": 100,
+                "schizo": 100,
+                "narcissist": 100,
+                "autist": 100
+            }
+        },
+        {
+            "name": "Histrionic",
+            "note": "Feels the whole room and needs the whole room to feel them back.",
+            "atLeast": {
+                "normie": 0,
+                "empath": 85,
+                "psycho": 0,
+                "schizo": 0,
+                "narcissist": 85,
+                "autist": 0
+            },
+            "atMost": {
+                "normie": 100,
+                "empath": 100,
+                "psycho": 100,
+                "schizo": 100,
+                "narcissist": 100,
+                "autist": 100
+            }
+        },
+        {
+            "name": "Messiah Complex",
+            "note": "Has seen how it all fits together and needs the street to hear it.",
+            "atLeast": {
+                "normie": 0,
+                "empath": 0,
+                "psycho": 0,
+                "schizo": 85,
+                "narcissist": 85,
+                "autist": 0
+            },
+            "atMost": {
+                "normie": 100,
+                "empath": 100,
+                "psycho": 100,
+                "schizo": 100,
+                "narcissist": 100,
+                "autist": 100
+            }
+        },
+        {
+            "name": "Galaxy Brain",
+            "note": "Has a theory of everything, with footnotes.",
+            "atLeast": {
+                "normie": 0,
+                "empath": 0,
+                "psycho": 0,
+                "schizo": 85,
+                "narcissist": 0,
+                "autist": 85
+            },
+            "atMost": {
+                "normie": 100,
+                "empath": 100,
+                "psycho": 100,
+                "schizo": 100,
+                "narcissist": 100,
+                "autist": 100
+            }
+        }
+    ],
+    "max": 100,
+    "tackFloor": 30,
+    "usual": 70,
+    "usualTack": 45
 }
