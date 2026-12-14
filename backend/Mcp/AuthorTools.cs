@@ -156,20 +156,30 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
         var now = DateTimeOffset.Now;
         return string.Join("\n\n", state.Forms.Select(f =>
         {
-            var head = $"\"{f.Name}\" (opened {MindRules.At(f.At, now)}), statuses {string.Join(" / ", f.Statuses)}";
+            var head = $"\"{f.Name}\" (opened {MindRules.At(f.At, now)}{(f.By is null ? "" : $" by {f.By}")}), statuses {string.Join(" / ", f.Statuses)}";
             var entries = f.Items.Select(i =>
             {
                 var due = i.Due is { } d ? $", due {MindRules.At(d, now)}" : string.Empty;
-                var changes = i.History.Select(c => c.What switch
+                var changes = i.History.Select(c => (c.What switch
                 {
                     DeskRules.Added => $"      {MindRules.At(c.At, now)} added as {c.To}",
                     DeskRules.StatusChanged => $"      {MindRules.At(c.At, now)} status {c.From} → {c.To}",
                     _ => $"      {MindRules.At(c.At, now)} text: {WorldStream.Clip(c.From ?? "", 60)} → {WorldStream.Clip(c.To ?? "", 60)}",
-                });
-                return string.Join("\n", new[] { $"  [{i.Status}] {i.Text}{due}" }.Concat(changes));
+                }) + (c.By is null ? "" : $", by {c.By}"));
+                return string.Join("\n", new[] { $"  [{i.Status}] {i.Text}{due} (id {i.Id})" }.Concat(changes));
             });
             return string.Join("\n", new[] { head }.Concat(entries));
         }));
+    });
+
+    [McpServerTool(Name = "open_desk_form"), Description("Admins: open a checklist on the shared desk, with its statuses in order (a new entry starts at the first). A Form by that name already there is left as it is.")]
+    public Task<string> OpenDeskFormAsync(ClaimsPrincipal user,
+        [Description("The Form's name.")] string formName,
+        [Description("Its statuses in order, 1 to 8, e.g. [\"not-done\", \"done\"].")] List<string> statuses) => DeskGuard(async () =>
+    {
+        RequireAdmin(user);
+        var form = await grains.GetGrain<IDeskGrain>(World).EnsureAsync(formName, statuses, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        return $"On the desk: \"{form.Name}\", statuses {string.Join(" / ", form.Statuses)}, {form.Items.Count} entr{(form.Items.Count == 1 ? "y" : "ies")}.";
     });
 
     [McpServerTool(Name = "add_desk_item"), Description("Admins: put a new entry on a checklist on the shared desk (Form name from read_desk). Status defaults to the Form's first; dueAt is a unix-ms timestamp for when it's for.")]

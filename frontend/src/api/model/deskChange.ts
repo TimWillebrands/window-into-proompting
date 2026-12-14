@@ -13,4 +13,6 @@ export interface DeskChange {
     from?: string | null;
     /** @nullable */
     to?: string | null;
+    /** @nullable */
+    by?: string | null;
 }

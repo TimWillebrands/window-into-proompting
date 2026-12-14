@@ -82,6 +82,55 @@ public partial class CduWorldTest : IClassFixture<CduWorldTest.Fixture>
     }
 
     [Fact]
+    public async Task Life_WritingOnTheSharedDesk_OpensAForm_ThenMarksIt_EachChangeWithTheirNameAndTime()
+    {
+        var (partyId, denise, _) = await _fx.CreateWorldAsync();
+        await HireAsync(partyId, denise);
+        var desk = _fx.GrainFactory.GetGrain<PartyTown.World.Desk.IDeskGrain>(partyId);
+        Scripted.Form = """{"form": "denise's kamidana water", "statuses": ["not-done", "done"], "entry": "change the water and salt", "status": "", "due": "13:45"}""";
+
+        var wrote = await LiveAsync(partyId, denise, "Write on the shared desk");
+
+        Assert.Equal(("shared-desk", "desk"), (wrote.App, wrote.Action));
+        Assert.Contains("opened \"denise's kamidana water\" (not-done / done)", wrote.Summary);
+        var form = Assert.Single((await desk.GetAsync()).Forms);
+        var item = Assert.Single(form.Items);
+        Assert.Equal(("Denise", "change the water and salt", "not-done", "Denise"), (form.By, item.Text, item.Status, item.History.Single().By));
+        Assert.Equal("13:45", DateTimeOffset.FromUnixTimeMilliseconds(item.Due!.Value).ToLocalTime().ToString("HH:mm"));
+
+        var seen = (await PerceiveAsync<PartyTown.World.Desk.SharedDeskApp>(partyId, denise))!;
+        Assert.Contains("\"denise's kamidana water\", opened by you (not-done / done)", seen.Block);
+        Assert.Contains("- [not-done] change the water and salt, for ", seen.Block);
+        var mark = Assert.Single(seen.Affordances, a => a.TargetId == item.Id);
+        Assert.Equal("Mark \"change the water and salt\" on \"denise's kamidana water\" done (it stands at not-done)", mark.Label);
+
+        var marked = await LiveAsync(partyId, denise, "Mark \"change the water");
+
+        Assert.Equal(("shared-desk", "desk"), (marked.App, marked.Action));
+        var history = (await desk.GetAsync()).Forms.Single().Items.Single().History;
+        Assert.Equal(2, history.Count);
+        Assert.Equal((PartyTown.World.Desk.DeskRules.StatusChanged, "not-done", "done", "Denise"), (history[1].What, history[1].From, history[1].To, history[1].By));
+    }
+
+    [Fact]
+    public async Task Life_WritingOnTheSharedDesk_AnEntryAlreadyThere_IsMovedNotWrittenTwice()
+    {
+        var (partyId, denise, pieter) = await _fx.CreateWorldAsync();
+        await HireAsync(partyId, denise);
+        var desk = _fx.GrainFactory.GetGrain<PartyTown.World.Desk.IDeskGrain>(partyId);
+        var form = await desk.EnsureAsync("mixer cable checklist", new List<string> { "open", "done", "blocked" }, 1, "Justin Ruysch");
+        await desk.AddAsync(form.Id, "unplug the main cable", null, null, 2, "Justin Ruysch");
+        Scripted.Form = """{"form": "Mixer cable checklist", "statuses": [], "entry": "Unplug the main cable", "status": "Blocked", "due": ""}""";
+
+        var wrote = await LiveAsync(partyId, denise, "Write on the shared desk");
+
+        Assert.Contains("marked \"unplug the main cable\" on \"mixer cable checklist\" blocked", wrote.Summary);
+        var item = (await desk.GetAsync()).Forms.Single().Items.Single();
+        Assert.Equal(("blocked", 2, "Denise"), (item.Status, item.History.Count, item.History[1].By));
+        Assert.Contains("open / done / blocked", Scripted.Writes.Last().User);
+    }
+
+    [Fact]
     public async Task Life_Asking_ReachesTheCduAsAQuestion()
     {
         var (partyId, denise, _) = await _fx.CreateWorldAsync();
@@ -288,13 +337,15 @@ public partial class CduWorldTest : IClassFixture<CduWorldTest.Fixture>
         Assert.True((await Grain(partyId).GetAsync()).News > 0);
     }
 
-    private async Task<AppPerception?> PerceiveAsync(Guid partyId, Guid who)
+    private Task<AppPerception?> PerceiveAsync(Guid partyId, Guid who) => PerceiveAsync<CduApp>(partyId, who);
+
+    private async Task<AppPerception?> PerceiveAsync<TApp>(Guid partyId, Guid who) where TApp : IWorldApp
     {
         var party = _fx.GrainFactory.GetGrain<IPartyGrain>(partyId);
         var cast = await party.GetCastAsync();
         var ctx = new LifeContext(partyId, cast.First(c => c.Id == who), cast, new List<ChatGroupInfo>(), new List<WorldActivity>(),
             new Noon().GetUtcNow(), new Dictionary<Guid, PartyTown.World.Self.AttentionLook>());
-        return await _fx.Service<IEnumerable<IWorldApp>>().OfType<CduApp>().Single().PerceiveAsync(ctx, CancellationToken.None);
+        return await _fx.Service<IEnumerable<IWorldApp>>().OfType<TApp>().Single().PerceiveAsync(ctx, CancellationToken.None);
     }
 
     [Fact]
@@ -473,6 +524,8 @@ public partial class CduWorldTest : IClassFixture<CduWorldTest.Fixture>
         public static readonly ConcurrentQueue<(string System, string User)> Days = new();
         public static volatile string Memory = "none";
         public static readonly ConcurrentQueue<(string System, string User)> Shifts = new();
+        public static volatile string Form = "{}";
+        public static readonly ConcurrentQueue<(string System, string User)> Writes = new();
 
         public Task<string?> CompleteAsync(JobComplexity preferred, string system, string user, CancellationToken ct, double? temperature = null)
             => Task.FromResult<string?>(null);
@@ -484,6 +537,11 @@ public partial class CduWorldTest : IClassFixture<CduWorldTest.Fixture>
             {
                 Shifts.Enqueue((system, user));
                 return Task.FromResult<JsonObject?>(new JsonObject { ["memory"] = Memory });
+            }
+            if (system.Contains("writing on the shared desk"))
+            {
+                Writes.Enqueue((system, user));
+                return Task.FromResult(JsonNode.Parse(Form) as JsonObject);
             }
             if (user.Contains("# What you've decided"))
                 return Task.FromResult<JsonObject?>(new JsonObject { [PartyTown.World.LifeChoice.Aside] = "scripted", ["intent"] = "get on with it" });
@@ -556,6 +614,7 @@ public partial class CduWorldTest : IClassFixture<CduWorldTest.Fixture>
                     services.AddSingleton<PlayerAuto>();
                     services.AddSingleton<WorldMove>();
                     services.AddSingleton<IWorldApp, CduApp>();
+                    services.AddSingleton<IWorldApp, PartyTown.World.Desk.SharedDeskApp>();
                     services.AddSingleton<IWorldApp, DeskApp>();
                     services.AddSingleton<IWorldApp, WorkApp>();
                 });

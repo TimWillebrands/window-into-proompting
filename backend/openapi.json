@@ -11105,6 +11105,12 @@
               "null",
               "string"
             ]
+          },
+          "by": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11137,6 +11143,12 @@
               "string"
             ],
             "format": "int64"
+          },
+          "by": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

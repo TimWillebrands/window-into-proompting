@@ -13,4 +13,6 @@ export interface DeskForm {
     items?: DeskItem[];
     /** @pattern ^-?(?:0|[1-9]\d*)$ */
     at?: number | string;
+    /** @nullable */
+    by?: string | null;
 }

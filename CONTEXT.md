@@ -700,6 +700,10 @@ _Avoid_: branch, queue, backlog.
 How the **Trunk** meets `master`: in at shift start (rebase), out at shift end (push as the one **Agora** PR).
 _Avoid_: sync, deploy, release.
 
+**Shared desk**:
+The lists the CDU Company's staff keep on their desk, one per World. Each list is a **desk Form**: a name, its own statuses in order, and entries that each stand at one of them. Every change to an entry stays on it, with its time and who made it, so nothing reads as done without that. A **Cytheurgist** on shift can open one, put an entry on it or mark one; admins read and write it through MCP. See [ADR 0077](docs/adr/0077-the-shared-desk.md).
+_Avoid_: todo list, backlog, a **Form** (that's code; a desk Form is only the staff's word for a list).
+
 **Drowned idea**:
 Work the One turned down, kept as a tag so the CDU can remember it.
 _Avoid_: rejected branch, dead PR.

@@ -34,7 +34,7 @@ public static partial class CduScreen
         ("places", "the Places: walking about, talking face to face"), ("board", "the Board"), ("messenger", "Messenger: DMs and group chats"),
         ("together", "being close: hugs, holding hands"), ("calendar", "the calendar of gatherings"),
         ("diary", "diaries"), ("wardrobe", "the wardrobe and the shop"), ("work", "shifts"), ("desk", "company desks"),
-        ("practice", "practices: doctors, studios"), ("relations", "relations"), ("cdu", "the CDU"),
+        ("practice", "practices: doctors, studios"), ("relations", "relations"), ("cdu", "the CDU"), ("shared-desk", "the shared desk's Forms"),
     };
     private const int MessageMax = 2000;
     private const int OwnReplyShown = 1500;
