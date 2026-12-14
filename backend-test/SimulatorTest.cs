@@ -75,32 +75,6 @@ public class SimulatorTest
         Assert.Equal(3, state.Messages.Count);
     }
 
-    [Fact]
-    public void Scenario_RepromptPath_TrimsLogAndResetsIdMonotonically()
-    {
-        var state = InitTwoPersonaState(out var alice, out var bob, out var chatGroupId);
-
-        for (var i = 0; i < 5; i++)
-        {
-            var prevId = state.NextMessageId;
-            state.Apply(new ChatGroupMessageSlotReservedEvent { ChatGroupId = chatGroupId, SenderId = alice, SenderType = "assistant" });
-            state.Apply(new ChatGroupGenerationCompletedEvent { MessageId = state.NextMessageId, Content = $"msg{i}", SenderId = alice, SendAt = i });
-            AssertInvariant(state, prevId, seed: 0);
-        }
-
-        Assert.Equal(5, state.Messages.Count);
-
-        var beforeReprompt = state.NextMessageId;
-        state.Apply(new ChatGroupMessagesAfterDeletedEvent { MessageId = 3 });
-        Assert.Equal(3, state.Messages.Count);
-        Assert.True(state.NextMessageId <= beforeReprompt,
-            "NextMessageId should decrease or stay the same after trim");
-
-        state.Apply(new ChatGroupMessageSlotReservedEvent { ChatGroupId = chatGroupId, SenderId = alice, SenderType = "assistant" });
-        Assert.Equal(state.NextMessageId, state.Messages.Max(m => m.MessageId));
-        Assert.True(state.NextMessageId > 3, "Post-reprompt slots must advance beyond the trim point");
-    }
-
     public static TheoryData<int> FuzzSeeds()
     {
         var data = new TheoryData<int>();

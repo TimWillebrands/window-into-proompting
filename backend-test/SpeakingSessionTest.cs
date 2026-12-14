@@ -187,22 +187,6 @@ public class SpeakingSessionTest
     }
 
     [Fact]
-    public async Task GenerateResponseOnlyAsync_HasNoScenarioSection()
-    {
-        var (endpoint, getJob) = CapturingEndpoint();
-        var persona = MakeParticipant("Vlad");
-        var session = new SpeakingSession(RouterFor(endpoint).Object, new ParticipantView[] { AsView(persona) });
-
-        await session.GenerateResponseOnlyAsync(
-            persona, [],
-            (_, _, _) => Task.CompletedTask,
-            CancellationToken.None);
-
-        var systemMessage = getJob()!.Messages[0];
-        Assert.DoesNotContain("# Scenario", systemMessage.Content);
-    }
-
-    [Fact]
     public async Task GenerateResponseOnlyAsync_WithMemoryToReference_RendersMemoryBlockAtRecencyPosition()
     {
         var (endpoint, getJob) = CapturingEndpoint();

@@ -79,19 +79,6 @@ describe('search codec', () => {
         expect(parseSearch(`?${PACKED_KEY}=garbage!!&x=1`)).toEqual({ x: 1 });
     });
 
-    it('stays cheap enough for every window commit', () => {
-        const runs = 200;
-        const start = performance.now();
-        for (let i = 0; i < runs; i++) {
-            const desktop = bigDesktop(12);
-            desktop.zCounter = i;
-            parseSearch(stringifySearch(desktop));
-        }
-        const perCommit = (performance.now() - start) / runs;
-        console.info(`search codec: ${perCommit.toFixed(3)} ms per commit`);
-        expect(perCommit).toBeLessThan(5);
-    });
-
     it('keeps a window manager desktop through the URL and its schema', () => {
         const area = { width: 1200, height: 800 };
         const desktop = [

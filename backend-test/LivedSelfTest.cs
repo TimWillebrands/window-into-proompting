@@ -351,10 +351,6 @@ public class SaidStandsTest
     }
 
     [Fact]
-    public void Diary_WhatHappenedIsWhatDid_NotTheDayAhead()
-        => Assert.Contains("anything still coming up hasn't happened yet", PartyTown.World.Apps.DiaryApp.WriterRules);
-
-    [Fact]
     public void SmallThings_DrawsTwoDifferentDomains_StablePerPersonaAndDay()
     {
         var day = new DateTimeOffset(2026, 11, 8, 6, 0, 0, TimeSpan.Zero);

@@ -5,22 +5,6 @@ namespace BackendTest;
 public class InFlightStoreTest
 {
     [Fact]
-    public void Register_AddsInFlightGeneration_SnapshotReturnsIt()
-    {
-        var store = new InFlightStore();
-        var chatGroupId = Guid.NewGuid();
-        var messageId = 42;
-        using var cts = new CancellationTokenSource();
-
-        var gen = store.Register(chatGroupId, messageId, cts);
-
-        var snapshot = store.SnapshotForChatGroup(chatGroupId);
-        var entry = Assert.Single(snapshot);
-        Assert.Equal(messageId, entry.messageId);
-        Assert.Same(gen, entry.gen);
-    }
-
-    [Fact]
     public void Register_MultipleChatGroups_OnlyReturnsRequested()
     {
         var store = new InFlightStore();
@@ -31,7 +15,7 @@ public class InFlightStoreTest
         using var cts3 = new CancellationTokenSource();
 
         store.Register(groupA, 1, cts1);
-        store.Register(groupB, 2, cts2);
+        var genB = store.Register(groupB, 2, cts2);
         store.Register(groupA, 3, cts3);
 
         var snapshotA = store.SnapshotForChatGroup(groupA);
@@ -42,6 +26,7 @@ public class InFlightStoreTest
         var snapshotB = store.SnapshotForChatGroup(groupB);
         var entryB = Assert.Single(snapshotB);
         Assert.Equal(2, entryB.messageId);
+        Assert.Same(genB, entryB.gen);
     }
 
     [Fact]
@@ -53,45 +38,13 @@ public class InFlightStoreTest
         var cts = new CancellationTokenSource();
 
         store.Register(chatGroupId, messageId, cts);
+        store.Remove(chatGroupId, messageId + 1);
+        Assert.Equal(messageId, Assert.Single(store.SnapshotForChatGroup(chatGroupId)).messageId);
+
         store.Remove(chatGroupId, messageId);
 
         Assert.Empty(store.SnapshotForChatGroup(chatGroupId));
         Assert.Throws<ObjectDisposedException>(() => cts.Token.Register(() => { }));
-    }
-
-    [Fact]
-    public void Remove_UnknownKey_DoesNotThrow()
-    {
-        var store = new InFlightStore();
-
-        store.Remove(Guid.NewGuid(), 999);
-    }
-
-    [Fact]
-    public void SetRepairHint_ConsumeRepairHint_ReturnsAndClears()
-    {
-        var store = new InFlightStore();
-        var chatGroupId = Guid.NewGuid();
-        var hint = new RepairHint(42, "Alice", "hello");
-
-        store.SetRepairHint(chatGroupId, hint);
-        var consumed = store.ConsumeRepairHint(chatGroupId);
-
-        Assert.True(consumed.HasValue);
-        Assert.Equal(42, consumed.Value.MissedMessageId);
-        Assert.Equal("Alice", consumed.Value.MissedSenderName);
-
-        Assert.Null(store.ConsumeRepairHint(chatGroupId));
-    }
-
-    [Fact]
-    public void ConsumeRepairHint_NoHint_ReturnsNull()
-    {
-        var store = new InFlightStore();
-
-        var result = store.ConsumeRepairHint(Guid.NewGuid());
-
-        Assert.Null(result);
     }
 
     [Fact]
@@ -101,6 +54,9 @@ public class InFlightStoreTest
         using var cts1 = new CancellationTokenSource();
         using var cts2 = new CancellationTokenSource();
 
+        var disposed = new CancellationTokenSource();
+        store.Register(Guid.NewGuid(), 3, disposed);
+        disposed.Dispose();
         store.Register(Guid.NewGuid(), 1, cts1);
         store.Register(Guid.NewGuid(), 2, cts2);
 
@@ -108,17 +64,6 @@ public class InFlightStoreTest
 
         Assert.True(cts1.IsCancellationRequested);
         Assert.True(cts2.IsCancellationRequested);
-    }
-
-    [Fact]
-    public void CancelAllAsync_AlreadyDisposedCts_DoesNotThrow()
-    {
-        var store = new InFlightStore();
-        var cts = new CancellationTokenSource();
-        store.Register(Guid.NewGuid(), 1, cts);
-        cts.Dispose();
-
-        store.CancelAllAsync();
     }
 
     [Fact]
@@ -139,10 +84,12 @@ public class InFlightStoreTest
         var time = new PlacesTest.ManualTime();
         var store = new InFlightStore(time);
         var room = Guid.NewGuid();
-        store.SetRepairHint(room, new RepairHint(7, "Mira", "wait"));
+        var hint = new RepairHint(7, "Mira", "wait");
+        store.SetRepairHint(room, hint);
+        Assert.Null(store.ConsumeRepairHint(Guid.NewGuid()));
         time.Advance(InFlightStore.RepairHintLasts - TimeSpan.FromSeconds(1));
 
-        Assert.Equal(7, store.ConsumeRepairHint(room)!.Value.MissedMessageId);
+        Assert.Equal(hint, store.ConsumeRepairHint(room));
         Assert.Null(store.ConsumeRepairHint(room));
     }
 }

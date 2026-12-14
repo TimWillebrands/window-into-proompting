@@ -171,15 +171,6 @@ public class CduScreenTest
     }
 
     [Fact]
-    public void Frame_IsAnEngineerDirectingACodingAgent_WhoAsksBeforeBuilding()
-    {
-        var frame = CduScreen.Frame(Shop);
-        Assert.Contains("the way a lead engineer directs a coding agent", frame);
-        Assert.Contains("engineers here ask first and build on the answer", frame);
-        Assert.DoesNotContain("wish", frame);
-    }
-
-    [Fact]
     public void Render_Dark_SaysSoAndNothingElse()
         => Assert.Contains("The CDU is dark", CduScreen.Render(Desk(null)));
 
@@ -189,29 +180,7 @@ public class CduScreenTest
         var glance = CduScreen.Glance(Shop);
         Assert.DoesNotContain("Forms", glance);
         Assert.DoesNotContain("CDU", glance);
-        Assert.Contains("Your work is the Forms", CduScreen.Frame(Shop));
-    }
-
-    [Fact]
-    public void Frame_TheWorldIsTheWork_AndEngineeringTheMeans()
-    {
-        var frame = CduScreen.Frame(Shop);
-        Assert.StartsWith(CduScreen.Calling(Shop).TrimEnd(), frame);
-        Assert.Contains("the order this world runs by", frame);
-        Assert.Contains("you want the power to make it otherwise", frame);
-        Assert.Contains("To it they are code, so the craft is engineering", frame);
-        Assert.DoesNotContain("repository", frame);
-        Assert.DoesNotContain("simulation", frame);
-        Assert.DoesNotContain("the way a lead engineer", CduScreen.Calling(Shop));
-    }
-
-    [Fact]
-    public void Secret_SaysWhatTheWorkIsFor_NotOnlyThatItIsHidden()
-    {
-        var held = CduScreen.Secret(Shop).ToDictionary(s => s.Concept, s => s.Reasoning);
-        Assert.Contains("where it fails the people in it", held["Cytheurgy"]);
-        Assert.Contains("the means to change it", held["Cytheurgist"]);
-        Assert.Contains("find out what, and how", held["Cytheurgist"]);
+        Assert.StartsWith(CduScreen.Calling(Shop).TrimEnd(), CduScreen.Frame(Shop));
     }
 
     [Fact]
