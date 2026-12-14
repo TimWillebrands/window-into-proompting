@@ -148,8 +148,9 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
     });
 
     [McpServerTool(Name = "read_desk", ReadOnly = true), Description("Admins: the checklists on the shared desk, exactly as stored: each Form with its entries, what each one stands at, when it's due, and every change it has had with its timestamp. Nothing is marked done without that history.")]
-    public Task<string> ReadDeskAsync() => DeskGuard(async () =>
+    public Task<string> ReadDeskAsync(ClaimsPrincipal user) => DeskGuard(async () =>
     {
+        RequireAdmin(user);
         var state = await grains.GetGrain<IDeskGrain>(World).GetAsync();
         if (state.Forms.Count == 0) return "Nothing on the desk: no checklist has been written to it.";
         var now = DateTimeOffset.Now;
@@ -202,11 +203,11 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
         return $"[{item.Status}] {item.Text} — {changes} change{(changes == 1 ? "" : "s")} on record, newest {MindRules.At(item.History.Last().At, DateTimeOffset.Now)}.";
     });
 
-    private static async Task<T> DeskGuard<T>(Func<Task<T>> run)
+    private Task<T> DeskGuard<T>(Func<Task<T>> run) => Guard(async () =>
     {
         try { return await run(); }
         catch (ArgumentException e) { throw new McpException(e.Message); }
-    }
+    });
 
     public static string MindText(MindRead mind, DateTimeOffset now)
     {

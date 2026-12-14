@@ -29,6 +29,23 @@ public partial class WorldLifeTest
     }
 
     [Fact]
+    public async Task TheDeskTools_WorkOnThisWorldsDesk_AndOnlyForAdmins()
+    {
+        var (partyId, _, _, _) = await PlayerWorldAsync();
+        var tools = AuthorToolsFor(partyId);
+        await _fx.GrainFactory.GetGrain<PartyTown.World.Desk.IDeskGrain>(partyId)
+            .EnsureAsync("kamidana water", new List<string> { "not-done", "done" }, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+
+        await Assert.ThrowsAsync<McpException>(() => tools.ReadDeskAsync(Agent()));
+        await Assert.ThrowsAsync<McpException>(() => tools.AddDeskItemAsync(Agent(), "kamidana water", "water and salt"));
+        var added = await tools.AddDeskItemAsync(Agent(admin: true), "kamidana water", "water and salt");
+
+        Assert.Contains("[not-done] water and salt", added);
+        Assert.Contains("water and salt", await tools.ReadDeskAsync(Agent(admin: true)));
+        Assert.Empty((await _fx.GrainFactory.GetGrain<PartyTown.World.Desk.IDeskGrain>(Guid.Empty).GetAsync()).Forms);
+    }
+
+    [Fact]
     public async Task AnAdminsAgent_RenamesSomeone_HereAndInTheLibrary()
     {
         var (partyId, _, denise, _) = await PlayerWorldAsync();

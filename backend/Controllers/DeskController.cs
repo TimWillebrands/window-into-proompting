@@ -16,6 +16,7 @@ public sealed class DeskController(IGrainFactory grains) : ControllerBase
         => Ok(await grains.GetGrain<IDeskGrain>(partyId).GetAsync());
 
     [Authorize(Policy = ClerkAuth.AdminPolicy)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [HttpPost("worlds/{partyId:guid}/desk/forms")]
     public async Task<ActionResult<DeskForm>> Ensure(Guid partyId, [FromBody] DeskFormRequest request)
     {
@@ -27,6 +28,7 @@ public sealed class DeskController(IGrainFactory grains) : ControllerBase
     }
 
     [Authorize(Policy = ClerkAuth.AdminPolicy)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [HttpPost("worlds/{partyId:guid}/desk/forms/{formId:guid}/items")]
     public async Task<ActionResult<DeskItem>> Add(Guid partyId, Guid formId, [FromBody] DeskItemRequest request)
     {
@@ -38,6 +40,7 @@ public sealed class DeskController(IGrainFactory grains) : ControllerBase
     }
 
     [Authorize(Policy = ClerkAuth.AdminPolicy)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [HttpPost("worlds/{partyId:guid}/desk/forms/{formId:guid}/items/{itemId:guid}/status")]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<DeskItem>> SetStatus(Guid partyId, Guid formId, Guid itemId, [FromBody] DeskStatusRequest request)
@@ -51,6 +54,7 @@ public sealed class DeskController(IGrainFactory grains) : ControllerBase
     }
 
     [Authorize(Policy = ClerkAuth.AdminPolicy)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [HttpPost("worlds/{partyId:guid}/desk/forms/{formId:guid}/items/{itemId:guid}/text")]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<DeskItem>> SetText(Guid partyId, Guid formId, Guid itemId, [FromBody] DeskTextRequest request)

@@ -52,6 +52,11 @@ import type {
     DesireRequest,
     DesireStatusRequest,
     DesireSummary,
+    DeskFormRequest,
+    DeskItemRequest,
+    DeskState,
+    DeskStatusRequest,
+    DeskTextRequest,
     DiaryEntry,
     DirectChatSummary,
     DismissNotificationsRequest,
@@ -3174,6 +3179,976 @@ export const usePostWorldsPartyIdDesiresParticipantIdDesireIdPromote = <
 > => {
     return useMutation(
         getPostWorldsPartyIdDesiresParticipantIdDesireIdPromoteMutationOptions(
+            options,
+        ),
+        queryClient,
+    );
+};
+
+export type getWorldsPartyIdDeskResponse200TextPlain = {
+    data: DeskState;
+    status: 200;
+};
+
+export type getWorldsPartyIdDeskResponse200ApplicationJson = {
+    data: DeskState;
+    status: 200;
+};
+
+export type getWorldsPartyIdDeskResponse200TextJson = {
+    data: DeskState;
+    status: 200;
+};
+
+export type getWorldsPartyIdDeskResponseSuccess = (
+    | getWorldsPartyIdDeskResponse200TextPlain
+    | getWorldsPartyIdDeskResponse200ApplicationJson
+    | getWorldsPartyIdDeskResponse200TextJson
+) & {
+    headers: Headers;
+};
+
+export type getWorldsPartyIdDeskResponse = getWorldsPartyIdDeskResponseSuccess;
+
+export const getGetWorldsPartyIdDeskUrl = (partyId: string) => {
+    return `/api/worlds/${partyId}/desk`;
+};
+
+export const getWorldsPartyIdDesk = async (
+    partyId: string,
+    options?: RequestInit,
+): Promise<getWorldsPartyIdDeskResponse> => {
+    return customFetch<getWorldsPartyIdDeskResponse>(
+        getGetWorldsPartyIdDeskUrl(partyId),
+        {
+            ...options,
+            method: 'GET',
+        },
+    );
+};
+
+export const getGetWorldsPartyIdDeskQueryKey = (partyId: string) => {
+    return [`/api/worlds/${partyId}/desk`] as const;
+};
+
+export const getGetWorldsPartyIdDeskQueryOptions = <
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+        queryOptions?.queryKey ?? getGetWorldsPartyIdDeskQueryKey(partyId);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getWorldsPartyIdDesk>>
+    > = ({ signal }) =>
+        getWorldsPartyIdDesk(partyId, { signal, ...requestOptions });
+
+    return {
+        queryKey,
+        queryFn,
+        enabled: !!partyId,
+        ...queryOptions,
+    } as UseQueryOptions<
+        Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetWorldsPartyIdDeskQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getWorldsPartyIdDesk>>
+>;
+export type GetWorldsPartyIdDeskQueryError = unknown;
+
+export function useGetWorldsPartyIdDesk<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options: {
+        query: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                DefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+                    TError,
+                    Awaited<ReturnType<typeof getWorldsPartyIdDesk>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdDesk<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                UndefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+                    TError,
+                    Awaited<ReturnType<typeof getWorldsPartyIdDesk>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdDesk<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetWorldsPartyIdDesk<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetWorldsPartyIdDeskQueryOptions(partyId, options);
+
+    const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+        TData,
+        TError
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetWorldsPartyIdDeskSuspenseQueryOptions = <
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+        queryOptions?.queryKey ?? getGetWorldsPartyIdDeskQueryKey(partyId);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getWorldsPartyIdDesk>>
+    > = ({ signal }) =>
+        getWorldsPartyIdDesk(partyId, { signal, ...requestOptions });
+
+    return { queryKey, queryFn, ...queryOptions } as UseSuspenseQueryOptions<
+        Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetWorldsPartyIdDeskSuspenseQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getWorldsPartyIdDesk>>
+>;
+export type GetWorldsPartyIdDeskSuspenseQueryError = unknown;
+
+export function useGetWorldsPartyIdDeskSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options: {
+        query: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdDeskSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdDeskSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetWorldsPartyIdDeskSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetWorldsPartyIdDeskSuspenseQueryOptions(
+        partyId,
+        options,
+    );
+
+    const query = useSuspenseQuery(
+        queryOptions,
+        queryClient,
+    ) as UseSuspenseQueryResult<TData, TError> & {
+        queryKey: DataTag<QueryKey, TData, TError>;
+    };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export type postWorldsPartyIdDeskFormsResponse400TextPlain = {
+    data: ProblemDetails;
+    status: 400;
+};
+
+export type postWorldsPartyIdDeskFormsResponse400ApplicationJson = {
+    data: ProblemDetails;
+    status: 400;
+};
+
+export type postWorldsPartyIdDeskFormsResponse400TextJson = {
+    data: ProblemDetails;
+    status: 400;
+};
+export type postWorldsPartyIdDeskFormsResponseError = (
+    | postWorldsPartyIdDeskFormsResponse400TextPlain
+    | postWorldsPartyIdDeskFormsResponse400ApplicationJson
+    | postWorldsPartyIdDeskFormsResponse400TextJson
+) & {
+    headers: Headers;
+};
+
+export type postWorldsPartyIdDeskFormsResponse =
+    postWorldsPartyIdDeskFormsResponseError;
+
+export const getPostWorldsPartyIdDeskFormsUrl = (partyId: string) => {
+    return `/api/worlds/${partyId}/desk/forms`;
+};
+
+export const postWorldsPartyIdDeskForms = async (
+    partyId: string,
+    deskFormRequest: DeskFormRequest,
+    options?: RequestInit,
+): Promise<postWorldsPartyIdDeskFormsResponse> => {
+    return customFetch<postWorldsPartyIdDeskFormsResponse>(
+        getPostWorldsPartyIdDeskFormsUrl(partyId),
+        {
+            ...options,
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+            },
+            body: JSON.stringify(deskFormRequest),
+        },
+    );
+};
+
+export const getPostWorldsPartyIdDeskFormsMutationOptions = <
+    TError = ProblemDetails,
+    TContext = unknown,
+>(options?: {
+    mutation?: UseMutationOptions<
+        Awaited<ReturnType<typeof postWorldsPartyIdDeskForms>>,
+        TError,
+        { partyId: string; data: DeskFormRequest },
+        TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+    Awaited<ReturnType<typeof postWorldsPartyIdDeskForms>>,
+    TError,
+    { partyId: string; data: DeskFormRequest },
+    TContext
+> => {
+    const mutationKey = ['postWorldsPartyIdDeskForms'];
+    const { mutation: mutationOptions, request: requestOptions } = options
+        ? options.mutation &&
+          'mutationKey' in options.mutation &&
+          options.mutation.mutationKey
+            ? options
+            : { ...options, mutation: { ...options.mutation, mutationKey } }
+        : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+        Awaited<ReturnType<typeof postWorldsPartyIdDeskForms>>,
+        { partyId: string; data: DeskFormRequest }
+    > = (props) => {
+        const { partyId, data } = props ?? {};
+
+        return postWorldsPartyIdDeskForms(partyId, data, requestOptions);
+    };
+
+    return { mutationFn, ...mutationOptions };
+};
+
+export type PostWorldsPartyIdDeskFormsMutationResult = NonNullable<
+    Awaited<ReturnType<typeof postWorldsPartyIdDeskForms>>
+>;
+export type PostWorldsPartyIdDeskFormsMutationBody = DeskFormRequest;
+export type PostWorldsPartyIdDeskFormsMutationError = ProblemDetails;
+
+export const usePostWorldsPartyIdDeskForms = <
+    TError = ProblemDetails,
+    TContext = unknown,
+>(
+    options?: {
+        mutation?: UseMutationOptions<
+            Awaited<ReturnType<typeof postWorldsPartyIdDeskForms>>,
+            TError,
+            { partyId: string; data: DeskFormRequest },
+            TContext
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseMutationResult<
+    Awaited<ReturnType<typeof postWorldsPartyIdDeskForms>>,
+    TError,
+    { partyId: string; data: DeskFormRequest },
+    TContext
+> => {
+    return useMutation(
+        getPostWorldsPartyIdDeskFormsMutationOptions(options),
+        queryClient,
+    );
+};
+
+export type postWorldsPartyIdDeskFormsFormIdItemsResponse400TextPlain = {
+    data: ProblemDetails;
+    status: 400;
+};
+
+export type postWorldsPartyIdDeskFormsFormIdItemsResponse400ApplicationJson = {
+    data: ProblemDetails;
+    status: 400;
+};
+
+export type postWorldsPartyIdDeskFormsFormIdItemsResponse400TextJson = {
+    data: ProblemDetails;
+    status: 400;
+};
+export type postWorldsPartyIdDeskFormsFormIdItemsResponseError = (
+    | postWorldsPartyIdDeskFormsFormIdItemsResponse400TextPlain
+    | postWorldsPartyIdDeskFormsFormIdItemsResponse400ApplicationJson
+    | postWorldsPartyIdDeskFormsFormIdItemsResponse400TextJson
+) & {
+    headers: Headers;
+};
+
+export type postWorldsPartyIdDeskFormsFormIdItemsResponse =
+    postWorldsPartyIdDeskFormsFormIdItemsResponseError;
+
+export const getPostWorldsPartyIdDeskFormsFormIdItemsUrl = (
+    partyId: string,
+    formId: string,
+) => {
+    return `/api/worlds/${partyId}/desk/forms/${formId}/items`;
+};
+
+export const postWorldsPartyIdDeskFormsFormIdItems = async (
+    partyId: string,
+    formId: string,
+    deskItemRequest: DeskItemRequest,
+    options?: RequestInit,
+): Promise<postWorldsPartyIdDeskFormsFormIdItemsResponse> => {
+    return customFetch<postWorldsPartyIdDeskFormsFormIdItemsResponse>(
+        getPostWorldsPartyIdDeskFormsFormIdItemsUrl(partyId, formId),
+        {
+            ...options,
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+            },
+            body: JSON.stringify(deskItemRequest),
+        },
+    );
+};
+
+export const getPostWorldsPartyIdDeskFormsFormIdItemsMutationOptions = <
+    TError = ProblemDetails,
+    TContext = unknown,
+>(options?: {
+    mutation?: UseMutationOptions<
+        Awaited<ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItems>>,
+        TError,
+        { partyId: string; formId: string; data: DeskItemRequest },
+        TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+    Awaited<ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItems>>,
+    TError,
+    { partyId: string; formId: string; data: DeskItemRequest },
+    TContext
+> => {
+    const mutationKey = ['postWorldsPartyIdDeskFormsFormIdItems'];
+    const { mutation: mutationOptions, request: requestOptions } = options
+        ? options.mutation &&
+          'mutationKey' in options.mutation &&
+          options.mutation.mutationKey
+            ? options
+            : { ...options, mutation: { ...options.mutation, mutationKey } }
+        : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+        Awaited<ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItems>>,
+        { partyId: string; formId: string; data: DeskItemRequest }
+    > = (props) => {
+        const { partyId, formId, data } = props ?? {};
+
+        return postWorldsPartyIdDeskFormsFormIdItems(
+            partyId,
+            formId,
+            data,
+            requestOptions,
+        );
+    };
+
+    return { mutationFn, ...mutationOptions };
+};
+
+export type PostWorldsPartyIdDeskFormsFormIdItemsMutationResult = NonNullable<
+    Awaited<ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItems>>
+>;
+export type PostWorldsPartyIdDeskFormsFormIdItemsMutationBody = DeskItemRequest;
+export type PostWorldsPartyIdDeskFormsFormIdItemsMutationError = ProblemDetails;
+
+export const usePostWorldsPartyIdDeskFormsFormIdItems = <
+    TError = ProblemDetails,
+    TContext = unknown,
+>(
+    options?: {
+        mutation?: UseMutationOptions<
+            Awaited<ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItems>>,
+            TError,
+            { partyId: string; formId: string; data: DeskItemRequest },
+            TContext
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseMutationResult<
+    Awaited<ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItems>>,
+    TError,
+    { partyId: string; formId: string; data: DeskItemRequest },
+    TContext
+> => {
+    return useMutation(
+        getPostWorldsPartyIdDeskFormsFormIdItemsMutationOptions(options),
+        queryClient,
+    );
+};
+
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse400TextPlain =
+    {
+        data: ProblemDetails;
+        status: 400;
+    };
+
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse400ApplicationJson =
+    {
+        data: ProblemDetails;
+        status: 400;
+    };
+
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse400TextJson =
+    {
+        data: ProblemDetails;
+        status: 400;
+    };
+
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse404TextPlain =
+    {
+        data: ProblemDetails;
+        status: 404;
+    };
+
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse404ApplicationJson =
+    {
+        data: ProblemDetails;
+        status: 404;
+    };
+
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse404TextJson =
+    {
+        data: ProblemDetails;
+        status: 404;
+    };
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponseError = (
+    | postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse400TextPlain
+    | postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse400ApplicationJson
+    | postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse400TextJson
+    | postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse404TextPlain
+    | postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse404ApplicationJson
+    | postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse404TextJson
+) & {
+    headers: Headers;
+};
+
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse =
+    postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponseError;
+
+export const getPostWorldsPartyIdDeskFormsFormIdItemsItemIdStatusUrl = (
+    partyId: string,
+    formId: string,
+    itemId: string,
+) => {
+    return `/api/worlds/${partyId}/desk/forms/${formId}/items/${itemId}/status`;
+};
+
+export const postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus = async (
+    partyId: string,
+    formId: string,
+    itemId: string,
+    deskStatusRequest: DeskStatusRequest,
+    options?: RequestInit,
+): Promise<postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse> => {
+    return customFetch<postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse>(
+        getPostWorldsPartyIdDeskFormsFormIdItemsItemIdStatusUrl(
+            partyId,
+            formId,
+            itemId,
+        ),
+        {
+            ...options,
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+            },
+            body: JSON.stringify(deskStatusRequest),
+        },
+    );
+};
+
+export const getPostWorldsPartyIdDeskFormsFormIdItemsItemIdStatusMutationOptions =
+    <TError = ProblemDetails, TContext = unknown>(options?: {
+        mutation?: UseMutationOptions<
+            Awaited<
+                ReturnType<
+                    typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus
+                >
+            >,
+            TError,
+            {
+                partyId: string;
+                formId: string;
+                itemId: string;
+                data: DeskStatusRequest;
+            },
+            TContext
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    }): UseMutationOptions<
+        Awaited<
+            ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus>
+        >,
+        TError,
+        {
+            partyId: string;
+            formId: string;
+            itemId: string;
+            data: DeskStatusRequest;
+        },
+        TContext
+    > => {
+        const mutationKey = [
+            'postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus',
+        ];
+        const { mutation: mutationOptions, request: requestOptions } = options
+            ? options.mutation &&
+              'mutationKey' in options.mutation &&
+              options.mutation.mutationKey
+                ? options
+                : { ...options, mutation: { ...options.mutation, mutationKey } }
+            : { mutation: { mutationKey }, request: undefined };
+
+        const mutationFn: MutationFunction<
+            Awaited<
+                ReturnType<
+                    typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus
+                >
+            >,
+            {
+                partyId: string;
+                formId: string;
+                itemId: string;
+                data: DeskStatusRequest;
+            }
+        > = (props) => {
+            const { partyId, formId, itemId, data } = props ?? {};
+
+            return postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus(
+                partyId,
+                formId,
+                itemId,
+                data,
+                requestOptions,
+            );
+        };
+
+        return { mutationFn, ...mutationOptions };
+    };
+
+export type PostWorldsPartyIdDeskFormsFormIdItemsItemIdStatusMutationResult =
+    NonNullable<
+        Awaited<
+            ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus>
+        >
+    >;
+export type PostWorldsPartyIdDeskFormsFormIdItemsItemIdStatusMutationBody =
+    DeskStatusRequest;
+export type PostWorldsPartyIdDeskFormsFormIdItemsItemIdStatusMutationError =
+    ProblemDetails;
+
+export const usePostWorldsPartyIdDeskFormsFormIdItemsItemIdStatus = <
+    TError = ProblemDetails,
+    TContext = unknown,
+>(
+    options?: {
+        mutation?: UseMutationOptions<
+            Awaited<
+                ReturnType<
+                    typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus
+                >
+            >,
+            TError,
+            {
+                partyId: string;
+                formId: string;
+                itemId: string;
+                data: DeskStatusRequest;
+            },
+            TContext
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseMutationResult<
+    Awaited<
+        ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus>
+    >,
+    TError,
+    {
+        partyId: string;
+        formId: string;
+        itemId: string;
+        data: DeskStatusRequest;
+    },
+    TContext
+> => {
+    return useMutation(
+        getPostWorldsPartyIdDeskFormsFormIdItemsItemIdStatusMutationOptions(
+            options,
+        ),
+        queryClient,
+    );
+};
+
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse400TextPlain =
+    {
+        data: ProblemDetails;
+        status: 400;
+    };
+
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse400ApplicationJson =
+    {
+        data: ProblemDetails;
+        status: 400;
+    };
+
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse400TextJson =
+    {
+        data: ProblemDetails;
+        status: 400;
+    };
+
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse404TextPlain =
+    {
+        data: ProblemDetails;
+        status: 404;
+    };
+
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse404ApplicationJson =
+    {
+        data: ProblemDetails;
+        status: 404;
+    };
+
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse404TextJson =
+    {
+        data: ProblemDetails;
+        status: 404;
+    };
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponseError = (
+    | postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse400TextPlain
+    | postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse400ApplicationJson
+    | postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse400TextJson
+    | postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse404TextPlain
+    | postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse404ApplicationJson
+    | postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse404TextJson
+) & {
+    headers: Headers;
+};
+
+export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse =
+    postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponseError;
+
+export const getPostWorldsPartyIdDeskFormsFormIdItemsItemIdTextUrl = (
+    partyId: string,
+    formId: string,
+    itemId: string,
+) => {
+    return `/api/worlds/${partyId}/desk/forms/${formId}/items/${itemId}/text`;
+};
+
+export const postWorldsPartyIdDeskFormsFormIdItemsItemIdText = async (
+    partyId: string,
+    formId: string,
+    itemId: string,
+    deskTextRequest: DeskTextRequest,
+    options?: RequestInit,
+): Promise<postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse> => {
+    return customFetch<postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse>(
+        getPostWorldsPartyIdDeskFormsFormIdItemsItemIdTextUrl(
+            partyId,
+            formId,
+            itemId,
+        ),
+        {
+            ...options,
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+            },
+            body: JSON.stringify(deskTextRequest),
+        },
+    );
+};
+
+export const getPostWorldsPartyIdDeskFormsFormIdItemsItemIdTextMutationOptions =
+    <TError = ProblemDetails, TContext = unknown>(options?: {
+        mutation?: UseMutationOptions<
+            Awaited<
+                ReturnType<
+                    typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdText
+                >
+            >,
+            TError,
+            {
+                partyId: string;
+                formId: string;
+                itemId: string;
+                data: DeskTextRequest;
+            },
+            TContext
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    }): UseMutationOptions<
+        Awaited<
+            ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdText>
+        >,
+        TError,
+        {
+            partyId: string;
+            formId: string;
+            itemId: string;
+            data: DeskTextRequest;
+        },
+        TContext
+    > => {
+        const mutationKey = ['postWorldsPartyIdDeskFormsFormIdItemsItemIdText'];
+        const { mutation: mutationOptions, request: requestOptions } = options
+            ? options.mutation &&
+              'mutationKey' in options.mutation &&
+              options.mutation.mutationKey
+                ? options
+                : { ...options, mutation: { ...options.mutation, mutationKey } }
+            : { mutation: { mutationKey }, request: undefined };
+
+        const mutationFn: MutationFunction<
+            Awaited<
+                ReturnType<
+                    typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdText
+                >
+            >,
+            {
+                partyId: string;
+                formId: string;
+                itemId: string;
+                data: DeskTextRequest;
+            }
+        > = (props) => {
+            const { partyId, formId, itemId, data } = props ?? {};
+
+            return postWorldsPartyIdDeskFormsFormIdItemsItemIdText(
+                partyId,
+                formId,
+                itemId,
+                data,
+                requestOptions,
+            );
+        };
+
+        return { mutationFn, ...mutationOptions };
+    };
+
+export type PostWorldsPartyIdDeskFormsFormIdItemsItemIdTextMutationResult =
+    NonNullable<
+        Awaited<
+            ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdText>
+        >
+    >;
+export type PostWorldsPartyIdDeskFormsFormIdItemsItemIdTextMutationBody =
+    DeskTextRequest;
+export type PostWorldsPartyIdDeskFormsFormIdItemsItemIdTextMutationError =
+    ProblemDetails;
+
+export const usePostWorldsPartyIdDeskFormsFormIdItemsItemIdText = <
+    TError = ProblemDetails,
+    TContext = unknown,
+>(
+    options?: {
+        mutation?: UseMutationOptions<
+            Awaited<
+                ReturnType<
+                    typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdText
+                >
+            >,
+            TError,
+            {
+                partyId: string;
+                formId: string;
+                itemId: string;
+                data: DeskTextRequest;
+            },
+            TContext
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseMutationResult<
+    Awaited<ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdText>>,
+    TError,
+    { partyId: string; formId: string; itemId: string; data: DeskTextRequest },
+    TContext
+> => {
+    return useMutation(
+        getPostWorldsPartyIdDeskFormsFormIdItemsItemIdTextMutationOptions(
             options,
         ),
         queryClient,

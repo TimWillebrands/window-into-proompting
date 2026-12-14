@@ -45,4 +45,8 @@ export interface Desire {
      */
     settlesAt?: number | string | null;
     answer?: boolean;
+    /** @nullable */
+    later?: string | null;
+    /** @nullable */
+    at?: string | null;
 }
