@@ -111,6 +111,7 @@ public static class CduRules
                 case "replied" or "failed":
                     if (state.Exchanges.FirstOrDefault(e => e.TurnId == n.TurnId) is not { } e) break;
                     (e.Status, e.Reply, e.Asked, e.Commits, e.DoneAt, e.Usd) = (n.Kind == "replied" ? Done : Failed, n.Kind == "replied" ? n.Text : null, n.Asked, n.Commits, now, n.Usd);
+                    if (StoredNothing(e)) (e.Status, e.Reply) = (NotStored, null);
                     told.Add(new(n.Kind, Replied(e), e.SpeakerId, e.CompanyId));
                     break;
                 case "pr":
@@ -132,6 +133,15 @@ public static class CduRules
         return told;
     }
 
+    public static bool StoredNothing(CduExchange e) => e.Status == Done && string.IsNullOrWhiteSpace(e.Reply) && e.Commits == 0;
+
+    public static int Reopen(CduState state)
+    {
+        var empty = state.Exchanges.Where(StoredNothing).ToList();
+        foreach (var e in empty) (e.Status, e.Reply) = (NotStored, null);
+        return empty.Count;
+    }
+
     public static CduShift Edge(bool was, bool now) => (was, now) switch
     {
         (false, true) => CduShift.Began,
@@ -142,6 +152,7 @@ public static class CduRules
     private static string Replied(CduExchange e)
     {
         if (e.Status == Failed) return "The CDU fell silent before it answered you.";
+        if (e.Status == NotStored) return "The CDU finished with you, but nothing came back and nothing was stored: no answer, no commits.";
         var moved = e.Commits > 0 ? $", and moved the Forms: {Commits(e.Commits)} on the trunk" : string.Empty;
         var said = string.IsNullOrWhiteSpace(e.Reply) ? "it said nothing." : WorldStream.Clip(e.Reply, ToldMax);
         return $"The CDU answered {(e.Kind == Ask ? "your question" : "you")}{moved}: {said}";
@@ -155,6 +166,12 @@ public sealed class CduGrain(
     IPersistentState<CduState> state)
     : Grain, ICduGrain
 {
+    public override async Task OnActivateAsync(CancellationToken cancellationToken)
+    {
+        if (CduRules.Reopen(state.State) > 0) await state.WriteStateAsync(cancellationToken);
+        await base.OnActivateAsync(cancellationToken);
+    }
+
     public Task<CduState> GetAsync() => Task.FromResult(state.State);
 
     public async Task SpokeAsync(CduExchange exchange)
@@ -195,15 +212,6 @@ public sealed class CduGrain(
         return edge;
     }
 
-    public async Task<bool> ReopenAsync(string turnId)
-    {
-        if (state.State.Exchanges.FirstOrDefault(e => string.Equals(e.TurnId, turnId, StringComparison.OrdinalIgnoreCase)) is not { } e
-            || e.Status != CduRules.Done) return false;
-        (e.Status, e.Reply, e.Commits, e.DoneAt) = (CduRules.NotStored, null, 0, null);
-        await state.WriteStateAsync();
-        return true;
-    }
-
     private Task PublishAsync(object payload)
         => this.GetStreamProvider(PartyStreamIds.Provider).PublishWorldAsync(this.GetPrimaryKey(), CduScreen.AppId, payload);
 }
@@ -217,5 +225,4 @@ public interface ICduGrain : IGrainWithGuidKey
     [Alias("SawAsync")] Task SawAsync(List<CduLine> lines);
     [Alias("CatchUpAsync")] Task CatchUpAsync(long lines, long news);
     [Alias("ShiftAsync")] Task<CduShift> ShiftAsync(bool onShift);
-    [Alias("ReopenAsync")] Task<bool> ReopenAsync(string turnId);
 }

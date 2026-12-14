@@ -32,6 +32,33 @@ public class CduScreenTest
     private static string Verbs(CduDesk desk) => string.Join(",", CduScreen.Affordances(desk).Select(a => a.Verb));
 
     [Fact]
+    public void Reopen_ADoneRecordThatStoredNothing_BecomesNotStored_AnAnswerStays()
+    {
+        var empty = Said(Denise, turn: "e");
+        empty.Reply = "";
+        var built = Said(Denise, turn: "b");
+        (built.Reply, built.Commits) = ("", 2);
+        var answered = Said(Justin, turn: "a");
+        var state = new CduState { Exchanges = new List<CduExchange> { empty, built, answered } };
+
+        Assert.Equal(1, CduRules.Reopen(state));
+
+        Assert.Equal((CduRules.NotStored, CduRules.Done, CduRules.Done), (empty.Status, built.Status, answered.Status));
+        Assert.Equal(0, CduRules.Reopen(state));
+    }
+
+    [Fact]
+    public void Apply_AReplyWithNothingInIt_IsNotStored_AndSaysSo()
+    {
+        var state = new CduState { Exchanges = new List<CduExchange> { Said(Denise, CduRules.Queued, turn: "q") } };
+
+        var told = Assert.Single(CduRules.Apply(state, new List<CduNews> { new(1, "replied", "  ", "q") }, 5));
+
+        Assert.Equal(CduRules.NotStored, state.Exchanges[0].Status);
+        Assert.Contains("nothing came back and nothing was stored", told.Text);
+    }
+
+    [Fact]
     public void Affordances_Quiet_OffersOnlyTalk_AnEmptyTrunkIsNothingToLookAt()
         => Assert.Equal("ask,talk", Verbs(Desk(Up())));
 

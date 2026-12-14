@@ -58,6 +58,7 @@ export function exchangeWord(e: CduExchangeSummary): string {
     if (e.status === 'queued') return 'waiting for it';
     if (e.status === 'failed') return 'it fell silent';
     if (e.status === 'parked') return 'parked: allowance spent';
+    if (e.status === 'not-stored') return 'done, but nothing stored';
     const commits = Number(e.commits);
     const moved =
         commits > 0 ? `, ${commits} commit${commits === 1 ? '' : 's'}` : '';

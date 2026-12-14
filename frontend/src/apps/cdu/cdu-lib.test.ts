@@ -109,6 +109,9 @@ describe('words', () => {
         expect(exchangeWord(exchange({ status: 'parked' }))).toBe(
             'parked: allowance spent',
         );
+        expect(exchangeWord(exchange({ status: 'not-stored' }))).toBe(
+            'done, but nothing stored',
+        );
         expect(exchangeWord(exchange({ asked: true, commits: 2 }))).toBe(
             'it asked back, 2 commits',
         );
