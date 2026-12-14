@@ -157,7 +157,7 @@ public static class ReflexWeighing
 public static class ReflexVoice
 {
     public static string Ack(string? doing)
-        => $"Send one short line only: you saw this, you're in the middle of something{(string.IsNullOrWhiteSpace(doing) ? "" : $" ({doing.Trim().TrimEnd('.')})")}, and you'll get back to them.";
+        => $"You're busy{(string.IsNullOrWhiteSpace(doing) ? "" : $" ({doing.Trim().TrimEnd('.')})")} and can't take this up properly now. Send one short line, the way you would to them; what it says is yours.";
 
     public static string Greet(string first) => $"{first} just came up to you. Say hello, the way you would to them, and leave it open.";
 

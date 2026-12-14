@@ -326,3 +326,18 @@ public class ReflexMathTest
         Assert.Contains("get back to Hana", Intentions.Render(new[] { Held(1) }));
     }
 }
+
+public class ReflexVoiceTest
+{
+    [Fact]
+    public void Ack_GivesTheFacts_NotTheWords()
+    {
+        var ack = ReflexVoice.Ack("a client meeting about the rebrand.");
+
+        Assert.Contains("busy (a client meeting about the rebrand)", ack);
+        Assert.Contains("can't take this up properly now", ack);
+        Assert.DoesNotContain("you saw this", ack);
+        Assert.DoesNotContain("get back to them", ack);
+        Assert.DoesNotContain("middle of something", ack);
+    }
+}
