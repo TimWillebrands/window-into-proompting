@@ -16,6 +16,23 @@ export type Panel = keyof typeof PANELS;
 export interface PanelFrame {
     y0: number;
     y1: number;
+    length: number;
+    circumference: number;
+}
+
+export function panelFrame(
+    y0: number,
+    y1: number,
+    limb: Loft,
+    ease: number,
+): PanelFrame {
+    const [u, v] = limb.radii(0.35);
+    return {
+        y0,
+        y1,
+        length: limb.length,
+        circumference: Math.PI * (u + v + 2 * ease),
+    };
 }
 
 export interface Unwrapped extends Surface {
@@ -24,47 +41,47 @@ export interface Unwrapped extends Surface {
 
 const NAMES = Object.keys(PANELS) as Panel[];
 
-export function unwrap(a: Anatomy, s: Surface, frame: PanelFrame): Unwrapped {
+export function unwrap(
+    a: Anatomy,
+    s: Surface,
+    frame: PanelFrame,
+    kind: 'top' | 'pants' | 'skirt' | 'legwear',
+): Unwrapped {
     const n = s.positions.length / 3;
     const panel = new Uint8Array(n);
     const pu = new Float32Array(n);
     const pv = new Float32Array(n);
-    const half = (frame.y1 - frame.y0) / 2;
-    const limb = (
-        l: Loft,
-        x: number,
-        y: number,
-        z: number,
-        i: number,
-        p: Panel,
-    ) => {
-        l.d(x, y, z);
-        panel[i] = NAMES.indexOf(p);
-        pu[i] = clamp(l.t, 0, 1);
-        const turn = l.angle / (Math.PI * 2);
-        pv[i] = p === 'legL' || p === 'legR' ? (turn + 1) % 1 : turn + 0.5;
-    };
+    const span = frame.y1 - frame.y0;
     for (let i = 0; i < n; i++) {
         const x = s.positions[i * 3];
         const y = s.positions[i * 3 + 1];
         const z = s.positions[i * 3 + 2];
-        const arm = x > 0 ? a.armL : a.armR;
-        const leg = x > 0 ? a.legL : a.legR;
-        const dA = arm.d(x, y, z);
-        const tA = arm.t;
-        const dL = leg.d(x, y, z);
-        const tL = leg.t;
-        const dT = a.torso.d(x, y, z);
-        if (tA > 0.04 && dA < dT)
-            limb(arm, x, y, z, i, x > 0 ? 'armL' : 'armR');
-        else if (tL > 0.06 && dL < dT + 0.02)
-            limb(leg, x, y, z, i, x > 0 ? 'legL' : 'legR');
-        else {
-            const front = z >= 0;
-            panel[i] = front ? 0 : 1;
-            pu[i] = clamp(0.5 + (front ? x : -x) / (2 * half), 0, 1);
-            pv[i] = clamp((y - frame.y0) / (frame.y1 - frame.y0), 0, 1);
+        if (kind === 'top') {
+            const arm = x > 0 ? a.armL : a.armR;
+            const d = arm.d(x, y, z);
+            if (arm.t > 0.04 && d < a.torso.d(x, y, z)) {
+                panel[i] = x > 0 ? 2 : 3;
+                pu[i] = clamp(arm.t, 0, 1);
+                pv[i] = arm.angle / (Math.PI * 2) + 0.5;
+                continue;
+            }
+        } else if (kind !== 'skirt') {
+            const leg = x > 0 ? a.legL : a.legR;
+            const d = leg.d(x, y, z);
+            if (
+                kind === 'legwear' ||
+                (leg.t > 0.06 && d < a.torso.d(x, y, z) + 0.02)
+            ) {
+                panel[i] = x > 0 ? 4 : 5;
+                pu[i] = clamp(leg.t, 0, 1);
+                pv[i] = (leg.angle / (Math.PI * 2) + 1) % 1;
+                continue;
+            }
         }
+        const front = z >= 0;
+        panel[i] = front ? 0 : 1;
+        pu[i] = clamp(0.5 + (front ? x : -x) / span, 0, 1);
+        pv[i] = clamp((y - frame.y0) / span, 0, 1);
     }
 
     const seen = new Map<number, number>();
@@ -77,6 +94,7 @@ export function unwrap(a: Anatomy, s: Surface, frame: PanelFrame): Unwrapped {
         const own =
             panel[tri[1]] === panel[tri[2]] ? panel[tri[1]] : panel[tri[0]];
         const rect = PANELS[NAMES[own]];
+        const anchor = panel[tri[0]] === own ? tri[0] : tri[1];
         const wraps =
             own >= 2 &&
             Math.max(...tri.map((v) => pv[v])) -
@@ -84,7 +102,7 @@ export function unwrap(a: Anatomy, s: Surface, frame: PanelFrame): Unwrapped {
                 0.5;
         for (let k = 0; k < 3; k++) {
             const v = tri[k];
-            const key = v * 8 + own + (wraps ? 6 : 0);
+            const key = v * NAMES.length * 2 + own + (wraps ? NAMES.length : 0);
             let out = seen.get(key);
             if (out === undefined) {
                 out = pos.length / 3;
@@ -99,12 +117,9 @@ export function unwrap(a: Anatomy, s: Surface, frame: PanelFrame): Unwrapped {
                     s.normals[v * 3 + 1],
                     s.normals[v * 3 + 2],
                 );
-                const u0 = panel[v] === own ? pu[v] : clamp(pu[tri[0]], 0, 1);
-                const v0 = wraps
-                    ? pv[tri[0]]
-                    : panel[v] === own
-                      ? pv[v]
-                      : pv[tri[0]];
+                const same = panel[v] === own;
+                const u0 = pu[same ? v : anchor];
+                const v0 = pv[same && !wraps ? v : anchor];
                 uv.push(rect[0] + u0 * rect[2], rect[1] + v0 * rect[3]);
             }
             indices[t + k] = out;

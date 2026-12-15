@@ -39,19 +39,20 @@ export const HAIR: Record<string, Style> = {
             zone('crown', {
                 count: 12,
                 len: 0.34,
-                width: 0.22,
-                lift: 0.1,
+                width: 0.18,
+                sweep: 0.48,
+                lift: 0.18,
                 fall: 0.5,
             }),
             zone('fringe', {
                 count: 8,
-                len: 0.3,
-                width: 0.2,
-                sweep: 0.5,
+                len: 0.29,
+                width: 0.135,
+                sweep: 0.74,
                 fall: 0.6,
             }),
-            zone('sideL', { count: 4, len: 0.26, width: 0.18 }),
-            zone('sideR', { count: 4, len: 0.26, width: 0.18 }),
+            zone('sideL', { count: 4, len: 0.21, width: 0.143 }),
+            zone('sideR', { count: 4, len: 0.21, width: 0.143 }),
             zone('back', { count: 8, len: 0.34, width: 0.22 }),
         ],
     }),
@@ -68,10 +69,28 @@ export const HAIR: Record<string, Style> = {
     bob: () => ({
         cap: 1,
         zones: [
-            zone('crown', { count: 10, len: 0.5, width: 0.24, fall: 0.9 }),
-            zone('fringe', { count: 10, len: 0.34, width: 0.18, jag: 0.05 }),
-            zone('sideL', { count: 8, len: 0.68, width: 0.24, jag: 0.05 }),
-            zone('sideR', { count: 8, len: 0.68, width: 0.24, jag: 0.05 }),
+            zone('crown', { count: 10, len: 0.43, width: 0.21, fall: 0.9 }),
+            zone('fringe', {
+                count: 10,
+                len: 0.27,
+                width: 0.174,
+                jag: 0.14,
+                sweep: -0.25,
+            }),
+            zone('sideL', {
+                count: 9,
+                len: 0.76,
+                width: 0.205,
+                jag: 0.08,
+                sweep: -0.37,
+            }),
+            zone('sideR', {
+                count: 9,
+                len: 0.76,
+                width: 0.205,
+                jag: 0.08,
+                sweep: 0.37,
+            }),
             zone('back', { count: 14, len: 0.72, width: 0.26, jag: 0.05 }),
         ],
     }),
@@ -79,33 +98,33 @@ export const HAIR: Record<string, Style> = {
         cap: 1,
         zones: [
             zone('top', {
-                count: 26,
-                len: 0.42,
+                count: 32,
+                len: 0.4,
                 width: 0.2,
-                lift: 0.5,
+                lift: 0.6,
                 fall: 0.5,
-                curl: 0.5,
+                curl: 0.84,
             }),
             zone('sideL', {
                 count: 8,
-                len: 0.5,
-                width: 0.2,
+                len: 0.385,
+                width: 0.18,
                 lift: 0.3,
-                curl: 0.5,
+                curl: 0.84,
             }),
             zone('sideR', {
                 count: 8,
-                len: 0.5,
-                width: 0.2,
+                len: 0.385,
+                width: 0.18,
                 lift: 0.3,
-                curl: 0.5,
+                curl: 0.84,
             }),
             zone('back', {
                 count: 12,
                 len: 0.55,
                 width: 0.22,
                 lift: 0.3,
-                curl: 0.5,
+                curl: 0.84,
             }),
         ],
     }),
@@ -213,9 +232,9 @@ export const HAIR: Record<string, Style> = {
         zones: [
             zone('fringe', {
                 count: 6,
-                len: 0.28,
-                width: 0.2,
-                sweep: 0.3,
+                len: 0.19,
+                width: 0.17,
+                sweep: 0.65,
                 fall: 0.5,
             }),
             zone([-180, 180, 78, 90], {
@@ -292,8 +311,8 @@ export const HAIR: Record<string, Style> = {
             }),
             zone('fringe', {
                 count: 9,
-                len: 0.8,
-                width: 0.22,
+                len: 0.69,
+                width: 0.198,
                 jag: 0.4,
                 sweep: 0.85,
                 fall: 0.5,
@@ -397,7 +416,7 @@ const TOPS: Record<string, (c: Hex) => TopDoc> = {
             prints: [
                 {
                     at: 'chest',
-                    size: 0.64,
+                    size: 0.38,
                     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="#fff1d2" stroke="#291c32" stroke-width="4" d="M56 19h26l10 10v17L82 56H70v13h5v9H56v-9h4V28h-4zM70 30v15h10V30z" fill-rule="evenodd"/></svg>',
                 },
             ],
@@ -415,14 +434,14 @@ const TOPS: Record<string, (c: Hex) => TopDoc> = {
         top(c, {
             sleeve: 0.44,
             fit: 0.58,
-            hem: 0.64,
+            hem: 0.4,
             neck: 'v',
             trim: '#f9f4e3',
             sleeveColor: '#201c2b',
             prints: [
                 {
                     at: 'chest',
-                    size: 0.84,
+                    size: 0.217,
                     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="#fff7db" stroke="#251e35" stroke-width="3" d="M20 20h31L32 80H18l15-46H16zM57 20h31L69 80H55l15-46H53z"/></svg>',
                 },
             ],
@@ -503,14 +522,14 @@ const BOTTOMS: Record<string, (c: Hex) => BottomDoc> = {
     'plaid-skirt': (c) =>
         bottom(c, {
             kind: 'skirt',
-            length: 0.16,
+            length: 0.21,
             flare: 0.5,
             rise: 0.55,
             pleats: 0.8,
             pattern: {
                 kind: 'plaid',
-                colors: [c, '#17161c', '#e8e4dc'],
-                scale: 0.45,
+                colors: [c, '#17161c', '#edbeca'],
+                scale: 0.23,
             },
         }),
     'mini-skirt': (c) =>
@@ -558,30 +577,38 @@ const LEGWEAR: Record<string, () => LegwearDoc | undefined> = {
 };
 
 const face = (look: Look): FaceDoc => {
-    const dark = look.skin < '#9';
+    const angular =
+        look.build === 'broad' ||
+        ['athletic', 'stocky', 'heavyset'].includes(look.bodyType);
+    const lined = ['scene', 'fringe', 'mohawk'].includes(look.hairStyle);
+    const soft = ['bob', 'pigtails', 'curly'].includes(look.hairStyle);
     return {
-        shape: 0.5,
-        jaw:
-            look.build === 'broad' ||
-            ['athletic', 'stocky', 'heavyset'].includes(look.bodyType)
-                ? 0.62
-                : 0.4,
-        nose: 0.4,
+        shape: angular ? 0.62 : look.bodyType === 'lanky' ? 0.7 : 0.43,
+        jaw: angular ? 0.62 : 0.4,
+        nose: angular ? 0.53 : 0.35,
         ears: 0.45,
         eyes: {
-            shape: 'almond',
-            size: 0.65,
-            iris: look.eyes === '#1d1d1d' ? '#4a3020' : look.eyes,
-            liner: 0.12,
-            wing: 0,
-            linerColor: '#1c1418',
+            shape: lined ? 'cat' : soft ? 'round' : 'almond',
+            size: angular ? 0.45 : soft ? 0.54 : 0.6,
+            iris: look.eyes === '#1d1d1d' ? '#583827' : look.eyes,
+            liner: lined ? 0.61 : 0.19,
+            wing: lined ? 0.46 : 0,
+            linerColor: '#281824',
         },
-        brows: { color: look.hair, weight: 0.45, arch: 0.45 },
+        brows: {
+            color: blend(look.hair, '#24121b', 0.52),
+            weight: angular ? 0.68 : 0.47,
+            arch: lined ? 0.82 : angular ? 0.22 : 0.51,
+        },
         mouth: {
-            width: 0.5,
-            lips: 0.5,
-            color: dark ? '#7b4640' : '#c07a72',
-            set: 0.15,
+            width: soft ? 0.61 : 0.53,
+            lips: lined ? 0.7 : 0.5,
+            color: blend(
+                look.skin,
+                lined ? '#991449' : '#a12739',
+                lined ? 0.67 : 0.44,
+            ),
+            set: soft ? 0.58 : lined ? 0.24 : 0.4,
         },
         facialHair: (
             {
@@ -735,6 +762,20 @@ const hoop = (
     color: Hex,
     metal = false,
 ): BlobDoc => ({ shape: 'ring', at: [x, y, z], r, tube, axis, color, metal });
+const headband = (
+    r: number,
+    z: number,
+    thickness: number,
+    color: Hex,
+): BlobDoc[] => {
+    const point = (i: number): V3 => {
+        const angle = (Math.PI * i) / 10;
+        return [r * Math.cos(angle), r * Math.sin(angle), z];
+    };
+    return Array.from({ length: 10 }, (_, i) =>
+        rod(point(i), point(i + 1), thickness, color),
+    );
+};
 const strap = (
     socket: ExtraDoc['socket'],
     name: string,
@@ -979,7 +1020,7 @@ export const EXTRAS: Record<string, () => ExtraDoc[]> = {
             name: 'headphones',
             socket: 'head',
             blobs: [
-                hoop(0, 0.06, -0.02, 0.45, 0.022, 'z', '#26262c'),
+                ...headband(0.52, -0.02, 0.026, '#26262c'),
                 ball(0.42, -0.04, 0, 0.11, '#26262c'),
                 ball(-0.42, -0.04, 0, 0.11, '#26262c'),
             ],
@@ -1073,14 +1114,14 @@ export const EXTRAS: Record<string, () => ExtraDoc[]> = {
             name: 'earcups',
             socket: 'head',
             blobs: [
-                hoop(0, 0.1, 0.2, 0.56, 0.052, 'z', '#241b32'),
+                ...headband(0.566, 0.16, 0.046, '#241b32'),
                 ...[-1, 1].flatMap((k) => [
-                    ball(k * 0.56, -0.04, 0.24, 0.18, '#2c253e'),
+                    ball(k * 0.57, -0.04, 0.21, 0.16, '#2c253e'),
                     hoop(
-                        k * 0.6,
+                        k * 0.57,
                         -0.04,
-                        0.37,
-                        0.11,
+                        0.356,
+                        0.095,
                         0.033,
                         'z',
                         '#54efee',

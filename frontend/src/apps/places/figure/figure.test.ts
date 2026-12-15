@@ -33,10 +33,10 @@ const LOOK: Look = {
     eyes: '#1d1d1d',
 };
 
-const rangeY = (positions: Float32Array) => {
+const rangeY = (positions: Float32Array, stride = 3) => {
     let lo = Infinity;
     let hi = -Infinity;
-    for (let i = 1; i < positions.length; i += 3) {
+    for (let i = 1; i < positions.length; i += stride) {
         lo = Math.min(lo, positions[i]);
         hi = Math.max(hi, positions[i]);
     }
@@ -90,6 +90,62 @@ describe('compileFigure', () => {
         const chin = rangeY(head?.positions as Float32Array)[0];
         expect(chin - collar).toBeGreaterThan(0.015);
     });
+
+    it.each(['straight', 'pear', 'lanky'])(
+        'keeps the skirt pattern continuous and the shirt hem on the %s cut',
+        (bodyType) => {
+            const c = compileFigure(
+                figureDoc({
+                    ...LOOK,
+                    bodyType,
+                    topStyle: 'racer',
+                    bottomStyle: 'plaid-skirt',
+                    legwear: 'striped-socks',
+                }),
+                SCENE_DETAIL,
+            );
+            const panelRange = (paint: string) => {
+                const uv = c.layers.find((l) => l.paint === paint)?.uvs;
+                if (!uv?.length) throw new Error(`Missing ${paint} texture`);
+                return rangeY(uv, 2);
+            };
+            expect(panelRange('bottom')[0]).toBeGreaterThanOrEqual(0.5);
+            expect(panelRange('legwear')[1]).toBeLessThanOrEqual(0.25);
+            const top = c.layers.find((l) => l.paint === 'top');
+            if (!top?.frame) throw new Error('Missing shirt pattern');
+            const [hem] = rangeY(top.positions);
+            expect(Math.abs(top.frame.y0 - hem)).toBeLessThan(
+                SCENE_DETAIL.voxel,
+            );
+        },
+    );
+
+    it.each(['cat-cans', 'headphones'])(
+        'fits %s over the head and clear of the chin',
+        (accessory) => {
+            const doc = figureDoc({ ...LOOK, accessory });
+            const c = compileFigure(doc, SCENE_DETAIL);
+            const bands = c.layers.filter(
+                (layer) => layer.name === doc.extras[0].name,
+            );
+            expect(bands.length).toBeGreaterThan(0);
+            const posed = poseFor(doc.body);
+            const { headC, headH } = anatomy(
+                posed,
+                doc.body,
+                doc.face,
+                SCENE_DETAIL.voxel,
+            );
+            for (const layer of bands) {
+                expect(rangeY(layer.positions)[0]).toBeGreaterThan(
+                    headC[1] - headH * 0.3,
+                );
+            }
+            expect(rangeY(bands[0].positions)[1]).toBeGreaterThan(
+                headC[1] + headH * 0.46,
+            );
+        },
+    );
 
     it('keeps a baggy shirt inside a fitted jacket', () => {
         const doc = figureDoc(LOOK);
@@ -356,6 +412,15 @@ describe('figureDoc', () => {
         expect(doc.shoes.kind).toBe('platform');
         expect(doc.top.color).toBe(LOOK.top);
         expect(doc.extras.map((e) => e.name)).toEqual(['glasses', 'chain']);
+    });
+
+    it('preserves a designed face when restyling the hair', () => {
+        const { face } = figureDoc(LOOK);
+        const styled = { ...LOOK, hairStyle: 'scene', hair: '#e57fb0' };
+        expect(figureDoc(styled).face.eyes.wing).toBeGreaterThan(
+            face.eyes.wing,
+        );
+        expect(figureDoc({ ...styled, design: { face } }).face).toEqual(face);
     });
 
     it('lets a dye through a designed cut', () => {

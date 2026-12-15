@@ -24,7 +24,7 @@ function eye(
     const cx = x(0.175 * side);
     const cy = y(-0.05);
     const w = s(0.11 + e.size * 0.045);
-    const tall = s(0.085 + e.size * 0.05);
+    const tall = s(0.07 + e.size * 0.052);
     const h =
         tall *
         (e.shape === 'round' || e.shape === 'wide'
@@ -32,20 +32,21 @@ function eye(
             : e.shape === 'droopy'
               ? 0.92
               : 1.02) *
-        frame.open;
+        frame.open *
+        (1 - 0.17 * frame.smile);
     const tilt =
-        (e.shape === 'cat'
+        e.shape === 'cat'
             ? 0.3
             : e.shape === 'almond'
               ? 0.15
               : e.shape === 'droopy'
                 ? -0.16
-                : 0.04) * side;
+                : 0.04;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.scale(side, 1);
-    ctx.rotate(-Math.abs(tilt) * Math.sign(tilt) * side);
-    const outline = () => {
+    ctx.rotate(-tilt);
+    const upperLid = () => {
         ctx.beginPath();
         ctx.moveTo(-w * 0.95, h * 0.1);
         ctx.bezierCurveTo(
@@ -56,6 +57,8 @@ function eye(
             w,
             -h * 0.08,
         );
+    };
+    const lowerLid = () => {
         ctx.bezierCurveTo(
             w * 0.6,
             h * 0.82,
@@ -64,7 +67,6 @@ function eye(
             -w * 0.95,
             h * 0.1,
         );
-        ctx.closePath();
     };
     if (e.shadow) {
         ctx.save();
@@ -84,57 +86,46 @@ function eye(
         ctx.restore();
     }
     if (frame.open > 0.15) {
-        ctx.fillStyle = '#fdfaf6';
-        outline();
-        ctx.fill();
+        upperLid();
+        lowerLid();
         ctx.save();
-        outline();
         ctx.clip();
-        const r = tall * 0.74;
-        ctx.fillStyle = e.iris;
-        ctx.beginPath();
-        ctx.arc(-w * 0.03, h * 0.02, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.lineWidth = r * 0.16;
-        ctx.strokeStyle = 'rgba(0,0,0,.45)';
+        ctx.fillStyle = '#fff9f3';
+        ctx.fillRect(-w, -h, w * 2, h * 2);
+        const r = tall * 0.8;
+        const irisX = -w * 0.09;
+        const irisY = -tall * 0.12;
+        const disc = (x: number, y: number, radius: number, color: string) => {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+        };
+        disc(irisX, irisY, r, e.iris);
+        ctx.lineWidth = r * 0.18;
+        ctx.strokeStyle = 'rgba(24,12,24,.75)';
         ctx.stroke();
-        ctx.fillStyle = '#0c0b10';
-        ctx.beginPath();
-        ctx.arc(-w * 0.03, h * 0.02, r * 0.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,.95)';
-        ctx.beginPath();
-        ctx.arc(
-            -w * 0.03 - r * 0.32 * side,
-            h * 0.02 - r * 0.38,
-            r * 0.3,
-            0,
-            Math.PI * 2,
-        );
-        ctx.fill();
-        ctx.fillStyle = 'rgba(0,0,0,.12)';
-        ctx.fillRect(-w * 1.1, -h * 1.3, w * 2.2, h * 0.55);
+        disc(irisX, irisY + r * 0.25, r * 0.64, 'rgba(255,215,154,.25)');
+        disc(irisX, irisY, r * 0.55, '#100e19');
+        const shade = ctx.createLinearGradient(0, -h, 0, h * 0.5);
+        shade.addColorStop(0, 'rgba(35,15,32,.65)');
+        shade.addColorStop(0.76, 'rgba(35,15,32,0)');
+        ctx.fillStyle = shade;
+        ctx.fillRect(-w, -h, w * 2, h * 2);
+        disc(irisX - r * 0.36 * side, irisY - r * 0.34, r * 0.26, '#fffefa');
+        disc(irisX + r * 0.47 * side, irisY + r * 0.33, r * 0.125, '#ffefdf');
         ctx.restore();
     }
-    const liner = s(0.008 + e.liner * 0.03);
+    const liner = s(0.012 + e.liner * 0.029);
     ctx.strokeStyle = e.linerColor;
     ctx.fillStyle = e.linerColor;
     ctx.lineCap = 'round';
     ctx.lineWidth = liner;
-    ctx.beginPath();
-    if (frame.open > 0.15) {
-        ctx.moveTo(-w * 0.95, h * 0.1);
-        ctx.bezierCurveTo(
-            -w * 0.55,
-            -h * 1.15,
-            w * 0.45,
-            -h * 1.15,
-            w,
-            -h * 0.08,
-        );
-    } else {
+    if (frame.open > 0.15) upperLid();
+    else {
+        ctx.beginPath();
         ctx.moveTo(-w * 0.95, 0);
-        ctx.quadraticCurveTo(0, h * 0.5 + s(0.03), w, 0);
+        ctx.quadraticCurveTo(0, s(0.03 - 0.105 * frame.smile), w, 0);
     }
     ctx.stroke();
     if (e.wing > 0) {
@@ -145,18 +136,12 @@ function eye(
         ctx.closePath();
         ctx.fill();
     }
-    if (e.liner > 0.4 && frame.open > 0.15) {
-        ctx.lineWidth = liner * 0.65;
+    if (frame.open > 0.15) {
+        ctx.lineWidth = liner * 0.58;
+        ctx.globalAlpha = e.liner > 0.4 ? 1 : 0.46;
         ctx.beginPath();
         ctx.moveTo(w, -h * 0.08);
-        ctx.bezierCurveTo(
-            w * 0.6,
-            h * 0.82,
-            -w * 0.5,
-            h * 0.92,
-            -w * 0.95,
-            h * 0.1,
-        );
+        lowerLid();
         ctx.stroke();
     }
     ctx.restore();
@@ -168,13 +153,14 @@ function brow(
     skin: string,
     size: number,
     side: 1 | -1,
+    smile: number,
 ) {
     const { x, y, s } = px(size);
     const b = doc.brows;
-    const inner = [x(0.085 * side), y(0.115)];
-    const peak = [x(0.2 * side), y(0.145 + b.arch * 0.05)];
-    const outer = [x(0.31 * side), y(0.085 + b.arch * 0.02)];
-    const w = s(0.012 + b.weight * 0.036);
+    const inner = [x(0.085 * side), y(0.085 + smile * 0.015)];
+    const peak = [x(0.2 * side), y(0.118 + b.arch * 0.078 + smile * 0.025)];
+    const outer = [x(0.31 * side), y(0.067 + b.arch * 0.035)];
+    const w = s(0.014 + b.weight * 0.034);
     ctx.fillStyle = b.color;
     ctx.beginPath();
     ctx.moveTo(inner[0], inner[1] - w * 0.55);
@@ -205,91 +191,58 @@ function mouth(
 ) {
     const { x, y, s } = px(size);
     const m = doc.mouth;
-    const w = s(0.08 + m.width * 0.055);
-    const cy = y(-0.29);
-    const cx = x(0);
-    const curve = (m.set + frame.smile) * s(0.022);
-    const lip = s(0.012 + m.lips * 0.024);
-    const open = frame.talk * s(0.055);
-    if (open > 0.3) {
-        ctx.fillStyle = '#3a1218';
-        ctx.beginPath();
-        ctx.ellipse(
-            cx,
-            cy + open * 0.35,
-            w * 0.72,
-            open * 0.85,
-            0,
-            0,
-            Math.PI * 2,
-        );
-        ctx.fill();
-        ctx.fillStyle = '#f5ede6';
-        ctx.fillRect(cx - w * 0.46, cy - open * 0.5, w * 0.92, open * 0.42);
-    }
+    const w = s(0.083 + m.width * 0.059 + frame.smile * 0.024);
+    const curve = s(m.set * 0.034 + frame.smile * 0.048);
+    const lip = s(0.01 + m.lips * 0.025);
+    const open = frame.talk * s(0.058);
+    ctx.save();
+    ctx.translate(x(0), y(-0.286));
     ctx.fillStyle = m.color;
     ctx.beginPath();
-    ctx.moveTo(cx - w, cy - curve);
+    ctx.moveTo(-w, -curve);
+    ctx.bezierCurveTo(-w * 0.52, -lip, -w * 0.26, -lip * 1.44, 0, -lip * 0.79);
+    ctx.bezierCurveTo(w * 0.26, -lip * 1.44, w * 0.52, -lip, w, -curve);
     ctx.bezierCurveTo(
-        cx - w * 0.5,
-        cy - lip * 1.1,
-        cx - w * 0.16,
-        cy - lip * 1.25,
-        cx,
-        cy - lip * 0.72,
+        w * 0.5,
+        lip * 1.55 + open,
+        -w * 0.5,
+        lip * 1.55 + open,
+        -w,
+        -curve,
     );
-    ctx.bezierCurveTo(
-        cx + w * 0.16,
-        cy - lip * 1.25,
-        cx + w * 0.5,
-        cy - lip * 1.1,
-        cx + w,
-        cy - curve,
-    );
-    ctx.bezierCurveTo(
-        cx + w * 0.5,
-        cy + curve * 0.4,
-        cx - w * 0.5,
-        cy + curve * 0.4,
-        cx - w,
-        cy - curve,
-    );
-    ctx.closePath();
     ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(cx - w, cy - curve);
-    ctx.bezierCurveTo(
-        cx - w * 0.5,
-        cy + curve * 0.4 + open * 0.2,
-        cx + w * 0.5,
-        cy + curve * 0.4 + open * 0.2,
-        cx + w,
-        cy - curve,
-    );
-    ctx.bezierCurveTo(
-        cx + w * 0.45,
-        cy + lip * 1.5 + open,
-        cx - w * 0.45,
-        cy + lip * 1.5 + open,
-        cx - w,
-        cy - curve,
-    );
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(30,8,10,.65)';
-    ctx.lineWidth = s(0.008);
+    ctx.strokeStyle = 'rgba(59,15,27,.84)';
+    ctx.lineWidth = s(0.01);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(cx - w * 1.02, cy - curve);
-    ctx.bezierCurveTo(
-        cx - w * 0.5,
-        cy + curve * 0.4 + open * 0.2,
-        cx + w * 0.5,
-        cy + curve * 0.4 + open * 0.2,
-        cx + w * 1.02,
-        cy - curve,
-    );
+    ctx.moveTo(-w, -curve);
+    ctx.quadraticCurveTo(0, curve - open * 0.38, w, -curve);
+    if (open > 0) {
+        ctx.bezierCurveTo(
+            w * 0.45,
+            open * 1.22,
+            -w * 0.45,
+            open * 1.22,
+            -w,
+            -curve,
+        );
+        ctx.fillStyle = '#441724';
+        ctx.fill();
+        ctx.save();
+        ctx.clip();
+        ctx.fillStyle = '#fff4ea';
+        ctx.fillRect(-w * 0.73, -curve - open, w * 1.46, curve + open * 1.22);
+        ctx.restore();
+    }
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,221,202,.46)';
+    ctx.lineWidth = lip * 0.32;
+    const glintY = lip * 0.76 + open * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.28, glintY);
+    ctx.lineTo(w * 0.14, glintY);
+    ctx.stroke();
+    ctx.restore();
 }
 
 const METAL = '#dfe3ea';
@@ -351,11 +304,11 @@ function facialHair(ctx: CanvasRenderingContext2D, doc: FaceDoc, size: number) {
     const c = doc.facialHairColor ?? doc.brows.color;
     ctx.fillStyle = c;
     if (kind === 'stubble') {
-        ctx.globalAlpha = 0.28;
-        ctx.beginPath();
-        ctx.ellipse(x(0), y(-0.33), s(0.27), s(0.14), 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
+        const fade = ctx.createLinearGradient(0, y(-0.18), 0, y(-0.46));
+        fade.addColorStop(0, `${c}00`);
+        fade.addColorStop(1, `${c}62`);
+        ctx.fillStyle = fade;
+        ctx.fillRect(0, y(-0.18), size, s(0.37));
         return;
     }
     const tache = () => {
@@ -407,30 +360,34 @@ export function drawFace(
     const { x, y, s } = px(size);
     ctx.fillStyle = skin;
     ctx.fillRect(0, 0, size, size);
-    if (doc.blush) {
-        for (const side of [1, -1]) {
-            const g = ctx.createRadialGradient(
-                x(0.25 * side),
-                y(-0.17),
-                0,
-                x(0.25 * side),
-                y(-0.17),
-                s(0.14),
-            );
-            g.addColorStop(0, `${doc.blush}aa`);
-            g.addColorStop(1, `${doc.blush}00`);
-            ctx.fillStyle = g;
-            ctx.fillRect(0, 0, size, size);
-        }
+    const blush = doc.blush ?? '#cf453d';
+    for (const side of [1, -1]) {
+        const g = ctx.createRadialGradient(
+            x(0.222 * side),
+            y(-0.163 + frame.smile * 0.02),
+            0,
+            x(0.222 * side),
+            y(-0.163 + frame.smile * 0.02),
+            s(0.14),
+        );
+        g.addColorStop(0, doc.blush ? `${blush}aa` : `${blush}42`);
+        g.addColorStop(1, `${blush}00`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, size, size);
     }
-    ctx.fillStyle = 'rgba(70,30,20,.2)';
+    ctx.fillStyle = 'rgba(255,222,184,.48)';
+    ctx.beginPath();
+    ctx.ellipse(x(0), y(-0.147), s(0.018), s(0.011), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(70,30,20,.32)';
     ctx.beginPath();
     ctx.ellipse(x(0), y(-0.185), s(0.03), s(0.012), 0, 0, Math.PI * 2);
     ctx.fill();
     for (const side of [1, -1] as const) {
-        brow(ctx, doc, skin, size, side);
+        brow(ctx, doc, skin, size, side, frame.smile);
         eye(ctx, doc, size, side, frame);
     }
+    if (doc.facialHair === 'stubble') facialHair(ctx, doc, size);
     mouth(ctx, doc, size, frame);
     if (doc.freckles) {
         ctx.fillStyle = 'rgba(110,60,40,.55)';
@@ -448,7 +405,7 @@ export function drawFace(
             ctx.fill();
         }
     }
-    facialHair(ctx, doc, size);
+    if (doc.facialHair !== 'stubble') facialHair(ctx, doc, size);
     piercings(ctx, doc, size);
     if (paint) ctx.drawImage(paint, 0, 0, size, size);
 }

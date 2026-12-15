@@ -16,7 +16,7 @@ import { compiled, svgsOf } from './runtime';
 const SHOWN = 72;
 const GRID = SHOWN * PIXEL_DPR;
 const SIZE = GRID * 4;
-const VERSION = 3;
+const VERSION = 4;
 const SHELF = 'portraits';
 const KEEP = 256;
 const INK = 1.1;

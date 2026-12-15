@@ -15,7 +15,7 @@ import {
 const ZONES: Record<HairZoneName, [number, number, number, number]> = {
     crown: [-180, 180, 62, 90],
     top: [-110, 110, 40, 75],
-    fringe: [-62, 62, 34, 62],
+    fringe: [-62, 62, 40, 64],
     sideL: [55, 125, 0, 45],
     sideR: [-125, -55, 0, 45],
     back: [115, 245, -8, 50],
@@ -176,7 +176,7 @@ export function growHair(
             p[0] += dir[0] * step;
             p[1] += dir[1] * step;
             p[2] += dir[2] * step;
-            const rad = fat * (1 - f ** 1.7) + 0.005 * s;
+            const rad = fat * (1 - f ** (1.45 + zone.curl * 1.4)) + 0.005 * s;
             collide(p, rad * 0.75);
             dir = norm([p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]]);
             path.push([...p]);
@@ -185,8 +185,9 @@ export function growHair(
         const main = hexRgb(zone.color ?? doc.color);
         const tips = doc.tips ? hexRgb(doc.tips) : null;
         const bands = zone.bands?.map(hexRgb);
-        const shade = 0.9 + r() * 0.2;
+        const tint = 0.81 + r() * 0.32;
         const colour = (f: number): V3 => {
+            const shade = tint * (0.78 + 0.26 * smooth(0, 0.38, f));
             if (bands) {
                 const b =
                     bands[
@@ -235,7 +236,7 @@ export function growHair(
     const grid = new Float32Array(nx * ny * nz).fill(FAR);
     const owner = new Int16Array(nx * ny * nz).fill(-1);
     const along = new Uint8Array(nx * ny * nz);
-    const groove = 0.09 * s;
+    const groove = 0.052 * s;
 
     locks.forEach((lock, li) => {
         for (let i = 0; i + 1 < lock.path.length; i++) {
@@ -334,12 +335,12 @@ export function growHair(
             owner[at] >= 0 ? locks[owner[at]].colour(along[at] / 255) : base;
         const height = (surface.positions[i + 1] - c[1]) / s;
         const arc = height + 0.16 * Math.abs(surface.positions[i] / s);
-        const sheen = smooth(0.23, 0.32, arc) * (1 - smooth(0.34, 0.42, arc));
-        const value = 0.68 + 0.37 * smooth(-0.32, 0.25, height) + 0.18 * sheen;
+        const sheen = smooth(0.22, 0.31, arc) * (1 - smooth(0.315, 0.39, arc));
+        const value = 0.63 + 0.4 * smooth(-0.32, 0.25, height) + 0.29 * sheen;
         colors[i] = rgb[0] * value + 0.038 * sheen;
         colors[i + 1] = rgb[1] * value + 0.032 * sheen;
         colors[i + 2] = rgb[2] * value + 0.048 * sheen;
     }
-    smoothColours(surface.indices, colors, 3);
+    smoothColours(surface.indices, colors, 2);
     return { ...surface, colors };
 }

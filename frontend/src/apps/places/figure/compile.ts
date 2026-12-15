@@ -1,13 +1,20 @@
 import { type Anatomy, anatomy } from './anatomy';
 import type { FigureDoc, Hex } from './doc';
 import { buildExtra, hatLine } from './extras';
-import { bottomField, legwearField, shoeFields, topField } from './garments';
+import {
+    bottomField,
+    bottomWaist,
+    legwearField,
+    shoeFields,
+    topField,
+    topHem,
+} from './garments';
 import { growHair, smoothColours } from './hair';
 import { type Surface, surfaceNets } from './nets';
 import { type Field, sint, smin, smooth, type V3 } from './sdf';
 import { BONES, boneIndex, type Posed, poseFor } from './skeleton';
 import { bodySkinner, handSkinner, rigid, type Skinner } from './skin';
-import { occlusion, type PanelFrame, unwrap } from './unwrap';
+import { occlusion, type PanelFrame, panelFrame, unwrap } from './unwrap';
 
 export type LayerKind = 'skin' | 'head' | 'cloth' | 'hair';
 
@@ -36,6 +43,7 @@ export interface Compiled {
     lift: number;
     pelvisScale: number;
     height: number;
+    neckY: number;
     chestY: number;
     bellyY: number;
     H: number;
@@ -110,9 +118,9 @@ function capField(a: Anatomy): Field {
         const d = a.skull(x, y, z) - 0.014 * s;
         const py = y - c[1];
         const pz = z - c[2];
-        const front = pz * 0.82 - py * 1.1 - 0.3 * s;
+        const front = pz * 0.82 - py * 1.1 - 0.11 * s;
         const nape = -py - 0.27 * s;
-        const temple = Math.abs(x) * 0.7 - py * 1.2 - 0.22 * s + pz * 0.25;
+        const temple = Math.abs(x) * 0.44 - py * 1.2 - 0.26 * s + pz * 0.24;
         return sint(
             sint(sint(d, front, 0.03 * s), nape, 0.03 * s),
             temple,
@@ -217,16 +225,29 @@ export function compileFigure(doc: FigureDoc, detail: Detail): Compiled {
     });
     over.push(shoes.field);
 
-    const topFrame: PanelFrame = { y0: 0.2 * H, y1: 0.8 * H };
     tops.forEach(({ top, field: f }, i) => {
+        const hem = topHem(a, top);
+        const topFrame = panelFrame(
+            hem,
+            Math.max(hem + 0.48 * H, a.neck.a[1] + 0.05 * H),
+            a.armL,
+            (0.0075 + top.fit * 0.029) * H,
+        );
         const s = cull(surfaceNets(f, min, max, h), unite(over), 0.002 * H);
         const paint =
             top === doc.outer ? 'outer' : top === doc.under ? 'under' : 'top';
-        push(`top${i}`, 'cloth', '#ffffff', unwrap(a, s, topFrame), skinner, {
-            paint,
-            frame: topFrame,
-            ...seeThrough(top),
-        });
+        push(
+            `top${i}`,
+            'cloth',
+            '#ffffff',
+            unwrap(a, s, topFrame, 'top'),
+            skinner,
+            {
+                paint,
+                frame: topFrame,
+                ...seeThrough(top),
+            },
+        );
         if (!isSheer(top)) over.push(f);
     });
 
@@ -237,12 +258,25 @@ export function compileFigure(doc: FigureDoc, detail: Detail): Compiled {
             [0.3 * H, 0.72 * H, max[2]],
             h,
         );
-        const frame: PanelFrame = { y0: 0.05 * H, y1: 0.67 * H };
+        const waist = bottomWaist(a, doc.bottom);
+        const frame = panelFrame(
+            Math.min(0, waist - 0.5 * H),
+            waist,
+            a.legL,
+            (0.009 + doc.bottom.fit * 0.022) * H,
+        );
         const kept = cull(s, unite(over.slice(1)), 0.002 * H);
-        push('bottom', 'cloth', '#ffffff', unwrap(a, kept, frame), skinner, {
-            paint: 'bottom',
-            frame,
-        });
+        push(
+            'bottom',
+            'cloth',
+            '#ffffff',
+            unwrap(a, kept, frame, doc.bottom.kind),
+            skinner,
+            {
+                paint: 'bottom',
+                frame,
+            },
+        );
         over.push(bottom);
     }
 
@@ -254,12 +288,12 @@ export function compileFigure(doc: FigureDoc, detail: Detail): Compiled {
             [0.2 * H, 0.56 * H, 0.14 * H],
             h,
         );
-        const frame: PanelFrame = { y0: 0, y1: 0.6 * H };
+        const frame = panelFrame(0, 0.6 * H, a.legL, 0.0035 * H);
         push(
             'legwear',
             'cloth',
             '#ffffff',
-            unwrap(a, cull(s, unite(over), 0.001 * H), frame),
+            unwrap(a, cull(s, unite(over), 0.001 * H), frame, 'legwear'),
             skinner,
             { paint: 'legwear', frame, ...seeThrough(doc.legwear) },
         );
@@ -355,7 +389,7 @@ export function compileFigure(doc: FigureDoc, detail: Detail): Compiled {
                     weights[at + 1] = 1 - k;
                 },
             },
-            { colors, shine: 0.7 },
+            { colors, shine: 0.43 },
         );
     }
 
@@ -378,7 +412,8 @@ export function compileFigure(doc: FigureDoc, detail: Detail): Compiled {
         lift: shoes.lift,
         pelvisScale: posed.pelvisScale,
         height: H + shoes.lift,
-        chestY: a.torso.at(0.72)[1],
+        neckY: a.neck.a[1],
+        chestY: a.torso.at(0.63)[1],
         bellyY: a.torso.at(0.42)[1],
         H,
     };

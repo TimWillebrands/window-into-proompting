@@ -131,7 +131,7 @@ function headFields(
     const noseR = mix(0.03, 0.058, face.nose) * s;
     const nose = capsule(
         at(0, -0.02, 0.4),
-        at(0, -0.15, 0.462),
+        at(0, -0.149, 0.438),
         0.018 * s,
         noseR,
     );
@@ -148,7 +148,7 @@ function headFields(
         0.115 * s * earSize,
         0.08 * s * earSize,
     ]);
-    const lips = ellipsoid(at(0, -0.285 * long, 0.385), [
+    const lips = ellipsoid(at(0, -0.285 * long, 0.371), [
         0.1 * s,
         0.03 * s,
         0.04 * s,
@@ -161,7 +161,7 @@ function headFields(
         let d = skull(x, y, z);
         d = ssub(d, eyeL(x, y, z), 0.09 * s);
         d = ssub(d, eyeR(x, y, z), 0.09 * s);
-        d = smin(d, nose(x, y, z), 0.09 * s);
+        d = smin(d, nose(x, y, z), 0.108 * s);
         d = smin(d, lips(x, y, z), 0.05 * s);
         d = smin(d, earL(x, y, z), 0.035 * s);
         d = smin(d, earR(x, y, z), 0.035 * s);

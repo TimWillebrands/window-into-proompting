@@ -14,7 +14,7 @@ export interface BoneRest {
 export const BONES = bones as BoneRest[];
 export const boneIndex = new Map(BONES.map((b, i) => [b.name, i]));
 
-const ARM_DROP = Math.PI / 4;
+const ARM_DROP = Math.PI / 6;
 export const BASE_HEIGHT = 1.32;
 const RIG_HEIGHT = 1.8;
 
@@ -50,7 +50,7 @@ export function proportions(b: BodyDoc): Proportions {
         shoulderY:
             neckY - H * (mix(0.033, 0.068, slope) + 0.009 * (b.muscle ?? 0.3)),
         hipX: H * mix(0.034, 0.058, b.hips) * mix(0.94, 1.12, c),
-        armLen: H * 0.325,
+        armLen: H * 0.311,
     };
 }
 
@@ -81,7 +81,7 @@ export function poseFor(b: BodyDoc): Posed {
     const spineScale = (p.neckY - p.hipY) / (1.488 - hipRig);
     const neckScale = (p.H - p.headH * 0.86 - p.neckY) / (1.569 - 1.488);
     const armScale = p.armLen / 0.547;
-    const handScale = (p.H / RIG_HEIGHT) * 0.92 * mix(1.12, 0.96, curveOf(b));
+    const handScale = (p.H / RIG_HEIGHT) * 0.85 * mix(1.12, 0.96, curveOf(b));
     const t = BONES.map((bone) => {
         const s = {
             leg: legScale,

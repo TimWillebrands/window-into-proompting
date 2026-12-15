@@ -145,13 +145,14 @@ function clothAtlas(
     }) as CanvasRenderingContext2D;
     const info = {
         frame: layer.frame as NonNullable<Layer['frame']>,
+        neckY: c.neckY,
         chestY: c.chestY,
         bellyY: c.bellyY,
         H: c.H,
     };
     if (layer.paint === 'bottom') paintBottom(ctx, doc.bottom, info, images);
     else if (layer.paint === 'legwear' && doc.legwear)
-        paintLegwear(ctx, doc.legwear);
+        paintLegwear(ctx, doc.legwear, info.frame);
     else {
         const top =
             (layer.paint === 'outer'

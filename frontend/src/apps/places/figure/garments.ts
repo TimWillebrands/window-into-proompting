@@ -22,6 +22,19 @@ const folds = (x: number, y: number, z: number, s: number, amp: number) =>
           (noise(x * s, y * s * 2.4, z * s) +
               0.5 * noise(x * s * 2.1 + 7, y * s * 3.2, z * s * 2.1));
 
+export function topHem(a: Anatomy, doc: TopDoc) {
+    const hemT =
+        doc.hem <= 0.5
+            ? mix(0.62, 0.12, doc.hem / 0.5)
+            : mix(0.12, -0.3, (doc.hem - 0.5) / 0.5);
+    return a.torso.a[1] + a.torso.length * hemT;
+}
+
+export function bottomWaist(a: Anatomy, doc: BottomDoc) {
+    const waistT = mix(0.2, 0.5, doc.rise);
+    return a.torso.a[1] + a.torso.length * waistT;
+}
+
 export function topField(
     a: Anatomy,
     doc: TopDoc,
@@ -31,11 +44,7 @@ export function topField(
     const { H } = a;
     const e = (0.0075 + layer * 0.0085) * H;
     const loose = doc.fit * 0.032 * H;
-    const hemT =
-        doc.hem <= 0.5
-            ? mix(0.62, 0.12, doc.hem / 0.5)
-            : mix(0.12, -0.3, (doc.hem - 0.5) / 0.5);
-    const hemY = a.torso.a[1] + a.torso.length * hemT;
+    const hemY = topHem(a, doc);
     const collarY = a.neck.a[1];
     const sleeve = doc.sleeve;
     const fold = 0.0026 * H * (0.4 + doc.fit);
@@ -86,7 +95,7 @@ export function topField(
         : null;
     const turtle = doc.neck === 'turtle';
     const open = doc.open;
-    const dress = hemT < 0;
+    const dress = hemY < a.torso.a[1];
     return (x, y, z) => {
         const growT =
             e +
@@ -147,8 +156,7 @@ export function bottomField(a: Anatomy, doc: BottomDoc): Field {
     const { H } = a;
     const e = 0.009 * H;
     const loose = doc.fit * 0.03 * H;
-    const waistT = mix(0.2, 0.5, doc.rise);
-    const waistY = a.torso.a[1] + a.torso.length * waistT;
+    const waistY = bottomWaist(a, doc);
     const fold = 0.003 * H * (0.35 + doc.fit);
     const foldS = 22 / H;
     if (doc.kind === 'skirt') {
@@ -165,8 +173,8 @@ export function bottomField(a: Anatomy, doc: BottomDoc): Field {
             const down = clamp((top - y) / (top - hem), 0, 1);
             const pleat =
                 pleats > 0
-                    ? Math.sin(angle * (10 + pleats * 16)) *
-                      0.0045 *
+                    ? Math.sin(angle * Math.round(10 + pleats * 12)) *
+                      (0.003 + pleats * 0.006) *
                       H *
                       smooth(0.05, 0.3, down)
                     : 0;
@@ -312,7 +320,7 @@ export function shoeFields(a: Anatomy, doc: ShoeDoc): ShoeFields {
                 d = smin(d, flat(x, y, z), 0.004 * H);
                 return d;
             },
-            toeZ: ta[2] - 0.022 * H,
+            toeZ: ta[2] + 0.008 * H,
         };
     };
     const left = shoe(a.footL, a.legL);
@@ -324,7 +332,7 @@ export function shoeFields(a: Anatomy, doc: ShoeDoc): ShoeFields {
         zone: (x, y, z) => {
             if (y < soleTop) return 1;
             const toe = (x > 0 ? left : right).toeZ;
-            return z > toe ? 2 : 0;
+            return z > toe && y < 0.055 * H ? 2 : 0;
         },
     };
 }

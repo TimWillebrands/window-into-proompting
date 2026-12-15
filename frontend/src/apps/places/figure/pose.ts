@@ -55,7 +55,7 @@ const E = (x: number, y: number, z: number, order: THREE.EulerOrder = 'XYZ') =>
 const FINGERS = ['index', 'middle', 'ring', 'pinky'] as const;
 
 const HANDS: Record<Hand, [number, number, number, number, number]> = {
-    relaxed: [0.3, 0.35, 0.4, 0.45, 0.2],
+    relaxed: [0.18, 0.22, 0.28, 0.32, 0.28],
     open: [0.02, 0.02, 0.02, 0.02, 0],
     fist: [1, 1, 1, 1, 0.8],
     grip: [0.7, 0.75, 0.8, 0.8, 0.5],

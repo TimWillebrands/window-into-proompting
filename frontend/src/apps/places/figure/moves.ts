@@ -30,7 +30,18 @@ const STAND: PoseDoc = {
 const sway = (p: PoseDoc, over: PoseDoc = {}): PoseDoc => ({ ...p, ...over });
 
 export const standMove = (stance?: PoseDoc): MoveDoc => {
-    const base = { ...STAND, ...stance };
+    const base: PoseDoc = {
+        ...STAND,
+        spine: [2, -3, 1.5],
+        head: [-5, 3, -2],
+        armL: [2, 6, 0],
+        armR: [6, 8, 0],
+        elbowL: 12,
+        elbowR: 18,
+        legL: [4, 3],
+        kneeL: 6,
+        ...stance,
+    };
     const [lean = 3, turn = 0, tilt = 0] = base.spine ?? [];
     const [nod = 0, look = 0, cock = 0] = base.head ?? [];
     const breathe = (k: number) => ({
