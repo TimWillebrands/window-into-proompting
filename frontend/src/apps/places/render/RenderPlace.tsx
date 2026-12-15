@@ -6,8 +6,10 @@ import {
     getRenderDraftsKey,
     getWorldsPartyIdPlaces,
 } from '../../../api/party-zone';
+import { figuresPending } from '../figure/runtime';
 import { meshesPending } from '../scene/meshes';
 import PlaceScene from '../scene/PlaceScene';
+import { asDrafted } from '../scene/scenes';
 
 export interface RenderRequest {
     placeId: string;
@@ -29,14 +31,6 @@ const ready = () => {
     document.documentElement.dataset.renderReady = '1';
 };
 
-function asDrafted(furni: FurniView[], placeId: string): FurniView[] {
-    return furni
-        .filter((f) => f.placeId !== placeId || f.kind !== 'feature')
-        .map((f) =>
-            f.placeId === placeId ? { ...f, tileX: null, tileZ: null } : f,
-        );
-}
-
 async function load({ world, placeId, draft }: RenderRequest): Promise<Drawn> {
     const snapshot = (await getWorldsPartyIdPlaces(world)).data;
     const places = snapshot.places ?? [];
@@ -53,7 +47,7 @@ async function load({ world, placeId, draft }: RenderRequest): Promise<Drawn> {
         place,
         places: places.map((p) => (p.id === placeId ? place : p)),
         bodies: snapshot.bodies ?? [],
-        furni: draft ? asDrafted(furni, placeId) : furni,
+        furni: draft ? asDrafted(furni, place) : furni,
     };
 }
 
@@ -76,7 +70,10 @@ export default function RenderPlace(request: RenderRequest) {
         let frame = 0;
         const tick = () => {
             const drawing = document.querySelector('canvas') !== null;
-            settled = drawing && !meshesPending() ? settled + 1 : 0;
+            settled =
+                drawing && !meshesPending() && !figuresPending()
+                    ? settled + 1
+                    : 0;
             if (settled >= SETTLED_FRAMES) return ready();
             frame = requestAnimationFrame(tick);
         };

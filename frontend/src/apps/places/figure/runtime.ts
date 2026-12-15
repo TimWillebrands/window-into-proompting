@@ -70,6 +70,9 @@ export interface Quality extends Detail {
     face: number;
 }
 
+const loading = new Set<symbol>();
+export const figuresPending = () => loading.size > 0;
+
 export function useFigure(
     doc: FigureDoc,
     quality: Quality,
@@ -78,6 +81,8 @@ export function useFigure(
     const shown = useRef<FigureObject | null>(null);
     useEffect(() => {
         let gone = false;
+        const request = Symbol();
+        loading.add(request);
         Promise.all([compiled(doc, quality), loadPrints(svgsOf(doc))])
             .then(([c, images]) => {
                 if (gone) return;
@@ -90,9 +95,11 @@ export function useFigure(
                 shown.current = built;
                 setFigure(built);
             })
-            .catch((e) => console.warn('Figure failed', e));
+            .catch((e) => console.warn('Figure failed', e))
+            .finally(() => loading.delete(request));
         return () => {
             gone = true;
+            loading.delete(request);
         };
     }, [doc, quality]);
     useEffect(

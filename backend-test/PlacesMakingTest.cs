@@ -31,6 +31,62 @@ public partial class PlacesTest
     }
 
     [Fact]
+    public async Task Cheering_IsDirected_WithoutTakingOverThePerformer()
+    {
+        var (partyId, denise, pieter) = await _fx.CreateWorldAsync();
+        var places = _fx.Places(partyId);
+        var centre = (await places.GetSnapshotAsync()).Places.Single(p => p.Name == "the city centre");
+        await places.MoveAsync(denise, centre.Id, "bridge");
+        await places.MoveAsync(pieter, centre.Id, "bridge");
+        _fx.Time.Advance(TimeSpan.FromMinutes(2));
+        Assert.NotNull(await places.SetPoseAsync(denise, Poses.Strike, null));
+        Assert.Null(await places.SetPoseAsync(pieter, Poses.Cheer, null));
+        Assert.Null(await places.SetPoseAsync(pieter, Poses.Cheer, pieter));
+        Assert.NotNull(await places.SetPoseAsync(pieter, Poses.Cheer, denise));
+        Assert.Contains("cheering you on", await places.GetSituationAsync(denise));
+        var bodies = (await places.GetSnapshotAsync()).Bodies;
+        var performer = bodies.Single(b => b.ParticipantId == denise);
+        var audience = bodies.Single(b => b.ParticipantId == pieter);
+        Assert.Equal(Poses.Strike, performer.Pose);
+        Assert.Equal(Poses.Bow, PartyTown.World.Self.Touch.Response(performer, audience, "Pieter")?.Verb);
+        Assert.NotNull(await places.SetPoseAsync(denise, Poses.Bow, null));
+        _fx.Time.Advance(TimeSpan.FromSeconds(15));
+        bodies = (await places.GetSnapshotAsync()).Bodies;
+        Assert.Null(bodies.Single(b => b.ParticipantId == denise).Pose);
+        Assert.Equal(Poses.Cheer, bodies.Single(b => b.ParticipantId == pieter).Pose);
+        await places.MoveAsync(denise, centre.Id, "bench");
+        Assert.Null((await places.GetSnapshotAsync()).Bodies.Single(b => b.ParticipantId == pieter).Pose);
+    }
+
+    [Fact]
+    public async Task TheCafeHasAPerformanceAndADedicationForTheNextListener()
+    {
+        var (partyId, denise, pieter) = await _fx.CreateWorldAsync();
+        var places = _fx.Places(partyId);
+        var snapshot = await places.GetSnapshotAsync();
+        var cafe = snapshot.Places.Single(p => p.Name == "the Café");
+        var lobby = snapshot.Places.Single(p => p.Name == "the Lobby");
+        Assert.Contains(snapshot.Furni, f => f.PlaceId == lobby.Id && f.FurniId == "moon-gate" && f.Leaves);
+        await places.MoveAsync(denise, cafe.Id, "counter");
+        await places.MoveAsync(pieter, cafe.Id, "records");
+        _fx.Time.Advance(TimeSpan.FromMinutes(2));
+        Assert.NotNull(await places.DoFeatureAsync(denise, cafe.Id, "stage-mic", "a tiny song"));
+        var performer = (await places.GetSnapshotAsync()).Bodies.Single(b => b.ParticipantId == denise);
+        Assert.Equal("open-mic", performer.SpotId);
+        Assert.Equal(Poses.Strike, performer.Pose);
+        Assert.NotNull(await places.DoFeatureAsync(denise, cafe.Id, "listening-booth", "Side B, for Pieter"));
+        var listener = (await places.GetSnapshotAsync()).Bodies.Single(b => b.ParticipantId == denise);
+        Assert.Equal("records", listener.SpotId);
+        Assert.Null(listener.Pose);
+        Assert.Equal(Posture.Sitting, listener.Posture);
+        Assert.Contains("Side B, for Pieter", await places.GetSituationAsync(pieter));
+        Assert.NotNull(await places.SetPoseAsync(pieter, Poses.HighFive, denise));
+        _fx.Time.Advance(TimeSpan.FromSeconds(25));
+        var seated = (await places.GetSnapshotAsync()).Bodies;
+        Assert.All(seated, b => Assert.Equal(Posture.Sitting, b.Posture));
+    }
+
+    [Fact]
     public async Task Restyling_DrawsThePrintsItAsked_AndKeepsTheRestOfTheDesign()
     {
         var (partyId, denise, _) = await _fx.CreateWorldAsync();

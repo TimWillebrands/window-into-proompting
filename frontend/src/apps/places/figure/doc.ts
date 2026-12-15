@@ -9,6 +9,7 @@ export interface BodyDoc {
     build: number;
     curve: number;
     shoulders: number;
+    shoulderSlope?: number;
     hips: number;
     legs: number;
     head: number;
@@ -181,6 +182,7 @@ export interface BlobDoc {
 
 export type Socket =
     | 'head'
+    | 'crown'
     | 'face'
     | 'ear-l'
     | 'ear-r'

@@ -31,7 +31,27 @@ public sealed class TogetherApp(IGrainFactory grains) : IWorldApp
             sb.AppendLine($"You're {Poses.Describe(pose, spot, ctx.NameOf(with))}.");
             affordances.Add(new Affordance(Id, $"Let go of {ctx.NameOf(with)}", 0, with, "end"));
         }
-        foreach (var other in company.Take(3))
+        var nowMs = ctx.Now.ToUnixTimeMilliseconds();
+        if (me.PoseWith is null)
+        {
+            foreach (var other in company)
+            {
+                var name = ctx.NameOf(other.ParticipantId);
+                var response = Touch.Response(me, other, name);
+                if (response is null) continue;
+                var (verb, label) = response.Value;
+                var offer = new Affordance(Id, label, 1, other.ParticipantId, verb);
+                if (Touch.LastDone(offer.Key, ctx.RecentOwn) is { } last && nowMs - last < Touch.Again.TotalMilliseconds) continue;
+                affordances.Add(offer);
+                break;
+            }
+            if (me.Pose is null && spot.Poses.Contains(Poses.Dance))
+            {
+                var show = new Affordance(Id, $"Strike a pose for the crowd {spot.At} {spot.Name}", 0, me.ParticipantId, Poses.Strike);
+                if (Touch.Fits(Poses.Strike, true, Touch.LastDone(show.Key, ctx.RecentOwn), nowMs)) affordances.Add(show);
+            }
+        }
+        foreach (var other in company.Where(b => b.Pose is null || !Poses.Pair.Contains(b.Pose) || b.PoseWith == me.ParticipantId).Take(3))
         {
             var myTies = grains.GetGrain<IPersonaTiesGrain>(WorldKeys.Life(ctx.PartyId, ctx.Self.Id));
             var theirTies = grains.GetGrain<IPersonaTiesGrain>(WorldKeys.Life(ctx.PartyId, other.ParticipantId));
@@ -39,7 +59,6 @@ public sealed class TogetherApp(IGrainFactory grains) : IWorldApp
             var theirs = await theirTies.GetTieAsync(ctx.Self.Id);
             var mutual = await myTies.GetClosestAsync() == other.ParticipantId && await theirTies.GetClosestAsync() == ctx.Self.Id;
             var name = ctx.NameOf(other.ParticipantId);
-            var nowMs = ctx.Now.ToUnixTimeMilliseconds();
             var moment = Touch.Moment(nowMs, me.ArrivedAt, other.ArrivedAt, Math.Max(mine.LastAt, theirs.LastAt));
             foreach (var p in Touch.Offered(allowed, mine, theirs, mutual, book.Partners(ctx.Self.Id, other.ParticipantId)))
             {
@@ -61,13 +80,28 @@ public sealed class TogetherApp(IGrainFactory grains) : IWorldApp
             await places.SetPoseAsync(ctx.Self.Id, null, null);
             return new ActOutcome("pose", $"lets go of {ctx.NameOf(other)}", null, other);
         }
-        var done = await places.SetPoseAsync(ctx.Self.Id, verb, other);
-        return done is null ? null : new ActOutcome("pose", $"is {done}", null, other);
+        var solo = verb is Poses.Strike or Poses.Wave or Poses.Bow or Poses.Dance;
+        var done = await places.SetPoseAsync(ctx.Self.Id, verb, solo ? null : other);
+        return done is null ? null : new ActOutcome("pose", $"is {done}", null, other == ctx.Self.Id ? null : other);
     }
 }
 
 public static class Touch
 {
+    public static (string Verb, string Label)? Response(Body me, Body other, string name) => other.Pose switch
+    {
+        Poses.Cheer when other.PoseWith == me.ParticipantId && me.Pose != Poses.Bow
+            => (Poses.Bow, $"Take a bow for {name}, who's cheering you on"),
+        Poses.Strike when FreeToRespond(me) => (Poses.Cheer, $"Cheer on {name}'s pose"),
+        Poses.Dance when me.Pose is null => (Poses.Dance, $"Join {name} on the dance floor"),
+        Poses.Dance when FreeToRespond(me) => (Poses.Cheer, $"Cheer on {name}'s dancing"),
+        Poses.Wave when FreeToRespond(me) => (Poses.Wave, $"Wave back to {name}"),
+        _ => null,
+    };
+
+    private static bool FreeToRespond(Body me)
+        => me.Pose is null or Poses.Lean or Poses.Think || Poses.Sitting.Contains(me.Pose);
+
     public static List<string> Offered(IReadOnlyCollection<string> allowed, TieRead mine, TieRead theirs, bool mutualClosest, bool partners = false)
         => allowed.Where(p => (partners ? !Strained(mine) && !Strained(theirs) : Allows(p, mine) && Allows(p, theirs))
             && !(Intimate(p) && !(mutualClosest || partners))).ToList();

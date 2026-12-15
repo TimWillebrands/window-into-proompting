@@ -27,6 +27,7 @@ export interface Anatomy {
     footL: Loft;
     footR: Loft;
     chest: Field;
+    shoulder: Field;
     trunk: Field;
     head: Field;
     skull: Field;
@@ -81,7 +82,13 @@ function handField(posed: Posed, side: 'l' | 'r', H: number): Field {
     const palm = capsule(wrist, knuckle, 0.019 * H, 0.024 * H);
     const palmFlat = (x: number, y: number, z: number) => palm(x, y, z);
     const parts: Field[] = [];
-    parts.push(capsule(knuckle, j('middle_04_leaf'), 0.021 * H, 0.015 * H));
+    for (const finger of ['index', 'middle', 'ring', 'pinky']) {
+        const base = j(`${finger}_01`);
+        parts.push(
+            capsule(wrist, base, 0.016 * H, 0.012 * H),
+            capsule(base, j(`${finger}_04_leaf`), 0.009 * H, 0.006 * H),
+        );
+    }
     parts.push(
         capsule(j('thumb_01'), j('thumb_02'), 0.011 * H, 0.0095 * H),
         capsule(j('thumb_02'), j('thumb_03'), 0.0095 * H, 0.0085 * H),
@@ -218,9 +225,10 @@ export function anatomy(
                 v: 0.056 * H * thick * (1 + muscle * 0.2),
                 ov: 0.004 * H,
             },
-            { t: 0.88, u: chestW * 0.975, v: 0.05 * H * thick },
-            { t: 0.965, u: chestW * 0.61, v: 0.036 * H * thick },
-            { t: 1, u: 0.03 * H, v: 0.03 * H },
+            { t: 0.83, u: chestW * 0.975, v: 0.05 * H * thick },
+            { t: 0.91, u: chestW * 0.75, v: 0.039 * H * thick },
+            { t: 0.97, u: chestW * 0.4, v: 0.031 * H },
+            { t: 1, u: 0.025 * H, v: 0.025 * H },
         ],
     );
 
@@ -256,8 +264,8 @@ export function anatomy(
                 a,
                 w,
                 [
-                    { t: 0, u: 0.036 * r, v: 0.036 * r },
-                    { t: 0.12, u: 0.038 * r, v: 0.038 * r },
+                    { t: 0, u: 0.033 * r, v: 0.032 * r },
+                    { t: 0.1, u: 0.035 * r, v: 0.034 * r },
                     { t: 0.3, u: 0.031 * r, v: 0.032 * r },
                     { t: elbow - 0.03, u: 0.0255 * r, v: 0.0265 * r },
                     { t: elbow + 0.1, u: 0.028 * r, v: 0.029 * r },
@@ -319,7 +327,14 @@ export function anatomy(
     const footL = foot('l');
     const footR = foot('r');
     const chestField = torsoField(torso, body, H);
-    const kArm = 0.05 * H;
+    const collar = capsule(
+        [neckR * 0.75, neckBase[1] - 0.015 * H, -0.004 * H],
+        left.loft.a,
+        0.026 * H,
+        left.loft.radii(0)[1],
+    );
+    const shoulder: Field = (x, y, z) => collar(Math.abs(x), y, z);
+    const kArm = 0.029 * H;
     const kLeg = 0.05 * H;
     const soft = voxel * 1.1;
     const apart = (d: number, x: number, y: number, depth = 1) => {
@@ -333,6 +348,7 @@ export function anatomy(
     };
     const trunk: Field = (x, y, z) => {
         let d = chestField(x, y, z);
+        d = smin(d, shoulder(x, y, z), kArm);
         d = smin(d, neck.d(x, y, z), 0.03 * H);
         d = smin(d, (x > 0 ? left : right).loft.d(x, y, z), kArm);
         d = smin(d, (x > 0 ? legL : legR).loft.d(x, y, z), kLeg);
@@ -355,6 +371,7 @@ export function anatomy(
         footL,
         footR,
         chest: chestField,
+        shoulder,
         trunk,
         head,
         skull,

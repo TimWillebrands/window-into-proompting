@@ -4,6 +4,13 @@ namespace PartyTown.World.Places;
 
 public static partial class PlaceDesign
 {
+    public const string PlanExample = """
+        {"name":"the Last Encore","at":"at","purpose":"where people try a song and leave a dedication",
+         "description":"A little velvet stage faces a booth full of records.",
+         "spots":[{"name":"the open mic","set":"star-stage"},{"name":"the record nook","set":"listening-booth","tint":{"fabric":"wine"}}],
+         "scene":{"plan":"auto","ambience":"dust"}}
+        """;
+
     public const string IndoorExample = """
         {"name": "the Groove Cellar", "at": "at", "description": "a record shop that turned into a listening room, warm and a bit dusty", "purpose": "where people dig through records and stay for one more side",
          "spots": [{"id": "crates", "name": "the record crates", "at": "at", "capacity": 3, "seat": false, "poses": ["lean"]},
@@ -56,7 +63,15 @@ public static partial class PlaceDesign
         {"name": "the Rooftop Bar", "at": "at", "description": "one sentence a visitor would notice", "purpose": "what people come here for, one plain line", "spots": [...], "scene": {...}}
         "at" is the preposition: "at the Rooftop Bar", "in the park". "purpose": plain words, no slogan: "where people go for a drink after work".
 
-        THE SHORT WAY (this alone makes a good place)
+        QUICK PLAN for a public place
+        {{{PlanExample}}}
+        Give 2 to 6 spots in order from back left. Each needs a name and a set (one freestanding catalogue prefab up to 3x3).
+        Try star-stage for performances, listening-booth for dedications, moon-gate for wishes, or mix a dance-floor with a bar-set.
+        The planner adds a way in, floor treatments, lighting, paths, seats, capacity, poses and ids. Override id, capacity, poses or seat per spot.
+        Put tint, text or a custom do/gives/leaves/feeds directly on a spot. Override mood in scene. Omit map, props, entrances and scene.spots.
+        For homes, wall objects, raised tabletop items or a precise layout use the full map below instead and omit plan.
+
+        FULL MAP
         1. Map: "map" is an array of equal-length strings, 8 to 20 wide and 7 to 16 tall, one char per tile. The first row is the back; x counts right, z counts down. The viewer looks from the bottom-right.
            {{{(outdoor
             ? "Outdoors: no walls. Edge the back row and left column with 'H' houses, 'h' hedge, 'x' fence or water. Add \"entrances\": {\"*\": [x, z]} on a walkable edge tile and \"outdoor\": true."

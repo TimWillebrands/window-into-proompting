@@ -11,7 +11,7 @@ import './scene.css';
 interface Props {
     appearance: Appearance | null | undefined;
     fallbackColour: string;
-    mood: 'idle' | 'dance' | 'wave';
+    mood: 'idle' | 'dance' | 'wave' | 'strike' | 'cheer' | 'bow';
 }
 
 const DRESSING_GL = canvasRenderer({ alpha: true, antialias: false });
@@ -57,7 +57,7 @@ export default function DressingRoom({
                 flat
                 dpr={dpr}
                 style={PIXEL_STYLE}
-                camera={{ position: [0, 1.15, 3.6], fov: 30 }}
+                camera={{ position: [0, 1.15, 3.95], fov: 30 }}
                 gl={DRESSING_GL}
             >
                 <ambientLight intensity={0.9} color="#fff1f6" />
@@ -79,7 +79,7 @@ export default function DressingRoom({
                     intensity={4}
                     color="#ff8fc8"
                 />
-                <Aim y={0.78} />
+                <Aim y={0.85} />
                 <Podium spin={spin} look={look} mood={mood} />
                 <Pixelate />
             </Canvas>

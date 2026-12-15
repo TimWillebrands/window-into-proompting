@@ -1,5 +1,5 @@
 import type { Anatomy } from './anatomy';
-import { clamp, type Loft, smooth, type V3 } from './sdf';
+import { clamp, smooth, type V3 } from './sdf';
 import { boneIndex, joint, type Posed } from './skeleton';
 
 const idx = (name: string) => boneIndex.get(name) as number;
@@ -64,19 +64,14 @@ export function bodySkinner(a: Anatomy, posed: Posed): Skinner {
         }
     };
 
-    const armWeights = (
-        arm: Loft,
-        t: number,
-        side: 'l' | 'r',
-        w: Weights,
-        k: number,
-    ) => {
+    const armWeights = (t: number, side: 'l' | 'r', w: Weights, k: number) => {
         const wrist = smooth(0.97, 1.03, t);
         const elbow = smooth(a.elbow - 0.07, a.elbow + 0.07, t);
-        add(w, idx(`upperarm_${side}`), k * (1 - elbow));
+        const cap = 0.62 * (1 - smooth(-0.035, 0.19, t));
+        add(w, idx(`clavicle_${side}`), k * cap);
+        add(w, idx(`upperarm_${side}`), k * (1 - elbow) * (1 - cap));
         add(w, idx(`lowerarm_${side}`), k * elbow * (1 - wrist));
         add(w, idx(`hand_${side}`), k * wrist);
-        void arm;
     };
 
     const legWeights = (t: number, side: 'l' | 'r', w: Weights, k: number) => {
@@ -120,7 +115,7 @@ export function bodySkinner(a: Anatomy, posed: Posed): Skinner {
             );
             add(w, idx('neck_01'), kN * (1 - up));
             add(w, idx('Head'), kN * up);
-            armWeights(arm, tA, side, w, kA);
+            armWeights(tA, side, w, kA);
             legWeights(tL, side, w, kL);
             add(w, idx(`foot_${side}`), kF);
 

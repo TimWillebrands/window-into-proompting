@@ -12,6 +12,25 @@ public class TouchTest
     private static readonly TieRead Close = new(20, 0.5);
 
     [Fact]
+    public void CompanyCanWaveBackJoinADanceOrCheerFromTheSidelines()
+    {
+        var me = new Body { ParticipantId = Guid.NewGuid() };
+        var other = new Body { ParticipantId = Guid.NewGuid(), Pose = Poses.Wave };
+        Assert.Equal(Poses.Wave, Touch.Response(me, other, "Denise")?.Verb);
+        other.Pose = Poses.Dance;
+        Assert.Equal(Poses.Dance, Touch.Response(me, other, "Denise")?.Verb);
+        me.Pose = Poses.Lounge;
+        Assert.Equal(Poses.Cheer, Touch.Response(me, other, "Denise")?.Verb);
+        other.Pose = Poses.Strike;
+        Assert.Equal(Poses.Cheer, Touch.Response(me, other, "Denise")?.Verb);
+        me.Pose = Poses.Hug;
+        Assert.Null(Touch.Response(me, other, "Denise"));
+        other.Pose = Poses.Cheer;
+        other.PoseWith = Guid.NewGuid();
+        Assert.Null(Touch.Response(me, other, "Denise"));
+    }
+
+    [Fact]
     public void Strangers_GetNothing() => Assert.Empty(Touch.Offered(All, Stranger, Friend, false));
 
     [Fact]

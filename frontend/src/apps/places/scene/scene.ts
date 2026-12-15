@@ -300,8 +300,14 @@ export function parseScene(
                 if (t.x < 0 || t.y < 0 || t.x >= w || t.y >= h) continue;
                 stands.push({ tile: t, face: faceTowards(t, at) });
             }
+        const stage = ground(at.x, at.y) === 'stage';
+        const rank = (t: Pt) => {
+            if (!stage || ground(t.x, t.y) === 'stage') return 0;
+            return t.y > at.y ? 1 : 2;
+        };
         stands.sort(
             (a, b) =>
+                rank(a.tile) - rank(b.tile) ||
                 dist(a.tile, at) - dist(b.tile, at) ||
                 a.tile.y - b.tile.y ||
                 a.tile.x - b.tile.x,
@@ -391,7 +397,7 @@ export function entrance(
     return { x: 0, y: 0 };
 }
 
-const paths = new Map<string, Pt[]>();
+const pathsByGrid = new WeakMap<Scene, Map<string, Pt[]>>();
 
 const connected = (p: Pt[]) =>
     p.every(
@@ -401,7 +407,12 @@ const connected = (p: Pt[]) =>
     );
 
 export function pathIn(s: Scene, from: Pt, to: Pt): Pt[] {
-    const k = `${s.def.id}:${s.blocked.size}:${key(from)}>${key(to)}`;
+    let paths = pathsByGrid.get(s);
+    if (!paths) {
+        paths = new Map();
+        pathsByGrid.set(s, paths);
+    }
+    const k = `${key(from)}>${key(to)}`;
     const hit = paths.get(k);
     if (hit) return hit;
     let p = findPath(from, to, s.w, s.h, s.blocked);

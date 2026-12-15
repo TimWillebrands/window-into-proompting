@@ -95,6 +95,8 @@ public static class Catalog
         ["tights"] = "pair of tights", ["fishnets"] = "pair of fishnets", ["skinny-jeans"] = "skinny jeans", ["baggy-jeans"] = "baggy jeans",
         ["plaid-skirt"] = "plaid skirt", ["mini-skirt"] = "mini skirt", ["bootcut"] = "bootcut jeans", ["cargo"] = "cargo pants",
         ["feather-cloak"] = "hooded feather cloak", ["staff"] = "raven-topped staff",
+        ["cat-cans"] = "pair of cat-ear headphones", ["frog-prince"] = "tiny frog prince", ["ram-horns"] = "pair of gilded ram horns",
+        ["halo"] = "halo with apprentice wings", ["varsity"] = "varsity jacket", ["star-knit"] = "starry jumper", ["racer"] = "racing jersey",
     };
 
     private static readonly Dictionary<string, string> Cuts = new()

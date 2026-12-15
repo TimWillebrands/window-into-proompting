@@ -92,11 +92,12 @@ export function topField(
             e +
             0.012 * H * smooth(shoulderY - 0.1 * H, shoulderY - 0.2 * H, y) +
             loose * (0.5 + 0.8 * smooth(shoulderY, hemY, y));
-        const growS = e + loose * 0.9;
         const thigh = (x > 0 ? a.legL : a.legR).d(x, y, z) - growT;
         let d = smin(a.chest(x, y, z) - growT, thigh, 0.03 * H);
-        const reach = x > 0 ? a.armL : a.armR;
-        const onArm = reach.d(x, y, z) < 0.06 * H && reach.t > sleeve;
+        const arm = x > 0 ? a.armL : a.armR;
+        const armD = arm.d(x, y, z);
+        const t = arm.t;
+        const onArm = armD < 0.06 * H && t > sleeve;
         if (!onArm) d = smin(d, over(x, y, z) - e - 0.004 * H, a.soft * 1.5);
         if (dress) {
             const below = Math.max(0, a.torso.a[1] + 0.08 * H - y);
@@ -110,12 +111,18 @@ export function topField(
                 0.03 * H,
             );
         }
+        d = sint(d, hemY - y, a.soft);
         if (sleeve > 0.01) {
-            const arm = x > 0 ? a.armL : a.armR;
+            const growS =
+                e +
+                loose *
+                    (0.5 +
+                        0.4 * smooth(0, 0.32, t) -
+                        0.52 * smooth(0.82, 0.97, t));
             let s = arm.d(x, y, z, growS);
-            const t = arm.t;
             s = sint(s, (t - sleeve) * arm.length, a.soft);
-            d = smin(d, s, 0.032 * H);
+            d = smin(d, a.shoulder(x, y, z) - e - loose * 0.5, 0.026 * H);
+            d = smin(d, s, 0.026 * H);
             d += folds(x, y, z, foldS, fold) * smooth(0, 0.2, t);
         } else {
             d += folds(x, y, z, foldS, fold * 0.7);
@@ -127,7 +134,6 @@ export function topField(
             d = sint(d, y - collarY - 0.018 * H - Math.abs(x) * 0.1, a.soft);
         }
         if (hood) d = smin(d, hood(x, y, z), 0.03 * H);
-        d = sint(d, hemY - y, a.soft);
         if (open) {
             const gap =
                 (0.016 + 0.012 * smooth(collarY, hemY, y)) * H - Math.abs(x);

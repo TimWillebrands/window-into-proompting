@@ -1,5 +1,6 @@
 import {
     CheckBox,
+    ComboBox,
     CommandButton,
     FieldRow,
     GroupBox,
@@ -12,7 +13,6 @@ import {
     TextBox,
     Toolbar,
     ToolbarButton,
-    ToolbarSeparator,
 } from '@partytown/ui';
 import { useState } from 'react';
 import type { Body } from '../../api/model/body';
@@ -30,6 +30,7 @@ import {
     usePostWorldsPartyIdPlacesThingsRemove,
 } from '../../api/party-zone';
 import { WORLD_ID } from '../../lib/world';
+import { PAIRED } from './figure/moves';
 import { FLOOR_COLOURS, WALL_COLOURS } from './scene/surfaces';
 
 const POSE_ICON: Record<string, [IconName, string]> = {
@@ -41,6 +42,9 @@ const POSE_ICON: Record<string, [IconName, string]> = {
     'cross-legged': ['meditate', 'Sit'],
     think: ['think', 'Think'],
     wave: ['wave', 'Wave'],
+    strike: ['sparkle', 'Pose'],
+    cheer: ['hearts', 'Cheer'],
+    bow: ['meditate', 'Bow'],
     hug: ['hug', 'Hug'],
     'slow-dance': ['hearts', 'Slow dance'],
     'high-five': ['hand', 'High five'],
@@ -59,10 +63,11 @@ export function PoseBar({
     floating?: boolean;
 }) {
     const pose = usePostWorldsPartyIdPlacesPose();
+    const [selected, select] = useState('');
     const spot = (place.spots ?? []).find(
         (s) => s.id === (me.destSpotId ?? me.spotId),
     );
-    if (!spot) return null;
+    if (!spot || me.asleep) return null;
     const company = bodies.filter(
         (b) =>
             b.participantId !== me.participantId &&
@@ -71,12 +76,18 @@ export function PoseBar({
             b.spotId === spot.id &&
             !b.asleep,
     );
-    const solo = [...(spot.poses ?? []), 'think', 'wave'];
+    const partner = company.find((b) => b.participantId === selected);
+    const partnered =
+        partner?.pose &&
+        PAIRED.has(partner.pose) &&
+        partner.poseWith !== me.participantId;
+    const solo = [...(spot.poses ?? []), 'think', 'wave', 'strike', 'bow'];
     const pairs = [
-        'hug',
+        'cheer',
         'high-five',
+        'hug',
         'hold-hands',
-        ...((spot.poses ?? []).includes('dance') ? ['slow-dance'] : []),
+        ...(solo.includes('dance') ? ['slow-dance'] : []),
     ];
     const strike = (p: string | null, withId?: string) =>
         pose.mutate({
@@ -97,30 +108,59 @@ export function PoseBar({
                 key={`${withBody?.participantId ?? ''}:${p}`}
                 icon={<Icon name={icon} />}
                 pressed={on}
-                disabled={pose.isPending}
-                title={withBody ? `${label} ${withBody.name}` : label}
+                disabled={pose.isPending || (!!withBody && !!me.destPlaceId)}
+                title={withBody ? `${label} · ${withBody.name}` : label}
                 onClick={() =>
                     on
                         ? strike(null)
                         : strike(p, withBody?.participantId ?? undefined)
                 }
             >
-                {withBody
-                    ? `${label.split(' ')[0]} ${(withBody.name ?? '').split(' ')[0]}`
-                    : label}
+                {label}
             </ToolbarButton>
         );
     };
     const bar = (
-        <Toolbar
-            labels="below"
-            aria-label="Poses"
-            className="justify-center self-center"
-        >
-            {solo.map((p) => button(p))}
-            {company.length > 0 ? <ToolbarSeparator /> : null}
-            {company.slice(0, 3).flatMap((b) => pairs.map((p) => button(p, b)))}
-        </Toolbar>
+        <Stack align="center" gap="xs">
+            {company.length > 0 ? (
+                <ComboBox
+                    aria-label="Pose with"
+                    value={partner?.participantId ?? ''}
+                    onChange={(e) => select(e.target.value)}
+                    options={[
+                        { value: '', label: 'Solo poses' },
+                        ...company.map((b) => ({
+                            value: b.participantId ?? '',
+                            label: `With ${b.name}${b.pose ? ` · ${b.pose.replaceAll('-', ' ')}` : ''}`,
+                        })),
+                    ]}
+                />
+            ) : null}
+            <Toolbar
+                labels="below"
+                aria-label="Poses"
+                className="justify-center"
+            >
+                {partner
+                    ? pairs
+                          .filter((p) => !partnered || p === 'cheer')
+                          .map((p) => button(p, partner))
+                    : solo.map((p) => button(p))}
+                {me.pose ? (
+                    <ToolbarButton
+                        icon={<Icon name="refresh" />}
+                        disabled={pose.isPending}
+                        title={`End ${me.pose.replaceAll('-', ' ')}`}
+                        onClick={() => strike(null)}
+                    >
+                        Relax
+                    </ToolbarButton>
+                ) : null}
+            </Toolbar>
+            {pose.isError ? (
+                <span role="alert">That pose is unavailable here.</span>
+            ) : null}
+        </Stack>
     );
     return floating ? <HudPanel className="mx-10">{bar}</HudPanel> : bar;
 }

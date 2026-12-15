@@ -10,17 +10,22 @@ public static class Poses
     public const string CrossLegged = "cross-legged";
     public const string Think = "think";
     public const string Wave = "wave";
+    public const string Strike = "strike";
+    public const string Cheer = "cheer";
+    public const string Bow = "bow";
     public const string Hug = "hug";
     public const string SlowDance = "slow-dance";
     public const string HighFive = "high-five";
     public const string HoldHands = "hold-hands";
 
-    public static readonly string[] Anywhere = { Think, Wave };
+    public static readonly string[] Anywhere = { Think, Wave, Strike, Bow };
     public static readonly string[] Pair = { Hug, SlowDance, HighFive, HoldHands };
     public static readonly string[] Sitting = { Lounge, Perch, CrossLegged };
 
     public static TimeSpan? Lasts(string pose) => pose switch
     {
+        Strike or Cheer => TimeSpan.FromSeconds(45),
+        Bow => TimeSpan.FromSeconds(12),
         Hug or HighFive or Wave => TimeSpan.FromSeconds(20),
         _ => null,
     };
@@ -29,7 +34,7 @@ public static class Poses
     {
         Lie => Posture.Lying,
         Lounge or Perch or CrossLegged => Posture.Sitting,
-        Lean or Dance or Hug or SlowDance or HighFive or HoldHands => Posture.Standing,
+        Strike or Cheer or Bow or Wave or Think or Lean or Dance or Hug or SlowDance or HighFive or HoldHands => Posture.Standing,
         _ => current,
     };
 
@@ -37,7 +42,10 @@ public static class Poses
     {
         var all = spot.Poses.Concat(Anywhere).ToList();
         if (company)
+        {
+            all.Add(Cheer);
             all.AddRange(Pair.Where(p => p != SlowDance || spot.Poses.Contains(Dance)));
+        }
         return all.Distinct().ToList();
     }
 
@@ -54,6 +62,9 @@ public static class Poses
             CrossLegged => $"sitting cross-legged {at}",
             Think => $"lost in thought {at}",
             Wave => $"waving {at}",
+            Strike => $"striking a pose {at}",
+            Cheer => $"cheering {with ?? "someone"} on {at}",
+            Bow => $"taking a bow {at}",
             Hug => $"hugging {with ?? "someone"} {at}",
             SlowDance => $"slow-dancing with {with ?? "someone"} {at}",
             HighFive => $"high-fiving {with ?? "someone"} {at}",
@@ -68,6 +79,8 @@ public static class Poses
         var t = intent.ToLowerInvariant();
         (string Pose, string[] Words)[] cues =
         {
+            (Strike, new[] { "strike a pose", "pose for", "show off", "vogue" }),
+            (Bow, new[] { "take a bow", "bow to" }),
             (SlowDance, new[] { "slow dance", "slow-dance", "slowdance" }),
             (Hug, new[] { "hug", "embrace" }),
             (HighFive, new[] { "high five", "high-five" }),

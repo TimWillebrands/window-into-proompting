@@ -11,13 +11,15 @@ interface Mount {
     t?: number;
 }
 
-function mount(a: Anatomy, posed: Posed, socket: Socket): Mount {
+function mount(a: Anatomy, posed: Posed, socket: Socket, crown: number): Mount {
     const s = a.headH;
     const c = a.headC;
     const side = socket.endsWith('-l') ? 'l' : 'r';
     const arm = side === 'l' ? a.armL : a.armR;
     const leg = side === 'l' ? a.legL : a.legR;
     switch (socket) {
+        case 'crown':
+            return { at: [c[0], crown, c[2]], bone: 'Head' };
         case 'head':
             return { at: c, bone: 'Head' };
         case 'face':
@@ -193,8 +195,9 @@ export function buildExtra(
     posed: Posed,
     h: number,
     grow: number,
+    crown: number,
 ): Extra[] {
-    const m = mount(a, posed, e.socket);
+    const m = mount(a, posed, e.socket, crown);
     const out: Extra[] = [];
     for (const metal of [false, true]) {
         const blobs = e.blobs.filter((b) => !!b.metal === metal);

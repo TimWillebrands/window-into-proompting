@@ -13,7 +13,7 @@ interface RawClip {
 const RAW = clips as unknown as Record<string, RawClip>;
 const PELVIS_REST = 0.917;
 const PELVIS_BACK = 0.05;
-const POSE_FPS = 12;
+const POSE_FPS = 18;
 
 function rigClip(name: string, pelvisScale: number): THREE.AnimationClip {
     const src = RAW[name];
@@ -98,12 +98,28 @@ export class Puppet {
         this.mixer.update(dt);
     }
 
-    tick(dt: number) {
+    get phase() {
+        return this.current
+            ? this.current.time / this.current.getClip().duration
+            : 0;
+    }
+
+    tick(dt: number, sharedTime?: number) {
         this.due += dt;
         const frames = Math.floor(this.due * POSE_FPS);
-        if (frames < 1) return;
-        this.mixer.update(frames / POSE_FPS);
-        this.due -= frames / POSE_FPS;
+        if (frames < 1) return false;
+        const step = frames / POSE_FPS;
+        if (sharedTime !== undefined && this.current) {
+            const loop = this.current.getClip().duration;
+            this.current.time =
+                (((Math.floor(sharedTime * POSE_FPS) / POSE_FPS - step) %
+                    loop) +
+                    loop) %
+                loop;
+        }
+        this.mixer.update(step);
+        this.due -= step;
+        return true;
     }
 
     dispose() {

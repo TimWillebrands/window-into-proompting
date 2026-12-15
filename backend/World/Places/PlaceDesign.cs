@@ -479,10 +479,17 @@ public static partial class PlaceDesign
     {
         var notes = new List<string>();
         if (json?["scene"] is not JsonObject scene) return new DesignCheck(null, new List<string> { "there's no \"scene\" object" }, notes, string.Empty);
-        var spots = SpotsOf(json["spots"] as JsonArray);
         var errors = new List<string>();
         var own = OwnModels(scene, errors, notes);
         var prefabs = new Dictionary<string, PrefabInfo>(Prefabs.Concat(own).GroupBy(p => p.Key).Select(g => g.Last()));
+        if (scene["plan"] is { } plan)
+        {
+            if (plan.ToString() == "auto" && json["spots"] is JsonArray raw)
+                PlanSpots(scene, raw, outdoor || scene["outdoor"]?.GetValueKind() == JsonValueKind.True, prefabs, errors);
+            else errors.Add("use plan: auto with a top-level spots array, or omit plan and give a map");
+            if (errors.Count > 0) return new DesignCheck(null, errors, notes, string.Empty);
+        }
+        var spots = SpotsOf(json["spots"] as JsonArray);
         if (spots.Count >= 2) Mend(scene, spots, prefabs, notes);
         errors.AddRange(spots.Count < 2 ? new List<string> { "give 2 to 6 spots, each {\"id\", \"name\"}" } : Check(scene, spots, own));
         if (rule?.Invoke(spots) is { } broken) errors.Add(broken);

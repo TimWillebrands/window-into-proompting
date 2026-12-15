@@ -332,9 +332,13 @@ export function growHair(
             clamp(gz, 0, nz - 1) * sz;
         const rgb =
             owner[at] >= 0 ? locks[owner[at]].colour(along[at] / 255) : base;
-        colors[i] = rgb[0];
-        colors[i + 1] = rgb[1];
-        colors[i + 2] = rgb[2];
+        const height = (surface.positions[i + 1] - c[1]) / s;
+        const arc = height + 0.16 * Math.abs(surface.positions[i] / s);
+        const sheen = smooth(0.23, 0.32, arc) * (1 - smooth(0.34, 0.42, arc));
+        const value = 0.68 + 0.37 * smooth(-0.32, 0.25, height) + 0.18 * sheen;
+        colors[i] = rgb[0] * value + 0.038 * sheen;
+        colors[i + 1] = rgb[1] * value + 0.032 * sheen;
+        colors[i + 2] = rgb[2] * value + 0.048 * sheen;
     }
     smoothColours(surface.indices, colors, 3);
     return { ...surface, colors };

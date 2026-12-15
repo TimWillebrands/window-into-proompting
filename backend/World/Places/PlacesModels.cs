@@ -303,6 +303,7 @@ public static class PlaceSeeds
                 new() { Id = "sofas", Name = "the sofas", At = "on", Capacity = 4, Seat = true },
                 new() { Id = "desk", Name = "the reception desk", Capacity = 3, Staff = true },
                 new() { Id = "window", Name = "the window bench", At = "on", Capacity = 2, Seat = true },
+                new() { Id = "moon-gate", Name = "the moon gate", At = "by", Capacity = 3 },
             },
         },
         new Place
@@ -316,6 +317,8 @@ public static class PlaceSeeds
                 new() { Id = "window-table", Name = "the window table", Capacity = 2, Seat = true },
                 new() { Id = "booth", Name = "the corner booth", Capacity = 4, Seat = true },
                 new() { Id = "jukebox", Name = "the jukebox", Capacity = 2 },
+                new() { Id = "records", Name = "the listening booth", At = "in", Capacity = 2, Seat = true, Poses = new() { Poses.Lounge, Poses.Perch } },
+                new() { Id = "open-mic", Name = "the little stage", At = "on", Capacity = 4, Poses = new() { Poses.Dance } },
             },
         },
         new Place

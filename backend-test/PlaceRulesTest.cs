@@ -6,6 +6,55 @@ namespace BackendTest;
 public class PlaceRulesTest
 {
     [Fact]
+    public void QuickPlan_ConnectsTheStageAndTheBoothWithThingsToDo()
+    {
+        var check = PlaceDesign.Inspect(JsonNode.Parse(PlaceDesign.PlanExample)!.AsObject(), false);
+        Assert.Empty(check.Errors);
+        var draft = check.Draft!;
+        Assert.Contains(Poses.Dance, draft.Spots[0].Poses);
+        Assert.True(draft.Spots[1].Seat);
+        Assert.Equal(2, draft.Spots[1].Capacity);
+        Assert.Contains(draft.Features, f => f.SpotId == draft.Spots[0].Id && f.Id == "stage-mic");
+        Assert.Contains(draft.Features, f => f.SpotId == draft.Spots[1].Id && f.Leaves);
+        Assert.Contains("star-stage", check.Preview);
+        Assert.Null(draft.Doc["scene"]!["plan"]);
+        Assert.Contains("neon", draft.Scene);
+    }
+
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(false, 3)]
+    [InlineData(true, 4)]
+    [InlineData(false, 5)]
+    [InlineData(true, 6)]
+    public void QuickPlan_FitsTwoToSixFullSpots(bool outdoor, int count)
+    {
+        var json = JsonNode.Parse("""{"scene":{"plan":"auto","wall":"wine"},"spots":[]}""")!.AsObject();
+        var sets = new[] { "moon-gate", "dining-set", "bar-set", "dance-floor", "lounge-set", "campfire" };
+        foreach (var set in sets.Take(count))
+            json["spots"]!.AsArray().Add(new JsonObject { ["set"] = set, ["name"] = set, ["capacity"] = 6 });
+        var check = PlaceDesign.Inspect(json, outdoor);
+        Assert.Empty(check.Errors);
+        Assert.Empty(check.Notes);
+        var draft = check.Draft!;
+        Assert.Equal(count, draft.Spots.Count);
+        Assert.Contains(Library.Palette["wine"], draft.Scene);
+        Assert.Contains(draft.Features, f => f.Id == "moon-gate" && f.Leaves);
+        Assert.Equal(outdoor, draft.Doc["scene"]!["entrances"] is not null);
+        Assert.Equal(count, draft.Doc["scene"]!["spots"]!.AsObject().Count);
+    }
+
+    [Fact]
+    public void QuickPlan_ExplainsUnusableSetsAndConflicts()
+    {
+        var json = JsonNode.Parse(PlaceDesign.PlanExample)!.AsObject();
+        json["spots"]![0]!["set"] = "listening-booh";
+        Assert.Contains(PlaceDesign.Inspect(json, false).Errors, e => e.Contains("listening-booth"));
+        json["scene"]!["map"] = "?????";
+        Assert.Contains(PlaceDesign.Inspect(json, false).Errors, e => e.Contains("choose either"));
+    }
+
+    [Fact]
     public void ThingModel_DropsJunk_AndClampsIntoOneTile()
     {
         var raw = JsonNode.Parse("""{"wall": true, "parts": [{"box": [2, 9, 0.1], "at": [0, -3, -2], "c": "#ABC", "rx": 9}, {"sign": [0.5, 0.2], "text": "an extremely long sign text that goes on", "c": "#000000"}, "nope"]}""");

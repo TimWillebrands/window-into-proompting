@@ -64,7 +64,7 @@ public sealed partial class PlacesGrain(
         foreach (var place in state.State.Places) EnsureFurni(place);
         foreach (var b in state.State.Bodies.Values.Where(b => b.ArrivedAt == 0))
             b.ArrivedAt = Now() - (long)TimeSpan.FromHours(1).TotalMilliseconds;
-        if (state.State.Bodies.Values.Any(b => b.IsWalking)) WatchArrivals();
+        if (state.State.Bodies.Values.Any(b => b.IsWalking || b.PoseUntil is not null)) WatchArrivals();
         _activatedAt = Now();
         if (!state.State.SameSwept) SweepSoon();
         this.RegisterGrainTimer(async () =>
@@ -827,6 +827,8 @@ public sealed partial class PlacesGrain(
         }
         furni.TendedAt = now;
         StepTo(body, place, furni);
+        if (body.SpotId == furni.SpotId && body.Pose is null && !body.Asleep && what == Library.Offers["stage-mic"].Do)
+            Apply(body, Poses.Strike, null);
         body.Activity = $"at {furni.Name}";
         body.ActivityUntil = now + (long)BusyWithFurni.TotalMilliseconds;
         await SaveAsync();
@@ -839,6 +841,7 @@ public sealed partial class PlacesGrain(
     private void StepTo(Body body, Place place, Furni furni)
     {
         if (body.SpotId == furni.SpotId || PickSpot(place, furni.SpotId, body.ParticipantId)?.Id != furni.SpotId) return;
+        EndPose(body);
         body.SpotId = furni.SpotId;
         body.Posture = place.Spots.FirstOrDefault(s => s.Id == furni.SpotId)?.Seat == true ? Posture.Sitting : Posture.Standing;
     }
@@ -919,7 +922,19 @@ public sealed partial class PlacesGrain(
         var unscened = state.State.Places.Where(p => p.Scene is null).ToList();
         foreach (var place in unscened)
             place.Scene = place.Kind == PlaceKinds.Home ? "home" : seeds.FirstOrDefault(s => s.Name == place.Name)?.Scene;
-        return added.Count > 0 || unscened.Count > 0;
+        var changed = added.Count > 0 || unscened.Count > 0;
+        foreach (var place in state.State.Places.Where(p => p.Kind == PlaceKinds.Public && p.CustomScene is null))
+        {
+            var seed = seeds.FirstOrDefault(s => s.Name == place.Name && s.Scene == place.Scene);
+            if (seed is null) continue;
+            foreach (var spot in seed.Spots.Where(s => s.Id is "moon-gate" or "records" or "open-mic"))
+            {
+                if (place.Spots.Any(s => s.Id == spot.Id)) continue;
+                place.Spots.Add(spot);
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     private async Task SyncCastAsync()
@@ -999,7 +1014,15 @@ public sealed partial class PlacesGrain(
             b.Activity = null;
             b.ActivityUntil = null;
         }
-        foreach (var b in state.State.Bodies.Values.Where(b => b.PoseUntil <= now)) EndPose(b);
+        var expired = state.State.Bodies.Values.Where(b => b.PoseUntil <= now ||
+            b.Pose == Poses.Cheer && !(b.PoseWith is { } target && state.State.Bodies.TryGetValue(target, out var other)
+                && !other.Asleep && !other.IsWalking && other.PlaceId == b.PlaceId && other.SpotId == b.SpotId)).ToList();
+        foreach (var b in expired)
+        {
+            if (b.Pose is null) continue;
+            EndPose(b);
+            await PublishAsync(b);
+        }
         await SweepExpiredShelterHoldsAsync(now);
         await GoneQuietAsync(now);
         var mishapDue = state.State.NextMishapAt;
@@ -1007,7 +1030,7 @@ public sealed partial class PlacesGrain(
         var arrived = state.State.Bodies.Values.Where(b => b.IsWalking && b.ArriveAt <= now).ToList();
         if (arrived.Count == 0)
         {
-            if (mishapDue != state.State.NextMishapAt | NoteVisits()) await SaveAsync();
+            if (mishapDue != state.State.NextMishapAt | NoteVisits() | expired.Count > 0) await SaveAsync();
             return;
         }
         foreach (var body in arrived)
@@ -1056,9 +1079,13 @@ public sealed partial class PlacesGrain(
     {
         _arrivals ??= this.RegisterGrainTimer(async () =>
         {
-            try { await SettleAsync(); }
-            catch (Exception ex) { logger.LogWarning(ex, "Places arrival settle failed"); }
-            if (!state.State.Bodies.Values.Any(b => b.IsWalking))
+            var now = Now();
+            if (state.State.Bodies.Values.Any(b => b.IsWalking || b.PoseUntil <= now))
+            {
+                try { await SettleAsync(); }
+                catch (Exception ex) { logger.LogWarning(ex, "Places arrival settle failed"); }
+            }
+            if (!state.State.Bodies.Values.Any(b => b.IsWalking || b.PoseUntil is not null))
             {
                 _arrivals?.Dispose();
                 _arrivals = null;

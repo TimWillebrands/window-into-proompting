@@ -33,6 +33,9 @@ export const isService = (item: ShopItem) =>
 const TOP: Record<string, string> = {
     tshirt: '👕',
     hoodie: '🧥',
+    varsity: '🧥',
+    racer: '🏁',
+    'star-knit': '🌟',
     shirt: '👔',
     sweater: '🧶',
     jacket: '🧥',
@@ -79,6 +82,10 @@ const EXTRA: Record<string, string> = {
     'arm-warmers': '🧤',
     'wallet-chain': '⛓️',
     staff: '🪄',
+    'cat-cans': '🎧',
+    halo: '😇',
+    'frog-prince': '🐸',
+    'ram-horns': '🐏',
     none: '🚫',
 };
 const SHOE: Record<string, string> = {

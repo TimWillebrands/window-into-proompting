@@ -254,8 +254,17 @@ public static class FurniRules
         if (place.CustomScene is not null || place.Kind != PlaceKinds.Public) return new List<Furni>();
         return place.Name switch
         {
-            "the Café" => new List<Furni> { F("chalkboard", "chalkboard", "the chalkboard", "counter") },
-            "the Lobby" => new List<Furni> { F("noticeboard", "noticeboard", "the noticeboard", "entrance") },
+            "the Café" => new List<Furni>
+            {
+                F("chalkboard", "chalkboard", "the chalkboard", "counter"),
+                F("listening-booth", "listening-booth", "the listening booth", "records"),
+                F("stage-mic", "stage-mic", "the open mic", "open-mic"),
+            },
+            "the Lobby" => new List<Furni>
+            {
+                F("noticeboard", "noticeboard", "the noticeboard", "entrance"),
+                F("moon-gate", "moon-gate", "the moon gate", "moon-gate"),
+            },
             "the city centre" => new List<Furni>
             {
                 F("herring", "herring-cart", "the herring cart", "cart"),

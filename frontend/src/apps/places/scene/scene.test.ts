@@ -16,6 +16,7 @@ import {
     withFurni,
 } from './scene';
 import {
+    asDrafted,
     generateScene,
     modelPrefab,
     placeFurni,
@@ -25,8 +26,15 @@ import {
 } from './scenes';
 
 const SEEDED: Record<string, Record<string, number>> = {
-    cafe: { counter: 3, 'window-table': 2, booth: 4, jukebox: 2 },
-    lobby: { entrance: 4, sofas: 4, desk: 3, window: 2 },
+    cafe: {
+        counter: 3,
+        'window-table': 2,
+        booth: 4,
+        jukebox: 2,
+        records: 2,
+        'open-mic': 4,
+    },
+    lobby: { entrance: 4, sofas: 4, desk: 3, window: 2, 'moon-gate': 3 },
     home: { sofa: 3, desk: 1, kitchen: 3, bed: 2 },
     centre: { bridge: 4, bench: 3, steps: 3, cart: 3, bikes: 2 },
 };
@@ -268,6 +276,56 @@ describe('made and arranged', () => {
         expect(s.def.id).toBe('custom:roof');
         expect(s.def.wall).toBe('#123456');
         expect(Object.keys(s.spots)).toEqual(['bar', 'dance-floor']);
+    });
+
+    it('recomputes routes when an edit moves a wall without changing the map length', () => {
+        const layout = (middle: string) =>
+            sceneFor({
+                ...rooftop,
+                customScene: JSON.stringify({
+                    map: [
+                        '#######',
+                        '#.....#',
+                        middle,
+                        '#.....#',
+                        '###D###',
+                    ].join('\n'),
+                    spots: {},
+                }),
+            });
+        const from = { x: 1, y: 2 };
+        const to = { x: 5, y: 2 };
+        const middle = { x: 3, y: 2 };
+        const before = layout('#.....#');
+        expect(pathIn(before, from, to)).toContainEqual(middle);
+        const after = layout('#..#..#');
+        expect(after).not.toBe(before);
+        expect(pathIn(after, from, to)).not.toContainEqual(middle);
+        expect(pathIn(after, from, to).at(-1)).toEqual(to);
+    });
+
+    it('previews the new interactive booth with both seats, leaving old features behind', () => {
+        const draft = {
+            ...rooftop,
+            customScene: JSON.stringify({
+                map: '#######\n#.....#\n#.....#\n#.....#\n###D###',
+                spots: { bar: { at: [3, 2] } },
+                furni: {
+                    vinyl: { p: 'listening-booth', spot: 'bar', at: [2, 1] },
+                },
+            }),
+            furni: [{ id: 'vinyl', kind: 'feature', spotId: 'bar' }],
+        };
+        const scene = sceneFor(draft);
+        const furni = asDrafted(
+            [{ placeId: draft.id, furniId: 'old', kind: 'feature' }],
+            draft,
+        );
+        expect(furni.map((f) => f.furniId)).toEqual(['vinyl']);
+        expect(scene.spots.bar.seats).toHaveLength(2);
+        expect(placeFurni(scene, furni)).toMatchObject([
+            { p: 'listening-booth', at: [2, 1] },
+        ]);
     });
 
     it('falls back to a generated room when a made scene names something unknown', () => {

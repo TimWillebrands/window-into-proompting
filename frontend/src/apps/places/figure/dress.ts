@@ -386,6 +386,47 @@ const top = (color: Hex, o: Partial<TopDoc>): TopDoc => ({
 
 const TOPS: Record<string, (c: Hex) => TopDoc> = {
     tshirt: (c) => top(c, {}),
+    varsity: (c) =>
+        top(c, {
+            sleeve: 1,
+            hem: 0.5,
+            fit: 0.74,
+            neck: 'collar',
+            sleeveColor: '#f6ebd6',
+            trim: blend(c, '#171725', 0.38),
+            prints: [
+                {
+                    at: 'chest',
+                    size: 0.64,
+                    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="#fff1d2" stroke="#291c32" stroke-width="4" d="M56 19h26l10 10v17L82 56H70v13h5v9H56v-9h4V28h-4zM70 30v15h10V30z" fill-rule="evenodd"/></svg>',
+                },
+            ],
+        }),
+    'star-knit': (c) =>
+        top(c, {
+            sleeve: 1,
+            hem: 0.54,
+            fit: 0.82,
+            neck: 'turtle',
+            trim: blend(c, '#251935', 0.32),
+            pattern: { kind: 'stars', scale: 0.42, colors: [c, '#ffe19a'] },
+        }),
+    racer: (c) =>
+        top(c, {
+            sleeve: 0.44,
+            fit: 0.58,
+            hem: 0.64,
+            neck: 'v',
+            trim: '#f9f4e3',
+            sleeveColor: '#201c2b',
+            prints: [
+                {
+                    at: 'chest',
+                    size: 0.84,
+                    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="#fff7db" stroke="#251e35" stroke-width="3" d="M20 20h31L32 80H18l15-46H16zM57 20h31L69 80H55l15-46H53z"/></svg>',
+                },
+            ],
+        }),
     tank: (c) => top(c, { sleeve: 0, fit: 0.15 }),
     shirt: (c) => top(c, { sleeve: 0.92, neck: 'collar', hem: 0.48, fit: 0.3 }),
     sweater: (c) =>
@@ -1025,6 +1066,156 @@ export const EXTRAS: Record<string, () => ExtraDoc[]> = {
                     ),
                 )
                 .concat(ball(0.34, 0.24, 0.24, 0.035, '#ffd166')),
+        },
+    ],
+    'cat-cans': () => [
+        {
+            name: 'earcups',
+            socket: 'head',
+            blobs: [
+                hoop(0, 0.1, 0.2, 0.56, 0.052, 'z', '#241b32'),
+                ...[-1, 1].flatMap((k) => [
+                    ball(k * 0.56, -0.04, 0.24, 0.18, '#2c253e'),
+                    hoop(
+                        k * 0.6,
+                        -0.04,
+                        0.37,
+                        0.11,
+                        0.033,
+                        'z',
+                        '#54efee',
+                        true,
+                    ),
+                ]),
+            ],
+        },
+        {
+            name: 'ears',
+            socket: 'crown',
+            blobs: [
+                ...[-1, 1].flatMap((k) => [
+                    rod(
+                        [k * 0.15, -0.12, 0.12],
+                        [k * 0.41, 0.22, 0.12],
+                        0.069,
+                        '#241b32',
+                    ),
+                    rod(
+                        [k * 0.41, 0.22, 0.12],
+                        [k * 0.46, -0.24, 0.15],
+                        0.078,
+                        '#241b32',
+                    ),
+                    rod(
+                        [k * 0.26, -0.09, 0.18],
+                        [k * 0.39, 0.1, 0.18],
+                        0.057,
+                        '#ff76bf',
+                    ),
+                ]),
+            ],
+        },
+    ],
+    'ram-horns': () =>
+        [-1, 1].map((k) => ({
+            name: k < 0 ? 'horn-r' : 'horn-l',
+            socket: 'head',
+            blobs: [
+                rod(
+                    [k * 0.24, 0.34, 0.24],
+                    [k * 0.52, 0.57, 0.26],
+                    0.15,
+                    '#392942',
+                ),
+                rod(
+                    [k * 0.52, 0.57, 0.26],
+                    [k * 0.79, 0.39, 0.2],
+                    0.14,
+                    '#754560',
+                ),
+                rod(
+                    [k * 0.79, 0.39, 0.2],
+                    [k * 0.84, 0.08, 0.27],
+                    0.11,
+                    '#392942',
+                ),
+                rod(
+                    [k * 0.84, 0.08, 0.27],
+                    [k * 0.68, 0.03, 0.43],
+                    0.085,
+                    '#754560',
+                ),
+                rod(
+                    [k * 0.68, 0.03, 0.43],
+                    [k * 0.61, 0.23, 0.47],
+                    0.055,
+                    '#f7b347',
+                    true,
+                ),
+                hoop(k * 0.59, 0.52, 0.24, 0.145, 0.035, 'x', '#ffcd63', true),
+            ],
+        })),
+    halo: () => [
+        {
+            name: 'halo',
+            socket: 'crown',
+            blobs: [
+                hoop(0, 0.19, 0, 0.45, 0.048, 'y', '#ffcf4c', true),
+                ball(0, 0.19, 0.45, 0.06, '#fff6b8', true),
+            ],
+        },
+        ...[-1, 1].map(
+            (k): ExtraDoc => ({
+                name: k < 0 ? 'wing-r' : 'wing-l',
+                socket: 'back',
+                blobs: [
+                    rod(
+                        [0.13 * k, 0, 0],
+                        [0.55 * k, 0.36, -0.18],
+                        0.15,
+                        '#baa5df',
+                    ),
+                    ...[0, 1, 2, 3].map((i) =>
+                        rod(
+                            [k * (0.22 + 0.06 * i), -0.17 + 0.1 * i, -0.05],
+                            [k * (0.68 + 0.12 * i), -0.3 + 0.32 * i, -0.29],
+                            0.097,
+                            i % 2 ? '#fff5ed' : '#e0dbff',
+                        ),
+                    ),
+                    rod(
+                        [0.17 * k, 0.09, 0],
+                        [0.54 * k, 0.39, -0.12],
+                        0.086,
+                        '#fff5ed',
+                    ),
+                ],
+            }),
+        ),
+    ],
+    'frog-prince': () => [
+        {
+            name: 'prince',
+            socket: 'crown',
+            blobs: [
+                ball(0, 0.14, 0.08, 0.235, '#69bc56'),
+                ball(0, 0.11, 0.2, 0.157, '#def18b'),
+                ...[-1, 1].flatMap((k) => [
+                    ball(k * 0.18, 0.06, 0.09, 0.128, '#488842'),
+                    ball(k * 0.125, 0.28, 0.19, 0.107, '#70bb50'),
+                    ball(k * 0.125, 0.29, 0.26, 0.071, '#ffffdd'),
+                    ball(k * 0.125, 0.29, 0.314, 0.048, '#202334'),
+                    rod(
+                        [k * 0.05, 0.36, 0.07],
+                        [k * 0.11, 0.5, 0.07],
+                        0.035,
+                        '#ffbe35',
+                        true,
+                    ),
+                ]),
+                hoop(0, 0.388, 0.07, 0.084, 0.036, 'y', '#ffbe35', true),
+                ball(0, 0.45, 0.14, 0.045, '#fc5c80', true),
+            ],
         },
     ],
     staff: () => {

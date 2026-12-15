@@ -146,6 +146,18 @@ public class FigureDesignTest
     }
 
     [Fact]
+    public void ShoulderSlopeIsIndependentOfWidthAndDefaultsToRelaxed()
+    {
+        var body = Doc(FigureDesign.Clean(Doc("""{"body":{"shoulders":0.83,"shoulderSlope":0.72}}"""))!)["body"]!;
+        Assert.Equal(0.83, body["shoulders"]!.GetValue<double>());
+        Assert.Equal(0.72, body["shoulderSlope"]!.GetValue<double>());
+        var level = Doc(FigureDesign.Clean(Doc("""{"body":{"shoulderSlope":-1}}"""))!)["body"]!;
+        Assert.Equal(0, level["shoulderSlope"]!.GetValue<double>());
+        var old = Doc(FigureDesign.Clean(Doc("""{"body":{"shoulders":1}}"""))!)["body"]!;
+        Assert.Equal(0.5, old["shoulderSlope"]!.GetValue<double>());
+    }
+
+    [Fact]
     public void Clean_FillsMuscleAndBelly_AndLeavesCurveLowWhenUnsaid()
     {
         var body = Doc(FigureDesign.Clean(Doc("""{"body": {"muscle": 3}}"""))!)["body"]!;

@@ -393,6 +393,9 @@ function Boutique({
     const [page, setPage] = useState<Page>('shop');
     const [tab, setTab] = useState('all');
     const [tried, setTried] = useState<ShopItem[]>([]);
+    const [previewPose, setPreviewPose] = useState<
+        'idle' | 'strike' | 'dance' | 'cheer' | 'bow'
+    >('idle');
     const [mood, setMood] = useState<'idle' | 'dance' | 'wave'>('wave');
     const [toast, setToast] = useState<string | null>(null);
     useEffect(() => {
@@ -566,7 +569,7 @@ function Boutique({
                                     fallbackColour={avatarColour(
                                         viewing.participantId,
                                     )}
-                                    mood={mood}
+                                    mood={mood === 'idle' ? previewPose : mood}
                                 />
                             </Suspense>
                             <Stack
@@ -603,6 +606,31 @@ function Boutique({
                                 />
                             ) : null}
                         </Stack>
+                        <Toolbar
+                            aria-label="Preview pose"
+                            className="justify-center"
+                        >
+                            {(
+                                [
+                                    ['idle', 'Stand'],
+                                    ['strike', 'Pose'],
+                                    ['dance', 'Dance'],
+                                    ['cheer', 'Cheer'],
+                                    ['bow', 'Bow'],
+                                ] as const
+                            ).map(([key, label]) => (
+                                <ToolbarButton
+                                    key={key}
+                                    pressed={key === previewPose}
+                                    onClick={() => {
+                                        setMood('idle');
+                                        setPreviewPose(key);
+                                    }}
+                                >
+                                    {label}
+                                </ToolbarButton>
+                            ))}
+                        </Toolbar>
                         <GroupBox
                             title="Trying on"
                             icon={<Icon name="shirt" />}

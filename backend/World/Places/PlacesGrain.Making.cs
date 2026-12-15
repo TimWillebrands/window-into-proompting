@@ -29,20 +29,23 @@ public sealed partial class PlacesGrain
         var company = Occupants(place.Id).Where(b => b.ParticipantId != participantId && (b.DestSpotId ?? b.SpotId) == spot.Id).ToList();
         if (!Poses.Allowed(spot, company.Count > 0).Contains(pose)) return null;
         Body? partner = null;
-        if (Poses.Pair.Contains(pose))
+        var paired = Poses.Pair.Contains(pose);
+        if (paired || pose == Poses.Cheer)
         {
+            if (body.IsWalking || (pose == Poses.Cheer && with is null)) return null;
             partner = with is { } w ? company.FirstOrDefault(b => b.ParticipantId == w) : company.FirstOrDefault();
             if (partner is null || partner.IsWalking || partner.Asleep) return null;
+            if (paired && partner.Pose is { } active && Poses.Pair.Contains(active) && partner.PoseWith != participantId) return null;
         }
         EndPose(body);
         Apply(body, pose, partner?.ParticipantId);
-        if (partner is not null)
+        if (paired && partner is not null)
         {
             EndPose(partner);
             Apply(partner, pose, body.ParticipantId);
-            await PublishAsync(partner);
         }
         await SaveAsync();
+        if (paired && partner is not null) await PublishAsync(partner);
         await PublishAsync(body);
         return Poses.Describe(pose, spot, partner?.Name.Split(' ')[0]);
     }
@@ -51,25 +54,28 @@ public sealed partial class PlacesGrain
     {
         b.Pose = pose;
         b.PoseWith = with;
-        b.PoseUntil = Poses.Lasts(pose) is { } t ? Now() + (long)t.TotalMilliseconds : null;
+        b.PoseUntil = Poses.Lasts(pose) is { } t ? (b.ArriveAt ?? Now()) + (long)t.TotalMilliseconds : null;
+        if (b.PoseUntil is not null) WatchArrivals();
         if (!b.IsWalking) b.Posture = Poses.PostureOf(pose, b.Posture);
     }
 
     private void EndPose(Body b)
     {
         if (b.Pose is null) return;
-        if (b.PoseWith is { } w && state.State.Bodies.TryGetValue(w, out var other) && other.PoseWith == b.ParticipantId)
+        if (Poses.Pair.Contains(b.Pose) && b.PoseWith is { } w && state.State.Bodies.TryGetValue(w, out var other) && other.PoseWith == b.ParticipantId)
         {
-            other.Pose = null;
-            other.PoseWith = null;
-            other.PoseUntil = null;
+            Relax(other);
             _ = PublishAsync(other);
         }
-        var sitting = b.Pose is Poses.Lie or Poses.Lounge or Poses.Perch or Poses.CrossLegged;
+        Relax(b);
+    }
+
+    private void Relax(Body b)
+    {
         b.Pose = null;
         b.PoseWith = null;
         b.PoseUntil = null;
-        if (sitting && !b.IsWalking && !b.Asleep)
+        if (!b.IsWalking && !b.Asleep)
         {
             var spot = Find(b.PlaceId)?.Spots.FirstOrDefault(s => s.Id == b.SpotId);
             b.Posture = spot?.Seat == true ? Posture.Sitting : Posture.Standing;

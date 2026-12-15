@@ -3,11 +3,12 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Look } from '../iso/appearance';
 import { anatomy } from './anatomy';
+import clips from './clips.gen.json';
 import { compileFigure, SCENE_DETAIL } from './compile';
 import type { BodyDoc } from './doc';
 import { EXTRAS, figureDoc, HAIR, paletteCovers } from './dress';
 import { MOVES, standMove, talkMove } from './moves';
-import { moveClip } from './pose';
+import { moveClip, poseTargets } from './pose';
 import { SAMPLES } from './samples';
 import bodies from './samples.bodies.llm.json';
 import designed from './samples.llm.json';
@@ -216,6 +217,58 @@ function shapeOf(look: Partial<Look>, body: Partial<BodyDoc> = {}) {
 }
 
 describe('body types', () => {
+    it('widens the shoulder line without pulling the arms behind the torso', () => {
+        const { body } = figureDoc(LOOK);
+        const narrow = joint(poseFor({ ...body, shoulders: 0 }), 'upperarm_l');
+        const broad = joint(poseFor({ ...body, shoulders: 1 }), 'upperarm_l');
+        expect(broad[0]).toBeGreaterThan(narrow[0]);
+        expect(broad[1]).toBeCloseTo(narrow[1], 4);
+        expect(broad[2]).toBeCloseTo(narrow[2], 4);
+        expect(Math.abs(broad[2])).toBeLessThan(0.01);
+    });
+
+    it('changes the drop independently of shoulder width and keeps both sides level', () => {
+        const { body } = figureDoc(LOOK);
+        const socket = (shoulderSlope?: number) =>
+            joint(poseFor({ ...body, shoulderSlope }), 'upperarm_l');
+        const flat = socket(0);
+        const relaxed = socket();
+        const sloped = socket(1);
+        expect(flat[1]).toBeGreaterThan(relaxed[1]);
+        expect(relaxed[1]).toBeGreaterThan(sloped[1]);
+        expect(relaxed).toEqual(socket(0.5));
+        expect(flat[0]).toBeCloseTo(sloped[0], 4);
+        const right = joint(poseFor(body), 'upperarm_r');
+        expect(right[0]).toBeCloseTo(-relaxed[0], 4);
+        expect(right[1]).toBeCloseTo(relaxed[1], 4);
+    });
+
+    it.each(['lanky', 'athletic', 'heavyset', 'hourglass'])(
+        'keeps the neck connected to both %s arm joints at the extremes',
+        (bodyType) => {
+            const doc = figureDoc({ ...LOOK, bodyType });
+            for (const shoulderSlope of [0, 1]) {
+                const body = { ...doc.body, shoulderSlope };
+                const posed = poseFor(body);
+                const shape = anatomy(
+                    posed,
+                    body,
+                    doc.face,
+                    SCENE_DETAIL.voxel,
+                );
+                for (const arm of [shape.armL, shape.armR]) {
+                    for (let i = 0; i <= 10; i++) {
+                        const t = i / 10;
+                        const y = shape.neck.a[1] * (1 - t) + arm.a[1] * t;
+                        expect(
+                            shape.trunk(arm.a[0] * t, y, arm.a[2]),
+                        ).toBeLessThan(-SCENE_DETAIL.voxel);
+                    }
+                }
+            }
+        },
+    );
+
     it('draws a straight body with no waist to speak of', () => {
         const s = shapeOf({ bodyType: 'straight' });
         expect(s.waist / s.hip).toBeGreaterThan(0.9);
@@ -339,6 +392,13 @@ describe('figureDoc', () => {
 });
 
 describe('moves', () => {
+    it('lets the collarbone follow the raised arm while the resting side stays down', () => {
+        const rest = poseTargets({ armL: [0, 0, 0], armR: [0, 0, 0] });
+        const wave = poseTargets({ armL: [120, 20, 0], armR: [0, 0, 0] });
+        expect(wave.q.get('clavicle_l')).not.toEqual(rest.q.get('clavicle_l'));
+        expect(wave.q.get('clavicle_r')).toEqual(rest.q.get('clavicle_r'));
+    });
+
     it('turn into clips', () => {
         const all = {
             ...MOVES,
@@ -358,19 +418,15 @@ describe('moves', () => {
             resolve(__dirname, '../../../../../backend/World/Places/Poses.cs'),
             'utf8',
         );
-        const poses = [...source.matchAll(/"([a-z-]+)"/g)].map((m) => m[1]);
+        const poses = [
+            ...source.matchAll(/public const string \w+ = "([a-z-]+)"/g),
+        ].map((m) => m[1]);
         expect(poses).toContain('lean');
-        for (const pose of [
-            'lean',
-            'lounge',
-            'perch',
-            'cross-legged',
-            'think',
-            'wave',
-            'hug',
-            'slow-dance',
-            'high-five',
-        ])
-            expect(MOVES[pose]).toBeTruthy();
+        for (const pose of poses) {
+            if (pose === 'hold-hands') {
+                expect(MOVES['hold-hands-l']).toBeTruthy();
+                expect(MOVES['hold-hands-r']).toBeTruthy();
+            } else expect(pose in MOVES || pose in clips, pose).toBe(true);
+        }
     });
 });

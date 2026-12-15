@@ -15,21 +15,33 @@ import {
 
 const cafe: SceneDef = {
     id: 'cafe',
-    floor: '#b98a5a',
-    wall: '#e6d7b8',
+    floor: '#bd805e',
+    wall: '#eed8a6',
+    accent: '#206860',
+    wallStyle: 'panel',
+    light: 'warm',
+    ambience: 'dust',
     map: `
-        ##ww#######
-        #.........#
-        #.........#
-        #.........#
-        w.........#
-        #.........#
-        D.........#
-        #.........#
-        ###########
+        ##ww###########
+        #mmm..kkkk.SSS#
+        #mmm..kkkk.SSS#
+        #.....kkkk.SSS#
+        w.............#
+        #.........kkk.#
+        D.........kkk.#
+        #mmm......kkk.#
+        #mmm..........#
+        #mmm..........#
+        ###############
     `,
     props: [
         { p: 'booth', at: [1, 1], spot: 'booth' },
+        { p: 'paper-lantern', at: [2, 1] },
+        { p: 'neon-tube', at: [5, 1] },
+        { p: 'clock', at: [8, 1] },
+        { p: 'candles', at: [6, 5], y: 0.76 },
+        { p: 'star-stage', at: [11, 1], spot: 'open-mic' },
+        { p: 'paper-lantern', at: [10, 1] },
         { p: 'counter', at: [6, 1] },
         { p: 'stool', at: [6, 2], rot: 2, spot: 'counter' },
         { p: 'stool', at: [8, 2], rot: 2, spot: 'counter' },
@@ -39,16 +51,25 @@ const cafe: SceneDef = {
         { p: 'table', at: [6, 5] },
         { p: 'chair', at: [6, 6], rot: 2 },
         { p: 'chair', at: [7, 5], rot: 3 },
-        { p: 'table', at: [8, 7] },
-        { p: 'chair', at: [7, 7], rot: 1 },
-        { p: 'big-plant', at: [1, 7] },
-        { p: 'lamp', at: [9, 4] },
+        { p: 'table', at: [11, 6] },
+        { p: 'candles', at: [11, 6], y: 0.76 },
+        { p: 'chair', at: [10, 6], rot: 1 },
+        { p: 'chair', at: [12, 6], rot: 3 },
+        { p: 'big-plant', at: [1, 5] },
+        { p: 'lamp', at: [13, 5] },
+        { p: 'planter', at: [5, 9] },
+        { p: 'planter', at: [7, 9] },
+        { p: 'coffee-table', at: [6, 9] },
+        { p: 'candles', at: [6, 9], y: 0.35 },
+        { p: 'potted-palm', at: [13, 9] },
     ],
     spots: {
         counter: { at: [7, 2] },
         booth: { at: [2, 2] },
         'window-table': { at: [2, 5] },
         jukebox: { at: [9, 2] },
+        records: { at: [2, 8] },
+        'open-mic': { at: [12, 2] },
     },
     furni: {
         espresso: { at: [8, 1], y: 1.04 },
@@ -56,27 +77,41 @@ const cafe: SceneDef = {
         jukebox: { at: [9, 1] },
         plant: { at: [2, 4], y: 0.76 },
         chalkboard: { p: 'chalkboard', at: [4, 1] },
+        'listening-booth': {
+            p: 'listening-booth',
+            at: [1, 7],
+            rot: 1,
+            spot: 'records',
+        },
+        'stage-mic': { p: 'stage-mic', at: [11, 3], spot: 'open-mic' },
     },
 };
 
 const lobby: SceneDef = {
     id: 'lobby',
-    floor: '#7a2f3d',
-    wall: '#cdbd9c',
+    floor: '#865441',
+    wall: '#e4c595',
+    accent: '#8b2749',
+    wallStyle: 'panel',
+    floorStyle: 'checker',
+    light: 'warm',
     map: `
         #####ww#######
-        #............#
-        w............#
-        w............#
-        #............#
-        #............#
-        #............#
-        #............#
-        #............#
+        #.....mm.....#
+        w.....mm.....#
+        w.....mm.....#
+        #.....mm.....#
+        #.....mmmmmm.#
+        #.....mm.....#
+        #.....mm.....#
+        #.....mm.....#
         ######DD######
     `,
     props: [
         { p: 'reception', at: [8, 1] },
+        { p: 'chandelier', at: [7, 4] },
+        { p: 'candles', at: [11, 5], y: 0.76 },
+        { p: 'potted-palm', at: [8, 7] },
         { p: 'painting', at: [12, 1] },
         { p: 'window-bench', at: [1, 2], rot: 1, spot: 'window' },
         { p: 'rug', at: [3, 5], tint: { rug: '#c9a227' } },
@@ -89,7 +124,6 @@ const lobby: SceneDef = {
             tint: { fabric: '#2f5d50' },
         },
         { p: 'coffee-table', at: [4, 5] },
-        { p: 'rug', at: [6, 7], tint: { rug: '#8b1e2d' } },
         { p: 'armchair', at: [11, 4], rot: 3, tint: { fabric: '#6d4c41' } },
         { p: 'armchair', at: [11, 6], rot: 3, tint: { fabric: '#6d4c41' } },
         { p: 'table', at: [11, 5] },
@@ -102,11 +136,13 @@ const lobby: SceneDef = {
         sofas: { at: [3, 6] },
         desk: { at: [9, 2] },
         window: { at: [2, 3] },
+        'moon-gate': { at: [5, 2] },
     },
     furni: {
         plant: { p: 'big-plant', at: [1, 4] },
         lamp: { p: 'desk-lamp', at: [10, 1], y: 1.06 },
         noticeboard: { p: 'noticeboard', at: [3, 1] },
+        'moon-gate': { p: 'moon-gate', at: [4, 1], spot: 'moon-gate' },
     },
 };
 
@@ -126,6 +162,9 @@ const home: SceneDef = {
     `,
     props: [
         { p: 'kitchen', at: [5, 1] },
+        { p: 'photo', at: [4, 1] },
+        { p: 'paper-lantern', at: [3, 4], tint: { paper: '#ffa65c' } },
+        { p: 'books', at: [7, 5] },
         { p: 'fridge', at: [7, 1] },
         { p: 'chair', at: [3, 2], rot: 2, spot: 'desk' },
         { p: 'rug', at: [2, 5] },
@@ -360,9 +399,10 @@ function baseDef(place: Place): SceneDef {
 const parsed = new Map<string, Scene>();
 
 export function sceneFor(place: Place): Scene {
-    const k = `${place.id}:${place.scene}:${place.archetype}:${place.wallColour}:${place.floorColour}:${place.customScene?.length}:${(place.spots ?? []).map((s) => s.id).join(',')}`;
+    const k = `${place.id}:${place.scene}:${place.archetype}:${place.wallColour}:${place.floorColour}:${place.customScene ? hash(place.customScene) : 0}:${(place.spots ?? []).map((s) => s.id).join(',')}`;
     const hit = parsed.get(k);
     if (hit) return hit;
+    if (parsed.size >= 128) parsed.clear();
     try {
         const s = parse(sceneDefFor(place));
         parsed.set(k, s);
@@ -416,6 +456,22 @@ export function modelPrefab(json: string): Prefab | null {
     } catch {
         return null;
     }
+}
+
+export function asDrafted(furni: FurniView[], place: Place): FurniView[] {
+    const kept = furni
+        .filter((f) => f.placeId === place.id && f.kind !== 'feature')
+        .map((f) => ({ ...f, tileX: null, tileZ: null }));
+    const features = (place.furni ?? [])
+        .filter((f) => f.kind === 'feature')
+        .map((f) => ({
+            placeId: place.id,
+            furniId: f.id,
+            kind: f.kind,
+            name: f.name,
+            spotId: f.spotId,
+        }));
+    return [...kept, ...features];
 }
 
 export function placeFurni(scene: Scene, furni: FurniView[]): PlacedProp[] {

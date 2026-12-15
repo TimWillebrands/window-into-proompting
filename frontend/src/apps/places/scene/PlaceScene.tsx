@@ -1155,6 +1155,9 @@ function Bodies({
     }, [slots, scene]);
 
     const me = bodies.find((b) => b.participantId === playerId);
+    const present = bodies.filter(
+        (b) => b.placeId === place.id || b.destPlaceId === place.id,
+    );
     const coming =
         me && me.destPlaceId === place.id && me.placeId !== place.id
             ? slots.get(playerId ?? '')
@@ -1168,10 +1171,29 @@ function Bodies({
                     ground={standHeight(scene, coming.tile)}
                 />
             ) : null}
-            {bodies.map((b) => {
+            {present.map((b) => {
                 const id = b.participantId ?? '';
                 const said = toMs(
                     spoken.filter((m) => m.senderId === id).at(-1)?.sendAt,
+                );
+                const audience = present.filter(
+                    (other) =>
+                        other.participantId !== id &&
+                        other.placeId === place.id &&
+                        other.spotId === b.spotId &&
+                        !other.isWalking &&
+                        !other.asleep,
+                );
+                const speaker = spoken
+                    .filter((line) =>
+                        audience.some(
+                            (other) => other.participantId === line.senderId,
+                        ),
+                    )
+                    .at(-1);
+                const performer = audience.find(
+                    (other) =>
+                        other.pose === 'strike' || other.pose === 'dance',
                 );
                 const busy = b.activity ?? '';
                 const isMe = id === playerId;
@@ -1191,23 +1213,29 @@ function Bodies({
                     const walk = walks.current.get(id);
                     if (!pose.moving && walk && !walk.out)
                         walks.current.delete(id);
+                    const now = serverNow();
+                    const focus =
+                        speaker && now - toMs(speaker.sendAt) < 4200
+                            ? speaker.senderId
+                            : performer?.participantId;
                     return {
                         pose,
                         ground: standHeight(scene, round(pose.tile)),
                         asleep: !!b.asleep,
                         lying: !!b.asleep || b.posture === 'Lying',
                         phone: busy.includes('phone'),
-                        hangout: b.pose ?? null,
+                        hangout:
+                            b.poseUntil && toMs(b.poseUntil) <= now
+                                ? null
+                                : (b.pose ?? null),
                         partner: b.poseWith
-                            ? (shown.current.get(b.poseWith) ?? null)
+                            ? shown.current.get(b.poseWith)
                             : null,
-                        talking: serverNow() - said < 3000,
+                        watching:
+                            focus && !busy ? shown.current.get(focus) : null,
+                        talking: now - said < 3000,
                     };
                 });
-                const here =
-                    (b.destPlaceId ?? b.placeId) === place.id ||
-                    b.placeId === place.id;
-                if (!here) return null;
                 return (
                     <Person
                         key={id}

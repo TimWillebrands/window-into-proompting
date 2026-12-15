@@ -93,22 +93,30 @@ export function poseTargets(p: PoseDoc): PoseTargets {
     ] as const) {
         const up = side === 'l' ? p.armL : p.armR;
         const [fwd, out, twist] = up ?? [0, 8, 0];
+        const elevation = Math.acos(Math.cos(deg(fwd)) * Math.cos(deg(out)));
+        const lift =
+            15 * THREE.MathUtils.smoothstep(elevation, deg(22), deg(145));
+        const forward = 8 * Math.sin(deg(fwd)) * Math.cos(deg(out));
+        const clavicle = E(0, -sign * forward, sign * lift);
+        q.set(`clavicle_${side}`, turned(`clavicle_${side}`, clavicle));
         const hang = E(0, 0, -sign * (90 - out));
         const swing = E(-fwd, 0, 0);
         const roll = new THREE.Quaternion().setFromAxisAngle(
-            new THREE.Vector3(sign, 0, 0),
+            new THREE.Vector3(1, 0, 0),
             deg(twist),
         );
         q.set(
             `upperarm_${side}`,
-            turned(`upperarm_${side}`, swing.multiply(hang).multiply(roll)),
+            turned(
+                `upperarm_${side}`,
+                clavicle.invert().multiply(swing).multiply(hang).multiply(roll),
+            ),
         );
         const bend = (side === 'l' ? p.elbowL : p.elbowR) ?? 12;
         q.set(
             `lowerarm_${side}`,
             turned(`lowerarm_${side}`, E(0, -sign * bend, 0)),
         );
-        q.set(`clavicle_${side}`, turned(`clavicle_${side}`, E(0, 0, 0)));
         q.set(`hand_${side}`, turned(`hand_${side}`, E(0, 0, 0)));
 
         const leg = side === 'l' ? p.legL : p.legR;

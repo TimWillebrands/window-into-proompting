@@ -29,7 +29,7 @@ public static partial class FigureDesign
     private static readonly string[] Hands = { "relaxed", "open", "fist", "point", "peace", "horns", "grip" };
     private static readonly string[] Sockets =
     {
-        "head", "face", "ear-l", "ear-r", "neck", "chest", "back", "waist", "hip-l", "hip-r",
+        "head", "crown", "face", "ear-l", "ear-r", "neck", "chest", "back", "waist", "hip-l", "hip-r",
         "wrist-l", "wrist-r", "forearm-l", "forearm-r", "hand-l", "hand-r", "ankle-l", "ankle-r",
     };
 
@@ -172,6 +172,7 @@ public static partial class FigureDesign
         ["build"] = Unit(o["build"]),
         ["curve"] = Unit(o["curve"], 0.2),
         ["shoulders"] = Unit(o["shoulders"]),
+        ["shoulderSlope"] = Unit(o["shoulderSlope"]),
         ["hips"] = Unit(o["hips"]),
         ["legs"] = Unit(o["legs"]),
         ["head"] = Unit(o["head"]),

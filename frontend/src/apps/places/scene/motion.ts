@@ -1,7 +1,15 @@
 import type { Body } from '../../../api/model/body';
+import { PAIRED } from '../figure/moves';
 import type { Pt } from '../iso/iso';
 import { toMs } from '../places-lib';
-import { entrance, pathIn, type Scene, type Slot } from './scene';
+import {
+    entrance,
+    groundAt,
+    pathIn,
+    type Scene,
+    type Slot,
+    standHeight,
+} from './scene';
 
 export const STEP_MS = 280;
 export const DOOR_PAUSE_MS = 700;
@@ -52,7 +60,60 @@ export function targets(
         }
         const seats = [...spot.seats];
         const stands = [...spot.stands];
+        if (groundAt(scene, spot.at) === 'stage') {
+            const lead = ordered.find(
+                (b) => b.pose === 'strike' || b.pose === 'bow',
+            );
+            if (lead?.participantId) {
+                const centre = stands.shift();
+                if (centre) out.set(lead.participantId, centre);
+            }
+            for (const b of ordered) {
+                if (!b.participantId || b.pose !== 'cheer') continue;
+                const spectator = stands.findIndex(
+                    ({ tile }) =>
+                        tile.y > spot.at.y && groundAt(scene, tile) !== 'stage',
+                );
+                if (spectator >= 0)
+                    out.set(b.participantId, stands.splice(spectator, 1)[0]);
+            }
+        }
         for (const b of ordered) {
+            const id = b.participantId;
+            if (
+                !id ||
+                out.has(id) ||
+                !b.poseWith ||
+                !b.pose ||
+                !PAIRED.has(b.pose)
+            )
+                continue;
+            const partner = ordered.find(
+                (other) =>
+                    other.participantId === b.poseWith &&
+                    other.poseWith === id &&
+                    other.pose === b.pose,
+            );
+            if (!partner) continue;
+            for (const first of stands) {
+                const second = stands.find(
+                    ({ tile }) =>
+                        Math.abs(tile.x - first.tile.x) +
+                            Math.abs(tile.y - first.tile.y) ===
+                            1 &&
+                        standHeight(scene, tile) ===
+                            standHeight(scene, first.tile),
+                );
+                if (!second) continue;
+                out.set(id, first);
+                out.set(b.poseWith, second);
+                stands.splice(stands.indexOf(second), 1);
+                stands.splice(stands.indexOf(first), 1);
+                break;
+            }
+        }
+        for (const b of ordered) {
+            if (out.has(b.participantId ?? '')) continue;
             const slot = (sitsDown(b) && seats.shift()) ||
                 stands.shift() ||
                 seats.shift() || { tile: spot.at };

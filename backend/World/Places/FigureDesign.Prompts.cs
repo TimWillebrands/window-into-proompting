@@ -13,7 +13,8 @@ public static partial class FigureDesign
     private const string Schema = """
         Numbers are 0..1 unless given otherwise; 0.5 is average. Colours are "#rrggbb". Leave out any optional field you don't need.
 
-        body: {skin, height, build (how much of them there is), curve, shoulders, hips, legs, head, muscle, belly}
+        body: {skin, height, build (how much of them there is), curve, shoulders, shoulderSlope?, hips, legs, head, muscle, belly}
+          shoulders controls width. shoulderSlope controls the drop from neck to arm independently. Use 0 for level, 0.5 for relaxed, 1 for strongly sloping. Try shoulders 0.75 with shoulderSlope 0.7 for broad, soft shoulders.
           Bodies differ as much as people do, so don't default to slim or curvy. curve is a feminine hourglass, not "average": 0.1 flat and straight, 0.35 a little shape, 0.7 curvy, 1 full hourglass. Most men sit under 0.2, and plenty of women do too.
           Start from their picks bodyType, then adjust:
           straight {curve 0.2, shoulders 0.6, hips 0.4}, athletic {curve 0.1, shoulders 1, hips 0.3, muscle 0.9}, lanky {curve 0.15, shoulders 0.45, hips 0.25, legs 1, build 0.2, height 0.8},
@@ -40,13 +41,14 @@ public static partial class FigureDesign
         pattern: {kind: stripes|plaid|checker|dots|fishnet|fade|stars, colors: [...], scale}
         prints: up to 3 graphics, [{at: chest|back|belly|sleeveL|sleeveR|thighL|thighR, size, brief}]. brief says what's on it in a few words (an invented band's logo, a slogan, a broken heart). Never a real band or brand.
         extras: up to 8 things you make from blended solids: [{name, socket, blobs: [...]}]
-          socket: head|face|ear-l|ear-r|neck|chest|back|waist|hip-l|hip-r|wrist-l|wrist-r|forearm-l|forearm-r|hand-l|hand-r|ankle-l|ankle-r
-          Units are head heights from the socket; x is their left, y up, z forward.
+          socket: head|crown|face|ear-l|ear-r|neck|chest|back|waist|hip-l|hip-r|wrist-l|wrist-r|forearm-l|forearm-r|hand-l|hand-r|ankle-l|ankle-r
+          Use crown for things that sit on top of the hair, even after a haircut. Units are head heights from the socket. x is their left, y up, z forward.
           blob: {shape, at: [x,y,z], r, color, metal?: true}
             ball: at, r. capsule: at, to: [x,y,z], r. ring: at, r, tube, axis: x|y|z.
             band: a strap fitted round the socket's limb: at[1] along it, r half its width, tube its thickness (neck, waist, wrist, forearm, ankle).
             shell: a cap fitted over the skull down to height at[1], r thick; add hat: true so hair stays under it.
-          The picks accessory is worn for you; extras are for anything beyond it: a studded belt with metal balls round a waist band, wristbands, chains, gauges, cat ears.
+          The picks accessory is worn for you (cat-cans = cat-ear headphones, halo comes with little wings, frog-prince sits on the head, ram-horns are curled and gilded). Save theatrical looks for people who would choose them.
+          Extras are for anything beyond it: a studded belt with metal balls round a waist band, wristbands, chains, gauges, cat ears.
         stance: how they stand, in degrees: {spine: [lean forward, turn, tilt], head: [nod, look, cock], armL/armR: [forward, out, twist], elbowL/elbowR, legL/legR: [forward, out], kneeL/kneeR, handL/handR: relaxed|open|fist|point|peace|horns|grip, shift}
           A slouch, a cocked hip, hands in pockets (arm [0,5,0], elbow 40). Small numbers.
         moves?: their own take on dance or wave: {"dance": {loop (seconds), keys: [{t (0..1), ...stance fields}]}}

@@ -197,6 +197,7 @@ public sealed class PlayerTools(IGrainFactory grains, Actors actors, IOptions<Mc
             preview.Scene = "custom";
             preview.CustomScene = draft.Scene;
             preview.Spots = draft.Spots;
+            Features.Apply(preview, draft.Features, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             preview.WallColour = null;
             preview.FloorColour = null;
             if (draft.Doc["description"]?.ToString() is { Length: > 0 } about) preview.Description = WorldStream.Clip(about, 200);

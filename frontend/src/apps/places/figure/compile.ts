@@ -288,7 +288,7 @@ export function compileFigure(doc: FigureDoc, detail: Detail): Compiled {
             f,
             [xs[0] - pad, ys[0] - pad, wrist[2] - pad],
             [xs[1] + pad, ys[1] + pad, wrist[2] + pad],
-            h * 0.6,
+            h * 0.43,
         );
         push(
             `hand-${side}`,
@@ -311,10 +311,13 @@ export function compileFigure(doc: FigureDoc, detail: Detail): Compiled {
     const uvs = new Float32Array((head.positions.length / 3) * 2);
     for (let i = 0; i < uvs.length / 2; i++) {
         uvs[i * 2] = (head.positions[i * 3] - c[0]) / s + 0.5;
-        uvs[i * 2 + 1] = (head.positions[i * 3 + 1] - c[1]) / s + 0.55;
+        const v = (head.positions[i * 3 + 1] - c[1]) / s + 0.55;
+        uvs[i * 2 + 1] =
+            head.positions[i * 3 + 2] < c[2] ? 0.97 : Math.min(0.98, v);
     }
     push('head', 'head', doc.body.skin, head, rigid('Head'), { uvs });
 
+    let crown = c[1] + 0.5 * s;
     if (doc.hair.cap > 0 || doc.hair.zones.length > 0) {
         const { colors, ...surface } = growHair(
             a,
@@ -324,6 +327,16 @@ export function compileFigure(doc: FigureDoc, detail: Detail): Compiled {
             hatLine(doc, a),
             beneath,
         );
+        for (let i = 0; i < surface.positions.length; i += 3) {
+            if (
+                Math.hypot(
+                    surface.positions[i] - c[0],
+                    surface.positions[i + 2] - c[2],
+                ) <
+                0.32 * s
+            )
+                crown = Math.max(crown, surface.positions[i + 1]);
+        }
         const neckY = a.neck.a[1];
         const chinY = c[1] - 0.5 * s;
         const head = boneIndex.get('Head') as number;
@@ -348,7 +361,7 @@ export function compileFigure(doc: FigureDoc, detail: Detail): Compiled {
 
     const grow = 0.012 * H + doc.top.fit * 0.026 * H;
     for (const extra of doc.extras) {
-        for (const e of buildExtra(extra, a, posed, h * 0.45, grow)) {
+        for (const e of buildExtra(extra, a, posed, h * 0.45, grow, crown)) {
             push(extra.name, 'cloth', '#ffffff', e.surface, rigid(e.bone), {
                 colors: e.colors,
                 shine: e.metal ? 0.7 : undefined,

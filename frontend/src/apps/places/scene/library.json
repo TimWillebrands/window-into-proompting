@@ -636,6 +636,323 @@
             ]
         },
         {
+            "name": "star-stage",
+            "size": [3, 1],
+            "about": "velvet performance backdrop, star in moving lights; leave space in front",
+            "group": "sets",
+            "tint": {
+                "velvet": "crimson",
+                "neon": "neon-pink"
+            },
+            "light": {
+                "at": [0, 1.8, 0.65],
+                "colour": "#ff80ab",
+                "power": 2.8
+            },
+            "parts": [
+                {
+                    "box": [2.94, 2.26, 0.18],
+                    "at": [0, 0, -0.3],
+                    "c": "navy"
+                },
+                {
+                    "box": [2.98, 0.13, 0.42],
+                    "at": [0, 2.21, -0.18],
+                    "c": "brass"
+                },
+                {
+                    "box": [2.96, 0.12, 0.58],
+                    "at": [0, 0, -0.12],
+                    "c": "dark-wood"
+                },
+                {
+                    "group": [
+                        {
+                            "cyl": [0.15, 2.18],
+                            "at": [1.31, 0.1, -0.12],
+                            "c": "$velvet"
+                        },
+                        {
+                            "cyl": [0.14, 2.18],
+                            "at": [1.12, 0.1, -0.16],
+                            "c": "wine"
+                        },
+                        {
+                            "cyl": [0.12, 2.18],
+                            "at": [0.96, 0.1, -0.15],
+                            "c": "$velvet"
+                        },
+                        {
+                            "box": [0.6, 0.09, 0.08],
+                            "at": [1.17, 0.98, 0.04],
+                            "c": "gold"
+                        },
+                        {
+                            "use": "speaker",
+                            "at": [1.1, 0, 0.17]
+                        }
+                    ],
+                    "mirror": "x"
+                },
+                {
+                    "ring": [0.83, 0.035],
+                    "at": [0, 1.22, -0.17],
+                    "c": "$neon",
+                    "glow": true
+                },
+                {
+                    "tube": [
+                        [0.0, 0.68, 0],
+                        [0.194, 0.267, 0],
+                        [0.647, 0.21, 0],
+                        [0.314, -0.102, 0],
+                        [0.4, -0.55, 0],
+                        [0.0, -0.33, 0],
+                        [-0.4, -0.55, 0],
+                        [-0.314, -0.102, 0],
+                        [-0.647, 0.21, 0],
+                        [-0.194, 0.267, 0],
+                        [-0.0, 0.68, 0]
+                    ],
+                    "at": [0, 1.22, -0.08],
+                    "c": "warm-light",
+                    "r": 0.048,
+                    "tag": "pulse",
+                    "glow": true
+                },
+                {
+                    "ball": 0.045,
+                    "at": [-1.32, 2.28, 0.06],
+                    "c": "warm-light",
+                    "glow": true,
+                    "array": {
+                        "n": 12,
+                        "step": [0.24, 0, 0]
+                    }
+                }
+            ]
+        },
+        {
+            "name": "moon-gate",
+            "size": [3, 1],
+            "about": "moon gate with floating pearl and flower lanterns",
+            "group": "sets",
+            "tint": {
+                "moon": "ice"
+            },
+            "light": {
+                "at": [0, 1.18, 0.6],
+                "colour": "#9ae4ff",
+                "power": 2.3
+            },
+            "do": "Float a paper flower through the moon gate",
+            "gives": "what they write on the petal for the next person to find",
+            "leaves": true,
+            "parts": [
+                {
+                    "box": [2.88, 0.14, 0.92],
+                    "at": [0, 0, 0],
+                    "c": "dark-stone"
+                },
+                {
+                    "box": [2.56, 0.05, 0.71],
+                    "at": [0, 0.14, 0],
+                    "c": "water"
+                },
+                {
+                    "ring": [1.08, 0.13],
+                    "at": [0, 1.16, -0.1],
+                    "c": "dark-leaf"
+                },
+                {
+                    "ring": [1.06, 0.033],
+                    "at": [0, 1.16, 0.03],
+                    "c": "gold",
+                    "glow": "night"
+                },
+                {
+                    "ball": 0.37,
+                    "at": [0, 1.24, 0],
+                    "c": "$moon",
+                    "glow": true,
+                    "tag": "bob",
+                    "detail": 2
+                },
+                {
+                    "group": [
+                        {
+                            "cyl": [0.16, 0.25, 0.38],
+                            "at": [1.15, 0.13, 0.22],
+                            "c": "stone"
+                        },
+                        {
+                            "box": [0.36, 0.27, 0.35],
+                            "at": [1.15, 0.51, 0.22],
+                            "c": "warm-light",
+                            "glow": true
+                        },
+                        {
+                            "cone": [0.34, 0.21],
+                            "at": [1.15, 0.78, 0.22],
+                            "c": "dark-stone",
+                            "sides": 4
+                        },
+                        {
+                            "ball": 0.06,
+                            "at": [1.15, 1, 0.22],
+                            "c": "gold"
+                        },
+                        {
+                            "ball": 0.17,
+                            "at": [0.72, 0.21, 0.2],
+                            "c": "leaf",
+                            "squash": 0.19
+                        },
+                        {
+                            "ball": 0.09,
+                            "at": [0.76, 0.27, 0.2],
+                            "c": "pink",
+                            "squash": 0.7
+                        }
+                    ],
+                    "mirror": "x"
+                },
+                {
+                    "ball": 0.036,
+                    "at": [-0.45, 0.64, 0.13],
+                    "c": "ember",
+                    "tag": "twinkle",
+                    "glow": true
+                },
+                {
+                    "ball": 0.048,
+                    "at": [0.55, 1.49, 0],
+                    "c": "ember",
+                    "tag": "twinkle",
+                    "glow": true
+                }
+            ]
+        },
+        {
+            "name": "listening-booth",
+            "size": [3, 1],
+            "about": "two seats around a record player under a scalloped canopy",
+            "group": "sets",
+            "seats": [
+                {
+                    "at": [0, 0],
+                    "h": 0.46,
+                    "face": 0
+                },
+                {
+                    "at": [2, 0],
+                    "h": 0.46,
+                    "face": 0
+                }
+            ],
+            "tint": {
+                "fabric": "teal"
+            },
+            "light": {
+                "at": [0, 1.55, 0.5],
+                "colour": "#ffe0aa",
+                "power": 1.6
+            },
+            "do": "Leave a record cued up for the next pair",
+            "gives": "the track and a dedication in their own words",
+            "leaves": true,
+            "parts": [
+                {
+                    "box": [2.93, 1.68, 0.09],
+                    "at": [0, 0, -0.44],
+                    "c": "dark-wood"
+                },
+                {
+                    "group": [
+                        {
+                            "box": [0.92, 0.35, 0.76],
+                            "at": [0.96, 0, 0],
+                            "c": "dark-wood"
+                        },
+                        {
+                            "box": [0.89, 0.12, 0.72],
+                            "at": [0.96, 0.35, 0.04],
+                            "c": "$fabric"
+                        },
+                        {
+                            "box": [0.91, 0.7, 0.14],
+                            "at": [0.96, 0.46, -0.3],
+                            "c": "$fabric"
+                        },
+                        {
+                            "cyl": [0.047, 1.8],
+                            "at": [1.42, 0, -0.35],
+                            "c": "brass"
+                        },
+                        {
+                            "ball": 0.12,
+                            "at": [1.23, 1.45, -0.03],
+                            "c": "warm-light",
+                            "glow": true
+                        }
+                    ],
+                    "mirror": "x"
+                },
+                {
+                    "box": [2.98, 0.09, 0.9],
+                    "at": [0, 1.79, 0],
+                    "c": "wood"
+                },
+                {
+                    "box": [0.42, 0.06, 0.97],
+                    "at": [-1.26, 1.88, 0],
+                    "c": "$fabric",
+                    "array": {
+                        "n": 4,
+                        "step": [0.84, 0, 0]
+                    }
+                },
+                {
+                    "box": [0.42, 0.06, 0.97],
+                    "at": [-0.84, 1.88, 0],
+                    "c": "cream",
+                    "array": {
+                        "n": 3,
+                        "step": [0.84, 0, 0]
+                    }
+                },
+                {
+                    "ball": 0.2,
+                    "at": [-1.26, 1.81, 0.42],
+                    "c": "$fabric",
+                    "squash": 0.64,
+                    "array": {
+                        "n": 4,
+                        "step": [0.84, 0, 0]
+                    }
+                },
+                {
+                    "ball": 0.2,
+                    "at": [-0.84, 1.81, 0.42],
+                    "c": "cream",
+                    "squash": 0.64,
+                    "array": {
+                        "n": 3,
+                        "step": [0.84, 0, 0]
+                    }
+                },
+                {
+                    "box": [0.78, 0.68, 0.69],
+                    "at": [0, 0, 0],
+                    "c": "wood"
+                },
+                {
+                    "use": "turntable",
+                    "at": [0, 0.68, 0]
+                }
+            ]
+        },
+        {
             "name": "campfire",
             "size": [1, 1],
             "about": "campfire in a ring of stones, lit",

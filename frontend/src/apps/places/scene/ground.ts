@@ -293,6 +293,45 @@ export function buildGround(s: Scene): GroundMeshes {
                             side,
                         ),
                     );
+                    if (kind === 'carpet' || kind === 'stage') {
+                        const braid = mix(base, '#ffdc85', 0.66);
+                        for (const [dx, dz] of [
+                            [0, 1],
+                            [0, -1],
+                            [1, 0],
+                            [-1, 0],
+                        ]) {
+                            if (g(x + dx, z + dz) === kind) continue;
+                            const alongX = dx === 0;
+                            solid.push(
+                                slab(
+                                    alongX ? 1 : 0.046,
+                                    0.007,
+                                    alongX ? 0.046 : 1,
+                                    x + 0.5 + dx * 0.389,
+                                    top,
+                                    z + 0.5 + dz * 0.389,
+                                    braid,
+                                    side,
+                                ),
+                            );
+                            if (kind === 'stage') {
+                                for (const t of [-0.32, 0, 0.32])
+                                    lights.push(
+                                        slab(
+                                            alongX ? 0.11 : 0.02,
+                                            0.08,
+                                            alongX ? 0.02 : 0.11,
+                                            x + 0.5 + dx * 0.5 + dz * t,
+                                            top - 0.16,
+                                            z + 0.5 + dz * 0.5 + dx * t,
+                                            '#ffe9a8',
+                                            '#ffe9a8',
+                                        ),
+                                    );
+                            }
+                        }
+                    }
                     if (kind === 'stage') {
                         const lip = mix(base, '#ffffff', 0.25);
                         if (g(x, z + 1) !== 'stage')

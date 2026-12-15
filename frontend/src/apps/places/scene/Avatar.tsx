@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { SCENE_DETAIL } from '../figure/compile';
+import { reachFor } from '../figure/contact';
 import { figureDoc } from '../figure/dress';
 import { PAIRED, SEATED } from '../figure/moves';
 import { setInk, warmupMeshes } from '../figure/object';
@@ -21,6 +22,7 @@ export interface AvatarState {
     talking: boolean;
     hangout?: string | null;
     partner?: Pt | null;
+    watching?: Pt | null;
 }
 
 interface Props {
@@ -91,7 +93,7 @@ function animation(
     if (s.asleep) return 'sleep';
     if (s.lying || named === 'lie') return 'lie';
     if (named === 'hold-hands')
-        return side > 0 ? 'hold-hands-r' : 'hold-hands-l';
+        return side > 0 ? 'hold-hands-l' : 'hold-hands-r';
     if (named) return named;
     if (seated) return s.phone ? 'sit-phone' : s.talking ? 'sit-talk' : 'sit';
     if (s.phone) return 'phone';
@@ -111,6 +113,9 @@ export default function Avatar({
     const puppet = useRef<Puppet | null>(null);
     const facing = useRef(0);
     const height = useRef(0);
+    const offset = useMemo(() => new THREE.Vector2(), []);
+    const contact = useMemo(() => new THREE.Vector3(), []);
+    const orientation = useMemo(() => new THREE.Quaternion(), []);
     const phone = useRef<THREE.Mesh | null>(null);
     const seed = useMemo(() => Math.random() * 10, []);
 
@@ -149,7 +154,8 @@ export default function Avatar({
             (seat !== undefined || (named !== null && SEATED.has(named)));
 
         let target = facing.current;
-        const partner = named && PAIRED.has(named) ? s.partner : null;
+        const paired = named !== null && PAIRED.has(named);
+        const partner = paired || named === 'cheer' ? s.partner : null;
         let side = 1;
         if (moving && pose.toward) {
             const dx = pose.toward.x - pose.tile.x;
@@ -168,9 +174,20 @@ export default function Avatar({
                         : to - Math.PI / 2
                     : to;
             side = Math.cos(target) * dx - Math.sin(target) * dz;
+        } else if (named === 'strike' || named === 'bow' || named === 'wave') {
+            target = EIGHTH;
+        } else if (s.watching && !named && !sitting && !lying && !s.phone) {
+            target = Math.atan2(
+                s.watching.x - pose.tile.x,
+                s.watching.y - pose.tile.y,
+            );
         } else if (pose.slot?.face !== undefined)
             target = (pose.slot.face * Math.PI) / 2;
-        facing.current = turnTo(facing.current, target, moving ? 0.35 : 0.12);
+        facing.current = turnTo(
+            facing.current,
+            target,
+            1 - Math.exp(-dt * (moving ? 22 : 10)),
+        );
         const f = partner
             ? facing.current
             : Math.round(facing.current / EIGHTH) * EIGHTH;
@@ -178,7 +195,14 @@ export default function Avatar({
         const p = puppet.current;
         const name = animation(s, named, sitting && seat !== undefined, side);
         p?.play(name, moving ? 0.14 : 0.3, moving ? WALK_SPEED : 1);
-        p?.tick(dt);
+        const sampled = p?.tick(
+            dt,
+            paired || named === 'dance'
+                ? clock.elapsedTime
+                : name === 'stand' || name === 'talk'
+                  ? t
+                  : undefined,
+        );
 
         let x = pose.tile.x + 0.5;
         let z = pose.tile.y + 0.5;
@@ -202,10 +226,31 @@ export default function Avatar({
                 z += Math.cos(f) * 0.5;
             }
         }
-        if (partner && (named === 'hug' || named === 'slow-dance')) {
-            x += Math.sin(f) * 0.34;
-            z += Math.cos(f) * 0.34;
-        }
+        const near =
+            partner &&
+            paired &&
+            Math.abs(
+                Math.hypot(partner.x - pose.tile.x, partner.y - pose.tile.y) -
+                    1,
+            ) < 0.01;
+        const gap =
+            named === 'hug'
+                ? 0.31
+                : named === 'slow-dance'
+                  ? 0.4
+                  : named === 'hold-hands'
+                    ? 0.79
+                    : 0.62;
+        const close = near && partner ? (1 - gap) / 2 : 0;
+        const ease = moving ? 1 : 1 - Math.exp(-10 * dt);
+        offset.x +=
+            (close * ((partner?.x ?? pose.tile.x) - pose.tile.x) - offset.x) *
+            ease;
+        offset.y +=
+            (close * ((partner?.y ?? pose.tile.y) - pose.tile.y) - offset.y) *
+            ease;
+        x += offset.x;
+        z += offset.y;
         if (moving || Math.abs(height.current - y) > 1) height.current = y;
         else
             height.current +=
@@ -215,6 +260,38 @@ export default function Avatar({
         snapToPixel(gl, g);
         g.rotation.set(0, f, 0);
         if (figure) figure.group.rotation.x = lying ? -Math.PI / 2 : 0;
+        if (
+            sampled &&
+            near &&
+            partner &&
+            figure &&
+            p &&
+            (named === 'high-five' || named === 'hold-hands')
+        ) {
+            const five = named === 'high-five';
+            const weight = five
+                ? THREE.MathUtils.smoothstep(p.phase, 0.19, 0.32) *
+                  (1 - THREE.MathUtils.smoothstep(p.phase, 0.4, 0.52))
+                : Math.min(1, offset.length() / 0.1);
+            const inset = five ? 0.035 : 0.022;
+            contact.set(
+                (pose.tile.x + partner.x + 1) / 2 +
+                    (pose.tile.x - partner.x) * inset,
+                s.ground + (five ? 1.1 : 0.68),
+                (pose.tile.y + partner.y + 1) / 2 +
+                    (pose.tile.y - partner.y) * inset,
+            );
+            g.parent?.localToWorld(contact);
+            reachFor(
+                figure.byName,
+                five || side < 0 ? 'r' : 'l',
+                contact.x,
+                contact.y,
+                contact.z,
+                weight,
+                g.getWorldQuaternion(orientation),
+            );
+        }
         if (phone.current) phone.current.visible = s.phone && !lying && !named;
 
         const blinking = (t / BLINK_EVERY) % 1 < 0.035 || s.asleep;
@@ -231,6 +308,10 @@ export default function Avatar({
         figure?.face(
             col,
             named === 'dance' ||
+                named === 'strike' ||
+                named === 'cheer' ||
+                named === 'wave' ||
+                named === 'bow' ||
                 named === 'hug' ||
                 named === 'slow-dance' ||
                 named === 'high-five',
