@@ -82,7 +82,7 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
 - **What they carry** (ADR 0080): `backend/World/Self/Knot.cs` (`KnotRules`, `KnotPrompts`, `Knots`), `Carried.cs` (`CarriedRules`, `PersonaCarriedGrain`), `LettingOn.cs`, `Carrying.cs`. Depth is gated by relevance, never always on.
   - A Knot (sore, cover, want) and a Lens are Nature: authored, or read off the authored sheet (`LivedSheetGrain.EnsureKnotAsync`), never off the lived sheet and never into it.
   - A reading adds nothing: it quotes the sentence it rests on (`from`), and `KnotRules.Grounded` drops a Knot whose sentence isn't in the sheet or that names someone new. The first wording made up relatives and deaths on live sheets; check a reader's output against its source with `Depth_Grounded`, never by whether it sounds fitting.
-  - The Knot is state for System One (`# What X carries` in the Gravity call) and reaches the voice only as a cue when Letting on draws it: an event in the second person, with no label and none of these words. The Lens sits under the sheet (`KnotRules.WithLens`).
+  - The Knot is state for System One (`# What X carries` in the Gravity call: the sore and the want, never the cover, which made everyday talk look like a pressing moment) and reaches the voice only as a cue when Letting on draws it: an event in the second person, with no label and none of these words. The Lens sits under the sheet (`KnotRules.WithLens`).
   - An Unsaid forms from an Aside that held something back (`Carrying.After`, one System One call after the line: `kept`, `out`). It presses when that person is present, is offered to a mull, fades, and is dropped once said.
   - Give scales the odds of showing and moves in `MomentAppraisal`. Never add it to the odds: trust and the moment have to hold first.
   - No Knot and no Unsaid toward anyone present means no question and no line: every call weighs as before.
@@ -94,7 +94,7 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
   - speech: `backend/World/Self/VoiceWear.cs`, `UtteranceRhythm.cs` (length drawn from the other's line, its odds shifted by Gravity, `Gravity.cs`, ADR 0070), `SpeechCleanup.cs`
   - room: `ConversationThermostat.cs`
   - mind: `Mulling.Same`, `Mulling.WindowAfter`, `MindState.Offered`, `Residue.Refractory`
-  - what they carry: `CarriedRules.Expected` (a Knot pressed in the last 45 min, an Unsaid in the last 20), `CarriedRules.Faded`, `CarriedRules.QuietAfterPressed`, `Gesture.JustDid`
+  - what they carry: `CarriedRules.Expected` (a Knot pressed in the last 45 min, an Unsaid in the last 20; what it loses goes to "none" in `LettingOn.Pick`, since scaling an option and renormalising does nothing against a sure judge), `CarriedRules.Faded`, `CarriedRules.QuietAfterPressed`, `Gesture.JustDid`
   - offscreen life: `OwnHappenings.KindMemory`, `OwnHappenings.Others` (the cast's recent own Happenings in the narrator's material, as expected by now); their Home goes in as a fact (`Homes.About`)
 - **State**:
   - `SelfMath` in `backend/World/Self/PersonaSelfGrain.cs` (battery, valence, availability, threads)

@@ -96,8 +96,9 @@ is a line under what is on their mind in a Life turn, when it hasn't pressed for
 The Gravity call (ADR 0070, 0071) is the one System One call before every line. It now also carries, when the
 Persona has a Knot or an Unsaid toward someone present:
 
-- in the state: `# What X carries` (the Knot's lines, each Unsaid with who it is toward and for how long) and
-  `# Who these people are to X` (their Ties, one line per person);
+- in the state: `# What X carries` (the Knot's sore and want, each Unsaid with who it is toward and for how long)
+  and `# Who these people are to X` (their Ties, one line per person). The cover is not told: it describes what
+  they do every day, so everyday talk that resembles it read as a pressing moment;
 - a choice, `stir`: which of these, if any, does this moment press on? "None of it: this is just the conversation
   it looks like" is always the first option;
 - two nouls: X trusts the people here enough to let them see this; and this is a moment where it is safe to stop
@@ -106,8 +107,9 @@ Persona has a Knot or an Unsaid toward someone present:
 Code shapes the landscape and then samples:
 
 - **Expectedness.** A Knot that pressed in the last 45 minutes, or an Unsaid in the last 20, is expected and pulls
-  as little as 0.15 of its weight, rising back as time passes. This is the counter-pull that keeps a wound from
-  becoming every line. There is no ban and no cooldown.
+  as little as 0.15 of its weight, rising back as time passes. What it loses goes to "none of it", not to the
+  other things they carry: an expected moment is just the conversation again. This is the counter-pull that keeps
+  a wound from becoming every line. There is no ban and no cooldown.
 - Options the judge gave under 0.08 are dropped; the rest are sampled at temperature 0.8, moved by the Bent's
   temperature like every other choice.
 - Show or cover is a draw: `sqrt(trust × safe) × (0.5 + Give)`, kept between 0.02 and 0.98. Both have to hold, and
@@ -213,6 +215,7 @@ each marked for what should press:
 | `Depth_Unsaid` | Does `kept` tell a lasting held-back thing from a passing remark, and `out` a said thing from a hinted one? |
 | `Depth_Voice` | The voice with and without the cue: does it cover, show, write an Aside, name its own Knot, break form? |
 | `Depth_Knot` | Is a Knot read off deep sheets and not off plain ones, and what does the generator now write? |
+| `Depth_Replay` | A moment from a live World, weighed again: does the judge press where nothing should? |
 | `Depth_Grounded` | Is a read Knot in its sheet? Several reads a sheet, on sheets from a file, printed with the sentence each rests on, to be read against the sheet. |
 
 `BENCH_JUDGE_MODEL` picks the judge and `BENCH_ANTHROPIC_MODEL` the voice, so a run can use what production runs.
@@ -286,6 +289,34 @@ What was done:
 - The checks on their own catch little: of the 14 bad reads under the old wording, one named someone new, and the
   one bad read under the new wording passed both.
 
+## What the first live scene showed
+
+An hour after the deploy a Player walked into a Place with two Personas whose Knots were authored. In seven
+minutes one of them was pressed three times and covered each time, and her cover is feeding people: the same
+pastry was offered in line after line. The Player left calling it cringe. The other was pressed once by a plain
+kindness and covered; the Aside held the thing back, it became an Unsaid on its own, and two minutes later he let
+it show to the one person it was toward, which settled it (`out` 0.95). That is the arc this was built for.
+
+Two things were wrong, and neither had shown on the Bench:
+
+- **The damper did not bite when the judge was sure.** It scaled the pressed option and the draw then renormalised,
+  so a Knot at 0.9 against "none" at 0.05 was still drawn about three times in four a few minutes after it had
+  pressed. The unit test for it used an even judge. What an expected option loses now goes to "none"; with a sure
+  judge it is drawn again in under one in five right after, and an Unsaid about half the time ten minutes on
+  (tested, and the new tests fail on the old code: 307 of 400 right after).
+- **Talk that resembles the cover read as a pressing moment.** `Depth_Replay` weighs a moment from a live World
+  again. The scene above, four samples a cell: with the cover in the judge's state the Knot got 0.28 and 0.26 on
+  two lines of banter, 0.17 and 0.21 without it; two made-up moments that should press stayed at 0.98 and 0.97.
+  `Depth_LettingOn`, three samples, with and without: "none" where nothing presses 0.92 to 0.96, the known leak
+  0.25 to 0.10; the Knot where it is meant 0.90 to 0.84, most of that from one scene where someone names the
+  cover to their face (0.67 to 0.44). The cover is no longer told to the judge. That trades some true presses for
+  fewer false ones, on the view that a false press is seen and a missed one is not.
+
+Not fixed: banter about someone else's state still gets the Knot about 0.2 in that scene, so a first press there
+stays likely; the cue then plays the same authored cover every time it is drawn, which is what made the repeat so
+visible. Seen in the same scene and not from this change: a strained Persona's Reflex missed a question put to
+him by name three times running (load 0.95).
+
 ## What is not verified
 
 - The World has only just started running with this. How often an Unsaid really forms, how Give drifts over days,
@@ -337,3 +368,5 @@ What was done:
 - 2026-12-18: built; probed on production's judge and voice.
 - 2026-12-18: deployed. The reader invented backstory on live sheets: the live cast authored by hand, the reader
   reworded and checked against the sheet, `Depth_Grounded` added.
+- 2026-12-18: after the first live scene: what an expected option loses goes to "none"; the cover is no longer in
+  the judge's state; `Depth_Replay` added.

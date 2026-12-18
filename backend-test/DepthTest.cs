@@ -323,6 +323,9 @@ public class LettingOnTest
         var items = LettingOn.Items(Knot, Carried(), Present, Self);
         var state = LettingOn.State("Lena Brandt", Knot, items, Now, "# Who these people are to you\n- Mara: your ex; you've barely spoken since\nHow close you are shapes what you share.\n")!;
         Assert.Contains("# What Lena carries", state);
+        Assert.Contains(Knot.Sore, state);
+        Assert.Contains(Knot.Want, state);
+        Assert.DoesNotContain(Knot.Cover, state);
         Assert.Contains("Not said to Mara, for 9 days", state);
         Assert.Contains("# Who these people are to Lena\n- Mara: your ex", state);
         Assert.DoesNotContain("How close you are", state);
@@ -352,6 +355,31 @@ public class LettingOnTest
         var again = Drawn(Now.ToUnixTimeMilliseconds());
         Assert.InRange(fresh, 150, 250);
         Assert.True(again < fresh / 2, $"{again} of 400 just after it pressed, {fresh} of 400 before");
+    }
+
+    [Fact]
+    public void Pick_WhatJustPressedIsExpected_AlsoWhenTheJudgeIsSure()
+    {
+        var random = new Random(7);
+        int Drawn(long pressedAt)
+        {
+            var items = LettingOn.Items(null, Carried(pressedAt), Present, Self);
+            return Enumerable.Range(0, 400).Count(_ => LettingOn.Pick(Answers(0.05, 0, 0.95), items, 0.2, Now, random) is not null);
+        }
+        Assert.InRange(Drawn(0), 360, 400);
+        Assert.InRange(Drawn(Now.ToUnixTimeMilliseconds()), 0, 80);
+        Assert.InRange(Drawn(Now.AddMinutes(-10).ToUnixTimeMilliseconds()), 120, 280);
+    }
+
+    [Fact]
+    public void Pick_WhatIsExpectedGoesToNothing_NotToTheOtherThingTheyCarry()
+    {
+        var random = new Random(3);
+        var carried = new CarriedSnapshot { Unsaid = Carried().Unsaid, KnotPressedAt = Now.ToUnixTimeMilliseconds() };
+        var items = LettingOn.Items(Knot, carried, Present, Self);
+        var picks = Enumerable.Range(0, 400).Select(_ => LettingOn.Pick(Answers(0.05, 0.85, 0.10), items, 0.2, Now, random)).ToList();
+        Assert.InRange(picks.Count(p => p is { IsKnot: false }), 0, 80);
+        Assert.InRange(picks.Count(p => p is null), 250, 400);
     }
 
     [Fact]

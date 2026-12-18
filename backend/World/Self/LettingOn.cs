@@ -87,9 +87,11 @@ public static class LettingOn
     {
         if (items.Count == 0 || !answers.Choices.TryGetValue(Key, out var dist) || dist.Count == 0) return null;
         var byOption = items.ToDictionary(i => i.Option);
+        var before = dist.Where(kv => kv.Key != Nothing).Sum(kv => kv.Value);
         answers.Damp(Key, option => option == Nothing ? 1
             : !byOption.TryGetValue(option, out var item) || dist[option] < Floor ? 0
             : CarriedRules.Expected(item.PressedAt, now, item.IsKnot ? CarriedRules.KnotExpected : CarriedRules.UnsaidExpected));
+        dist[Nothing] = dist.GetValueOrDefault(Nothing) + before - dist.Where(kv => kv.Key != Nothing).Sum(kv => kv.Value);
         var pick = answers.SampleChoice(Key, BentRules.ChoiceTemperature(Temperature, axes), random);
         if (pick is null || pick == Nothing || !byOption.TryGetValue(pick, out var what)) return null;
         var odds = Odds(answers.Noul(ShowKey, NoView), answers.Noul(SafeKey, NoView), give);

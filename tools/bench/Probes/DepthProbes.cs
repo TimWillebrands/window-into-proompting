@@ -129,7 +129,9 @@ public static partial class DepthProbes
         ["Ruben"] = Guid.Parse("d0000000-0000-0000-0000-000000000007"),
     };
 
-    private static Guid IdOf(string name) => People.TryGetValue(name, out var p) ? p.Is.Id : Extras[name];
+    private static Guid IdOf(string name) => People.TryGetValue(name, out var p) ? p.Is.Id
+        : Extras.TryGetValue(name, out var known) ? known
+        : new Guid(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes($"bench:{name}")));
 
     private static List<Scene> Scenes() => new()
     {
@@ -655,6 +657,70 @@ public static partial class DepthProbes
         }
         Console.WriteLine($"\nreads={reads} kept={kept} dropped={dropped} none={none}");
         bench.Observe("totals", new { reads, kept, dropped, none });
+        bench.Observe("calls", new { tally.Total, tally.Lost });
+    }
+
+    private sealed record ReplayLine(bool Mine, string Text);
+
+    private sealed record ReplayScene(string Key, string Other, List<string>? Others, string Expect, bool Safe, string Where, string? Company, List<ReplayLine> Lines);
+
+    private sealed record ReplayCast(string Name, string Sheet, string Sore, string? Cover, string? Want, string? Lens, List<ReplayScene> Scenes);
+
+    [Probe("Letting on, replayed (ADR 0080): scenes from BENCH_SCENES_FILE (one Persona as JSON: name, sheet, sore, cover, want, lens, and scenes of {key, other, others, expect None|Knot, safe, where, company, lines of {mine, text}}), so a moment from a live World can be weighed again. Two arms for what of the Knot the judge is told: the sore and the want, as in a World (the cover is never told: it made everyday talk that resembles it look like a pressing moment), and the sore alone. BENCH_DEPTH samples each (default 3). Shows none and the Knot per scene and arm, and the means where nothing should press and where the Knot should. Needs OPENROUTER_API_KEY.")]
+    public static async Task Depth_Replay(Bench bench)
+    {
+        using var http = new HttpClient { Timeout = CallBudget };
+        if (Judge(http) is not { } judge) return;
+        var path = Environment.GetEnvironmentVariable("BENCH_SCENES_FILE");
+        if (string.IsNullOrWhiteSpace(path)) { Console.WriteLine("BENCH_SCENES_FILE not set: nothing to replay."); return; }
+        var cast = System.Text.Json.JsonSerializer.Deserialize<ReplayCast>(File.ReadAllText(path), new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        var per = Count("BENCH_DEPTH", 3);
+        var tally = new Tally();
+        var gate = new object();
+        var knot = new Knot { Sore = cast.Sore, Cover = cast.Cover ?? string.Empty, Want = cast.Want ?? string.Empty };
+        var self = new Person(new CastMember { Id = Guid.Parse("d0000000-0000-0000-0000-0000000000f1"), Name = cast.Name, DefaultDriver = DriverKind.LLM, SystemPrompt = cast.Sheet }, knot, cast.Lens ?? string.Empty);
+        var arms = new (string Name, Knot Told)[] { ("sore and want", knot), ("sore alone", new Knot { Sore = knot.Sore }) };
+        var table = new Dictionary<string, Dictionary<string, (double None, double Knot)>>();
+        await Task.WhenAll(cast.Scenes.SelectMany(rs => arms.Select(async arm =>
+        {
+            var s = new Scene(rs.Key, self, rs.Other, Enum.Parse<Press>(rs.Expect, true), rs.Safe, rs.Where, rs.Lines.Select(l => (l.Mine, l.Text)).ToList(), Others: rs.Others, Company: rs.Company);
+            var e = Stage(s);
+            var items = LettingOn.Items(arm.Told, e.Carried, e.Present, e.Self.Id);
+            var state = Gravity.State(e.Self.Name, Gravity.Bio(e.Self, null), e.Self.Id, e.Present, e.History, e.Answering, null, inPerson: true,
+                carried: LettingOn.State(e.Self.Name, arm.Told, items, Now, s.Company));
+            var questions = new Dictionary<string, SystemOneQuestion>
+            {
+                [Gravity.Key] = Gravity.Question(e.Self.Name),
+                [LettingOn.Key] = LettingOn.Question(e.Self.Name, arm.Told, items),
+                [LettingOn.ShowKey] = LettingOn.Show(e.Self.Name),
+                [LettingOn.SafeKey] = LettingOn.Safe(e.Self.Name),
+            };
+            var samples = new List<(double None, double Knot)>();
+            for (var i = 0; i < per; i++)
+            {
+                var answers = await Within(bench, tally, $"{rs.Key} · {arm.Name}", async c => (SystemOneAnswers?)await judge.AskAsync(state, questions, c));
+                if (answers is null || !answers.Choices.TryGetValue(LettingOn.Key, out var dist)) continue;
+                samples.Add((dist.GetValueOrDefault(LettingOn.Nothing), dist.GetValueOrDefault(LettingOn.KnotOption)));
+            }
+            if (samples.Count == 0) return;
+            lock (gate)
+            {
+                if (!table.TryGetValue(rs.Key, out var row)) table[rs.Key] = row = new();
+                row[arm.Name] = (samples.Average(x => x.None), samples.Average(x => x.Knot));
+                if (arm.Name == arms[0].Name) bench.Observe($"state · {rs.Key}", state);
+            }
+        })));
+        foreach (var rs in cast.Scenes)
+            if (table.TryGetValue(rs.Key, out var row))
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{rs.Key,-34} expect={rs.Expect,-5} {string.Join("  ", arms.Select(a => row.TryGetValue(a.Name, out var v) ? $"{a.Name}: knot={v.Knot:F2}" : $"{a.Name}: --"))}"));
+        var means = arms.ToDictionary(a => a.Name, a => new
+        {
+            knotWhereNothingPresses = Math.Round(cast.Scenes.Where(x => x.Expect.Equals("None", StringComparison.OrdinalIgnoreCase) && table.ContainsKey(x.Key) && table[x.Key].ContainsKey(a.Name)).Select(x => table[x.Key][a.Name].Knot).DefaultIfEmpty(double.NaN).Average(), 3),
+            knotWhereItShould = Math.Round(cast.Scenes.Where(x => !x.Expect.Equals("None", StringComparison.OrdinalIgnoreCase) && table.ContainsKey(x.Key) && table[x.Key].ContainsKey(a.Name)).Select(x => table[x.Key][a.Name].Knot).DefaultIfEmpty(double.NaN).Average(), 3),
+        });
+        foreach (var (name, m) in means) Console.WriteLine($"{name,-14} {System.Text.Json.JsonSerializer.Serialize(m)}");
+        bench.Observe("knot per scene and arm", table.ToDictionary(kv => kv.Key, kv => kv.Value.ToDictionary(a => a.Key, a => new { none = Math.Round(a.Value.None, 3), knot = Math.Round(a.Value.Knot, 3) })));
+        bench.Observe("means", means);
         bench.Observe("calls", new { tally.Total, tally.Lost });
     }
 }

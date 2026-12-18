@@ -24,7 +24,6 @@ public static class KnotRules
     {
         var first = First(name);
         var lines = new List<string> { $"The sore place, as {first} would put it to themselves: {WorldStream.Clip(knot.Sore, StateClip)}" };
-        if (knot.Cover.Length > 0) lines.Add($"What {first} does instead of feeling it: {WorldStream.Clip(knot.Cover, StateClip)}");
         if (knot.Want.Length > 0) lines.Add($"Under it: {WorldStream.Clip(knot.Want, StateClip)}");
         return string.Join("\n", lines);
     }

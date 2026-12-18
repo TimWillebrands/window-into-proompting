@@ -563,7 +563,7 @@ and a Lens are Nature, authored or read off the authored sheet. An Unsaid and Gi
 
 | What | Where it lives | How it reaches a model | In diagrams |
 | --- | --- | --- | --- |
-| Knot | `Persona.Knot`, or read by `LivedSheetGrain.EnsureKnotAsync` | `# What X carries` in the Gravity call's state; one cue to the voice when drawn, never a description | 3, 5 |
+| Knot | `Persona.Knot`, or read by `LivedSheetGrain.EnsureKnotAsync` | `# What X carries` in the Gravity call's state (sore and want, not the cover); one cue to the voice when drawn, never a description | 3, 5 |
 | Lens | `Persona.Lens`, or read with the Knot | `## How you see things` under the sheet, in every call that speaks or thinks as them | 5, 8 |
 | Unsaid | `PersonaCarriedGrain`, formed from an Aside by `Carrying.After` | a line in the Gravity call's state when that person is present; a cue when drawn; offered to a mull; a line under what is on their mind in a Life turn | 5, 8 |
 | Give | `PersonaCarriedGrain`, moved by `MomentAppraisal` after something was shown | never: it scales the odds of showing in `LettingOn.Odds` | 5, 9 |
