@@ -884,4 +884,36 @@ public class SpeakingSessionTest
         Assert.Equal(today.Result, off.Result);
         Assert.Equal("fine", empty.Result.Message);
     }
+
+    [Fact]
+    public async Task GenerateResponseOnlyAsync_SomeoneWhoSpokeAndLeft_KeepsTheirName()
+    {
+        var persona = MakeParticipant("Anne");
+        var vlad = new ParticipantView(Guid.NewGuid(), "Vlad", DriverKind.LLM);
+        var ines = Guid.NewGuid();
+        var history = new[]
+        {
+            new ChatMessage { MessageId = 1, SenderId = ines, Content = "ik ga voor de bacalhau", SendAt = Ago(9) },
+            new ChatMessage { MessageId = 2, SenderId = vlad.Id, Content = "iets simpels voor mij", SendAt = Ago(8) },
+        };
+
+        async Task<string> Prompt(IReadOnlyDictionary<Guid, string>? gone)
+        {
+            var (endpoint, getJob) = CapturingEndpoint();
+            var session = new SpeakingSession(RouterFor(endpoint).Object, new[] { AsView(persona), vlad }, gone: gone);
+            await session.GenerateResponseOnlyAsync(persona, history, (_, _, _) => Task.CompletedTask, CancellationToken.None, inPerson: true);
+            return string.Join("\n", getJob()!.Messages.Select(m => m.Content));
+        }
+
+        Assert.Equal(new[] { ines }, Speakers.Gone(history, new[] { AsView(persona), vlad }));
+        Assert.Empty(Speakers.Gone(history.Skip(1), new[] { AsView(persona), vlad }));
+
+        var named = await Prompt(new Dictionary<Guid, string> { [ines] = "Inês Moreira", [vlad.Id] = "Someone else" });
+        Assert.Contains($"<message sender=\"Inês Moreira\" senderId=\"{ines}\">", named);
+        Assert.Contains("<message sender=\"Vlad\"", named);
+        Assert.DoesNotContain(Speakers.Unnamed, named);
+        Assert.DoesNotContain("- Inês Moreira", named);
+
+        Assert.Contains($"<message sender=\"{Speakers.Unnamed}\" senderId=\"{ines}\">", await Prompt(null));
+    }
 }

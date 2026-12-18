@@ -125,6 +125,21 @@ public class GravityTest
     }
 
     [Fact]
+    public void State_NamesSomeoneWhoSpokeAndLeft()
+    {
+        var present = new[] { new ParticipantView(Me, "Anne", DriverKind.LLM), new ParticipantView(Sam, "Vlad", DriverKind.LLM) };
+        var ines = Guid.NewGuid();
+        var history = new[] { Line(1, ines, "ik ga voor de bacalhau"), Line(2, Sam, "iets simpels voor mij") };
+
+        Assert.Contains("Someone: ik ga voor de bacalhau", Gravity.State("Anne", null, Me, present, history, null, null, inPerson: true));
+
+        var state = Gravity.State("Anne", null, Me, present, history, null, null, inPerson: true,
+            gone: new Dictionary<Guid, string> { [ines] = "Inês" });
+        Assert.Contains("Inês: ik ga voor de bacalhau\nVlad: iets simpels voor mij", state);
+        Assert.Contains("talking in person, with Vlad\n", state.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
     public void State_LeavesOutWhatTheTurnDoesNotHave()
     {
         var present = new[] { new ParticipantView(Me, "Mara", DriverKind.LLM), new ParticipantView(Sam, "Sanne", DriverKind.LLM), new ParticipantView(Guid.NewGuid(), "Dan", DriverKind.LLM) };

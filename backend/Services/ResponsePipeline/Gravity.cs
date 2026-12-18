@@ -33,9 +33,11 @@ public static class Gravity
 
     public static string State(
         string name, string? bio, Guid selfId, IReadOnlyList<ParticipantView> present, IReadOnlyList<ChatMessage> history,
-        ChatMessage? answering, string? intent, bool inPerson, string? standpoint = null, string? carried = null)
+        ChatMessage? answering, string? intent, bool inPerson, string? standpoint = null, string? carried = null,
+        IReadOnlyDictionary<Guid, string>? gone = null)
     {
-        string Name(Guid id) => present.Where(p => p.Id == id).Select(p => p.Name).FirstOrDefault() ?? "Someone";
+        string Name(Guid id) => present.Where(p => p.Id == id).Select(p => p.Name).FirstOrDefault()
+            ?? (gone is not null && gone.TryGetValue(id, out var left) ? left : "Someone");
         var others = present.Where(p => p.Id != selfId).Select(p => p.Name).ToList();
         var where = inPerson ? "talking in person" : others.Count == 1 ? "a private chat" : "a group chat";
         var lines = history

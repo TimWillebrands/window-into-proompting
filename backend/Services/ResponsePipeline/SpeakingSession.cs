@@ -9,7 +9,7 @@ using PartyTown.World.Mind;
 
 namespace PartyTown.Services.ResponsePipeline;
 
-public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<ParticipantView> allParticipants, ILogger? logger = null)
+public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<ParticipantView> allParticipants, ILogger? logger = null, IReadOnlyDictionary<Guid, string>? gone = null)
 {
     public async Task<SpeakingResult> GenerateResponseOnlyAsync(
         SelfView persona,
@@ -35,7 +35,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
         double? roll = null)
     {
         var others = allParticipants.Where(p => p.Id != persona.Id).ToList();
-        var nameById = allParticipants.ToDictionary(p => p.Id, p => p.Name);
+        var nameById = Speakers.Names(allParticipants, gone);
         var said = history.Where(m => !string.IsNullOrWhiteSpace(m.Content)).ToList();
         var pressed = !string.IsNullOrWhiteSpace(stirred);
         var body = inPerson && Gesture.Offered(gravity, pressed,
@@ -57,7 +57,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
                 ? (message.Content ?? string.Empty)
                 : ChatMessageRenderer.Render(
                     message,
-                    nameById.TryGetValue(message.SenderId, out var n) ? n : "Unknown"),
+                    nameById.TryGetValue(message.SenderId, out var n) ? n : Speakers.Unnamed),
             Name = message.SenderId.ToString()
         }).ToList();
         var thinking = mind is { Count: > 0 };
@@ -235,6 +235,25 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
 {(inPerson ? LivedSelf.InPerson(body) : LivedSelf.ChatStyle)}
 {memorySection}
 """;
+    }
+}
+
+public static class Speakers
+{
+    public const string Unnamed = "Unknown";
+
+    public static Dictionary<Guid, string> Names(IEnumerable<ParticipantView> present, IReadOnlyDictionary<Guid, string>? gone)
+    {
+        var names = present.ToDictionary(p => p.Id, p => p.Name);
+        foreach (var (id, name) in gone ?? new Dictionary<Guid, string>())
+            if (!string.IsNullOrWhiteSpace(name)) names.TryAdd(id, name);
+        return names;
+    }
+
+    public static List<Guid> Gone(IEnumerable<ChatMessage> history, IEnumerable<ParticipantView> present)
+    {
+        var here = present.Select(p => p.Id).ToHashSet();
+        return history.Where(m => !string.IsNullOrWhiteSpace(m.Content) && !here.Contains(m.SenderId)).Select(m => m.SenderId).Distinct().ToList();
     }
 }
 

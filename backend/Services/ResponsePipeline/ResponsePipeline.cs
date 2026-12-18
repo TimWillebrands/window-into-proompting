@@ -542,7 +542,8 @@ public sealed class ResponsePipeline(
         string roomKind = ChatGroupKinds.Group)
     {
         var router = grainFactory.GetGrain<ILlmRouterGrain>(0);
-        var session = new SpeakingSession(router, fullParticipants, logger);
+        var gone = await GoneAsync(chatGroupGrain, fullParticipants, history);
+        var session = new SpeakingSession(router, fullParticipants, logger, gone);
         var minding = MindOfAsync(chatGroupGrain, self.Id, chatGroupId);
         var bent = Bents.Of(self.Id);
         var livedSheet = LivedSheets.Lived(self.Id, self.SystemPrompt);
@@ -555,7 +556,7 @@ public sealed class ResponsePipeline(
         var company = pressable.Count == 0 ? null : await CompanyAsync(carriedPartyId, self.Id, fullParticipants);
         var weighing = Gravity.WeighAsync(judge.For(self.Id), self.Name,
             Gravity.State(self.Name, Gravity.Bio(self, livedSheet), self.Id, fullParticipants, history, answering, turnInstruction, inPerson,
-                bent?.Standpoint, LettingOn.State(self.Name, knot?.Knot, pressable, DateTimeOffset.UtcNow, company)),
+                bent?.Standpoint, LettingOn.State(self.Name, knot?.Knot, pressable, DateTimeOffset.UtcNow, company), gone),
             recalled.Select(r => r.Snippet).ToList(), logger, ct, axes: Bents.Axes(self.Id),
             carrying: new Gravity.Carrying(knot?.Knot, pressable, held.Give));
         var skill = await KnowHowAsync(chatGroupGrain, self.Id, history);
@@ -711,6 +712,22 @@ public sealed class ResponsePipeline(
             };
         }
         return new Spoken(result!, memory, autoDeployed, remember);
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, string>?> GoneAsync(IChatGroupGrain chatGroupGrain, IReadOnlyList<ParticipantView> present, IReadOnlyList<ChatMessage> history)
+    {
+        var gone = Speakers.Gone(history, present);
+        if (gone.Count == 0) return null;
+        try
+        {
+            var cast = await grainFactory.GetGrain<IPartyGrain>(await chatGroupGrain.GetPartyIdAsync()).GetCastAsync();
+            return cast.Where(c => gone.Contains(c.Id)).ToDictionary(c => c.Id, c => c.Name);
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "No names for {Count} speakers who left", gone.Count);
+            return null;
+        }
     }
 
     private async Task<string?> CompanyAsync(Guid partyId, Guid selfId, IReadOnlyList<ParticipantView> present)
