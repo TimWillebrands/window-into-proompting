@@ -114,15 +114,31 @@ public class PromisesTest
     }
 
     [Fact]
-    public void APromiseForWork_IsKeptWhereTheWorldShowsIt_NeverSettledOffStage()
+    public void APromiseForWork_IsKeptWhereTheWorldShowsIt_NotSettledOffStage_WhileItWaits()
     {
         var d = PromiseRules.Make(Pieter, false, "I'll ask the CDU at my desk.", null, PromiseRules.Soon, Sat, at: PromiseRules.AtWork);
         var later = Sat.AddHours(5).ToUnixTimeMilliseconds();
 
         Assert.Equal(PromiseRules.AtWork, d.At);
-        Assert.Null(d.SettlesAt);
+        Assert.True(PromiseRules.Waits(d));
         Assert.False(PromiseRules.OffStageDue(d, later));
         Assert.True(PromiseRules.OffStageDue(Justins(), later));
+    }
+
+    [Fact]
+    public void APromiseForWork_PutOffTwice_IsSettledOffStage_ByTheFirstDeadline()
+    {
+        var d = PromiseRules.Make(Pieter, false, "Ik lees de clausule hier aan de koffiebar voor.", null, PromiseRules.Soon, Sat, at: PromiseRules.AtWork);
+        var open = new List<Desire> { d };
+        var later = Sat.AddHours(5).ToUnixTimeMilliseconds();
+
+        PromiseRules.Restate(open, PromiseRules.Make(Pieter, false, "Ik begin nu aan de eerste regel.", null, PromiseRules.Soon, Sat.AddHours(1), at: PromiseRules.AtWork), Sat.AddHours(1));
+        Assert.False(PromiseRules.OffStageDue(d, later));
+
+        PromiseRules.Restate(open, PromiseRules.Make(Pieter, false, "Ik ga het niet langer uitstellen.", null, PromiseRules.Soon, Sat.AddHours(2), at: PromiseRules.AtWork), Sat.AddHours(2));
+        Assert.False(PromiseRules.Waits(d));
+        Assert.False(PromiseRules.OffStageDue(d, Sat.AddHours(3).ToUnixTimeMilliseconds()));
+        Assert.True(PromiseRules.OffStageDue(d, later));
     }
 
     [Fact]
@@ -141,7 +157,8 @@ public class PromisesTest
 
         var d = Assert.Single(open);
         Assert.Equal(PromiseRules.AtWork, d.At);
-        Assert.Null(d.SettlesAt);
+        Assert.True(PromiseRules.Waits(d));
+        Assert.False(PromiseRules.OffStageDue(d, Sat.AddHours(5).ToUnixTimeMilliseconds()));
     }
 
     [Fact]

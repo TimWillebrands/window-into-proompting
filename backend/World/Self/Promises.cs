@@ -78,7 +78,7 @@ public static class PromiseRules
                 d.SettlesAt = ms + (long)SoonSettles.TotalMilliseconds;
                 break;
         }
-        if (d.Coming || d.Answer || d.At is not null) d.SettlesAt = null;
+        if (d.Coming) d.SettlesAt = null;
     }
 
     public static readonly TimeSpan GetBackSoonest = TimeSpan.FromMinutes(20);
@@ -97,8 +97,12 @@ public static class PromiseRules
     private static long MorningOf(DateTime day, DateTimeOffset now, double u)
         => new DateTimeOffset(day.AddHours(GetBackMorning + GetBackMorningSpread * u), now.Offset).ToUnixTimeMilliseconds();
 
+    public const int PutOff = 2;
+
+    public static bool Waits(Desire d) => (d.Answer || d.At is not null) && d.Again < PutOff;
+
     public static long? SettlesAt(Desire d)
-        => d.Coming || d.Answer || d.At is not null ? null : d.SettlesAt ?? (d.DueAt is { } due ? due + (long)SoonSettles.TotalMilliseconds : null);
+        => d.Coming || Waits(d) ? null : d.SettlesAt ?? (d.DueAt is { } due ? due + (long)SoonSettles.TotalMilliseconds : null);
 
     public static bool OffStageDue(Desire d, long now)
         => DesireRules.IsPromise(d) && d.Status == DesireStatus.Active && d.TargetId is not null && !DesireRules.Lapsed(d, now)
@@ -115,7 +119,6 @@ public static class PromiseRules
         same.TouchedAt = now.ToUnixTimeMilliseconds();
         if (incoming.Text != same.Text) same.Later = incoming.Text;
         if (incoming.At is { } at) same.At = at;
-        if (same.At is not null) same.SettlesAt = null;
         return true;
     }
 

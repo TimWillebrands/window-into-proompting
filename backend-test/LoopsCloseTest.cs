@@ -64,6 +64,30 @@ public class LoopsCloseTest
     }
 
     [Fact]
+    public void AnAnswerPutOffTwice_HadItsChanceToBeGiven_AndIsSettledOffScreen()
+    {
+        var answer = PromiseRules.Make(Denise, false, "Ik bel je straks.", "hoe was je middag?", PromiseRules.Soon, Sat, answer: true);
+        var open = new List<Desire> { answer };
+        var later = Sat.AddHours(5).ToUnixTimeMilliseconds();
+
+        PromiseRules.Restate(open, PromiseRules.Make(Denise, false, "Ik bel je zo, beloofd.", null, PromiseRules.Soon, Sat.AddHours(1), answer: true), Sat.AddHours(1));
+        Assert.False(PromiseRules.OffStageDue(answer, later));
+
+        PromiseRules.Restate(open, PromiseRules.Make(Denise, false, "Straks bel ik je echt.", null, PromiseRules.Soon, Sat.AddHours(2), answer: true), Sat.AddHours(2));
+        Assert.True(PromiseRules.OffStageDue(answer, later));
+        Assert.False(PromiseRules.OffStageDue(answer, Sat.AddHours(24).ToUnixTimeMilliseconds()));
+    }
+
+    [Fact]
+    public void AComeOver_PutOffAgainAndAgain_IsStillNeverSettledForThem()
+    {
+        var coming = Justins(coming: true);
+        coming.Again = 5;
+
+        Assert.False(PromiseRules.OffStageDue(coming, Sat.AddHours(10).ToUnixTimeMilliseconds()));
+    }
+
+    [Fact]
     public void AnAnswerAndADeed_AreTwoPromises_AndAnOldOneSwallowsNeither()
     {
         var deed = Justins();
