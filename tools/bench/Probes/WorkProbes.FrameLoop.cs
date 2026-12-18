@@ -122,7 +122,7 @@ public static partial class WorkProbes
 
     internal sealed record Scene(CduStatus Status, string Rendered, string Shift, Func<bool, string> World);
 
-    internal static Scene LoopScene()
+    internal static Scene LoopScene(bool asJustin = false)
     {
         var denise = Guid.NewGuid();
         var justin = Guid.NewGuid();
@@ -166,9 +166,9 @@ public static partial class WorkProbes
         var status = new CduStatus(false, null, 0, "beam-free", new CduTrunk("e442f47", new List<CduCommit>()), null, new CduAllowance(0, 1), 0, 0, null,
             new List<CduReset> { new(131, "MERGED", now.AddDays(-1).ToUnixTimeMilliseconds()) },
             new List<CduModel> { new("beam-free", "free preview", "free", 0, 0), new("mimo-v2.6-flash", "quick, cheapest", "small", 0.14, 0.28), new("kimi-k2.7-code", "the best coder", "capable", 0.95, 4) });
-        var desk = new CduDesk(Works, new CduState { Exchanges = exchanges }, status, health, denise)
+        var desk = new CduDesk(Works, new CduState { Exchanges = exchanges }, status, health, asJustin ? justin : denise)
         {
-            Colleagues = new List<(string, bool)> { ("Justin Ruysch", true) }, Now = now,
+            Colleagues = new List<(string, bool)> { (asJustin ? "Denise" : "Justin Ruysch", true) }, Now = now,
         };
 
         var rendered = CduScreen.Render(desk);
