@@ -32,6 +32,7 @@ public static class MindKinds
     public const string Body = "body";
     public const string Recalled = "recalled";
     public const string Stayed = "stayed";
+    public const string Stirred = "stirred";
 
     public static bool Own(string kind) => kind is Thought or Mull or Stock or Aside or Said;
 }

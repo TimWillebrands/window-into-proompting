@@ -215,10 +215,11 @@ public sealed class WorldLlm(IGrainFactory grains, ILogger<WorldLlm> logger) : I
     public static string Identity(CastMember self)
     {
         var parts = new List<string> { $"You are {self.Name}.", Services.ResponsePipeline.LivedSelf.SheetFraming };
-        if (Self.LivedSheets.Lived(self.Id, self.SystemPrompt) is { } lived) return string.Join("\n", parts.Append(lived));
+        var lens = Self.Knots.Of(self)?.Lens;
+        if (Self.LivedSheets.Lived(self.Id, self.SystemPrompt) is { } lived) return Self.KnotRules.WithLens(string.Join("\n", parts.Append(lived)), lens);
         if (!string.IsNullOrWhiteSpace(self.SystemPrompt)) parts.Add(self.SystemPrompt!.Trim());
         if (!string.IsNullOrWhiteSpace(self.Bio)) parts.Add($"About you: {self.Bio!.Trim()}");
-        return string.Join("\n", parts);
+        return Self.KnotRules.WithLens(string.Join("\n", parts), lens);
     }
 }
 

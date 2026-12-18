@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
+import { expect, mocked, waitFor, within } from 'storybook/test';
 import {
     getGetWorldsPartyIdGrowthQueryKey,
     getGetWorldsPartyIdLivesQueryKey,
@@ -9,7 +10,10 @@ import {
     getGetWorldsPartyIdPlacesSituationParticipantIdQueryKey,
     getGetWorldsPartyIdSelvesQueryKey,
 } from '#api/party-zone';
-import { useChatGroupMessages } from '#lib/realtime-store';
+import {
+    type RealtimeChatMessage,
+    useChatGroupMessages,
+} from '#lib/realtime-store';
 import type { Body } from '../../api/model/body';
 import type { FurniView } from '../../api/model/furniView';
 import type { Place } from '../../api/model/place';
@@ -387,3 +391,69 @@ export const GapsDividers: Story = gaps('dividers');
 export const GapsBreathing: Story = gaps('breathing');
 export const GapsSince: Story = gaps('since');
 export const GapsEpisodes: Story = gaps('episodes');
+
+const said = (
+    messageId: number,
+    senderId: string,
+    content: string,
+    heardBy?: string[],
+): RealtimeChatMessage & { heardBy?: string[] } => ({
+    chatGroupId: 'cg-1',
+    messageId,
+    content,
+    reasoning: null,
+    appraisal: null,
+    error: null,
+    senderType: senderId === ME ? 'user' : 'assistant',
+    senderId,
+    sendAt: NOW - 9000 + messageId * 1000,
+    metadata: null,
+    generationEvents: [],
+    heardBy,
+});
+
+export const Gestures: Story = {
+    beforeEach: () => {
+        mocked(useChatGroupMessages).mockReturnValue([
+            said(
+                1,
+                'bo',
+                "*sets the mug down without drinking from it*\nDon't. Not tonight.",
+            ),
+            said(2, ME, "I *really* don't know what you want from me."),
+            said(3, 'bo', 'Nothing. *Takes off his glasses.* Forget it.'),
+            said(4, 'cy', '*turns the glass a quarter turn*'),
+            said(5, 'cy', '*leans in over the table* It was me who called.', [
+                'bo',
+            ]),
+        ]);
+    },
+    play: async ({ canvasElement }) => {
+        const log = within(
+            await waitFor(() =>
+                within(canvasElement).getByRole('log', {
+                    name: 'Said out loud here',
+                }),
+            ),
+        );
+        const mug = log.getByText('sets the mug down without drinking from it');
+        await expect(mug.tagName).toBe('EM');
+        await expect(mug.parentElement).toHaveTextContent(
+            "sets the mug down without drinking from it Don't. Not tonight.",
+        );
+        await expect(log.getByText('Takes off his glasses.').tagName).toBe(
+            'EM',
+        );
+        await expect(
+            log.getByText('turns the glass a quarter turn').tagName,
+        ).toBe('EM');
+        await waitFor(() =>
+            expect(
+                log.getByText("I *really* don't know what you want from me."),
+            ).toBeVisible(),
+        );
+        await expect(log.queryByText(/\*sets the mug/)).toBeNull();
+        await expect(log.queryByText(/leans in over the table/)).toBeNull();
+        await expect(log.queryByText(/It was me who called/)).toBeNull();
+    },
+};

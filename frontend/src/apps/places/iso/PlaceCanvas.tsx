@@ -4,6 +4,7 @@ import { useChatGroupMessages } from '#lib/realtime-store';
 import type { Body } from '../../../api/model/body';
 import type { FurniView } from '../../../api/model/furniView';
 import type { Place } from '../../../api/model/place';
+import { spoken } from '../../../lib/gestures';
 import {
     avatarColour,
     canHear,
@@ -587,12 +588,12 @@ function drawBubbles(
 ) {
     const { bodies } = live;
     const recent = live.messages
-        .filter(
-            (m) => m.content?.trim() && m.sendAt && now - m.sendAt < BUBBLE_MS,
-        )
+        .filter((m) => m.sendAt && now - m.sendAt < BUBBLE_MS)
+        .map((m) => ({ m, said: spoken(m.content) }))
+        .filter((line) => line.said)
         .slice(-6);
     const stacked = new Map<string, number>();
-    for (const m of [...recent].reverse()) {
+    for (const { m, said } of [...recent].reverse()) {
         const p = speakers.get(m.senderId);
         if (!p) continue;
         const level = stacked.get(m.senderId) ?? 0;
@@ -604,10 +605,7 @@ function drawBubbles(
         ).split(' ')[0];
         const heard = canHear(m, live.playerId, live.allEars);
         const volume = volumeOf(m);
-        const text = clip(
-            `${name}: ${heard ? (m.content ?? '') : scribble(m.content)}`,
-            70,
-        );
+        const text = clip(`${name}: ${heard ? said : scribble(said)}`, 70);
         const size = Math.max(
             10,
             Math.round((volume === 'shout' ? 13 : 11) * scale),

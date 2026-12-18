@@ -51,7 +51,7 @@ public static class Mulling
     public static bool May(bool lookedAlready, string? nudge, bool asleep)
         => !lookedAlready && string.IsNullOrWhiteSpace(nudge) && !asleep;
 
-    public static List<MullOffer> Offers(SelfState? self, MindSnapshot mind, DateTimeOffset now)
+    public static List<MullOffer> Offers(SelfState? self, MindSnapshot mind, DateTimeOffset now, string? unsaid = null)
     {
         var from = (now - OfferedFor).ToUnixTimeMilliseconds();
         var lately = mind.Offered.Where(o => o.At > from).Select(o => o.Key).ToHashSet();
@@ -71,7 +71,8 @@ public static class Mulling
             .Select(e => new MullOffer($"stayed:{Norm(e.Text)}", Line(e.Text)))
             .FirstOrDefault(Open);
 
-        var order = new[] { stayed, preoccupation, own, upshot, threads.ElementAtOrDefault(0), threads.ElementAtOrDefault(1) };
+        var carried = string.IsNullOrWhiteSpace(unsaid) ? null : new MullOffer($"unsaid:{Norm(unsaid)}", Line(unsaid));
+        var order = new[] { stayed, carried, preoccupation, own, upshot, threads.ElementAtOrDefault(0), threads.ElementAtOrDefault(1) };
         return order.OfType<MullOffer>().Where(Open).DistinctBy(o => o.Key).Take(MaxOffers).ToList();
     }
 

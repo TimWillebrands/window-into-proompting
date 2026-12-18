@@ -1,6 +1,7 @@
 import { Icon, Window } from '@partytown/ui';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, waitFor } from 'storybook/test';
+import { expect, fn, mocked, userEvent, waitFor } from 'storybook/test';
+import { usePutPersonaId } from '#api/party-zone';
 import PersonaEditor from './PersonaEditor';
 
 const meta = {
@@ -238,5 +239,160 @@ export const CastBalance: Story = {
         );
         await expect(canvas.getByText(/^Updating standpoint/)).toBeVisible();
         await expect(canvas.queryByText(/Wessel watches/)).toBeNull();
+    },
+};
+
+export const CarriesReadOffTheSheet: Story = {
+    args: { ...ReadOffTheSheet.args },
+    play: async ({ canvas }) => {
+        const sore = canvas.getByRole('textbox', { name: 'Sore' });
+        await expect(sore).toHaveValue('');
+        await expect(sore).toHaveAccessibleDescription(
+            /^Read off the sheet: You let the 4:10 through/,
+        );
+        await expect(
+            canvas.getByRole('textbox', { name: 'Cover' }),
+        ).toHaveAccessibleDescription(
+            'Read off the sheet: You go over the rules out loud until the talk moves on.',
+        );
+        await expect(
+            canvas.getByRole('textbox', { name: 'Want' }),
+        ).toHaveAccessibleDescription(/^Read off the sheet: You want someone/);
+        await expect(
+            canvas.getByRole('textbox', { name: 'Lens' }),
+        ).toHaveAccessibleDescription(
+            /^Read off the sheet: You read a room as a junction/,
+        );
+        await expect(
+            canvas.queryByText('Nothing read off the sheet yet.'),
+        ).toBeNull();
+
+        await userEvent.type(sore, 'You missed the last train home once.');
+        await expect(canvas.queryByText(/You let the 4:10 through/)).toBeNull();
+        await expect(canvas.queryByText(/You go over the rules/)).toBeNull();
+        await expect(
+            canvas.getByText(/^Read off the sheet: You read a room/),
+        ).toBeVisible();
+    },
+};
+
+export const NothingSoreOnTheSheet: Story = {
+    args: { ...WithBent.args },
+    play: async ({ canvas }) => {
+        await expect(
+            canvas.getByRole('textbox', { name: 'Sore' }),
+        ).toHaveAccessibleDescription(
+            'The World found nothing sore on the sheet.',
+        );
+        await expect(
+            canvas.getByRole('textbox', { name: 'Cover' }),
+        ).toHaveAccessibleDescription('');
+        await expect(
+            canvas.getByRole('textbox', { name: 'Lens' }),
+        ).toHaveAccessibleDescription(
+            /^Read off the sheet: You take a lobby in as a film/,
+        );
+    },
+};
+
+export const AuthoredKnotAndLens: Story = {
+    args: {
+        persona: {
+            id: 'persona-4',
+            name: 'Sanne Vos',
+            bio: 'Runs the corner bakery her mother started.',
+            systemPrompt: 'You are Sanne. Warm, quick, up at four.',
+            knot: {
+                sore: 'You sold the recipe book to pay the rent and told your mother it was lost.',
+                cover: 'You feed people until they stop asking.',
+                want: 'You want to be told the bakery is yours anyway.',
+            },
+            lens: 'You weigh a person like dough: what they need and how long.',
+        },
+    },
+    play: async ({ canvas }) => {
+        await expect(canvas.getByRole('textbox', { name: 'Sore' })).toHaveValue(
+            'You sold the recipe book to pay the rent and told your mother it was lost.',
+        );
+        await expect(canvas.getByRole('textbox', { name: 'Lens' })).toHaveValue(
+            'You weigh a person like dough: what they need and how long.',
+        );
+        await expect(canvas.queryByText(/^Read off the sheet: You/)).toBeNull();
+        await expect(
+            canvas.queryByText('Nothing read off the sheet yet.'),
+        ).toBeNull();
+
+        await userEvent.click(
+            canvas.getByRole('button', { name: 'Save Changes' }),
+        );
+        const save = mocked(usePutPersonaId).mock.results.at(-1)?.value;
+        await expect(save.mutate).toHaveBeenCalledWith({
+            id: 'persona-4',
+            data: expect.objectContaining({
+                knot: {
+                    sore: 'You sold the recipe book to pay the rent and told your mother it was lost.',
+                    cover: 'You feed people until they stop asking.',
+                    want: 'You want to be told the bakery is yours anyway.',
+                },
+                lens: 'You weigh a person like dough: what they need and how long.',
+            }),
+        });
+    },
+};
+
+export const CoverWithoutASore: Story = {
+    args: { ...Populated.args },
+    play: async ({ canvas }) => {
+        await waitFor(() =>
+            expect(
+                canvas.getByText('Nothing read off the sheet yet.'),
+            ).toBeVisible(),
+        );
+        await expect(
+            canvas.queryByText(/^Cover and Want only count with a Sore/),
+        ).toBeNull();
+
+        await userEvent.type(
+            canvas.getByRole('textbox', { name: 'Cover' }),
+            'You make it a joke.',
+        );
+        await expect(
+            canvas.getByText(/^Cover and Want only count with a Sore/),
+        ).toBeVisible();
+        await expect(
+            canvas.getByRole('textbox', { name: 'Cover' }),
+        ).not.toBeInvalid();
+
+        await userEvent.click(
+            canvas.getByRole('button', { name: 'Save Changes' }),
+        );
+        const dropped = mocked(usePutPersonaId).mock.results.at(-1)?.value;
+        await expect(dropped.mutate).toHaveBeenCalledWith({
+            id: 'persona-1',
+            data: expect.objectContaining({ knot: null, lens: null }),
+        });
+
+        await userEvent.type(
+            canvas.getByRole('textbox', { name: 'Sore' }),
+            'You shipped the first one too early.',
+        );
+        await expect(
+            canvas.queryByText(/^Cover and Want only count with a Sore/),
+        ).toBeNull();
+        await userEvent.click(
+            canvas.getByRole('button', { name: 'Save Changes' }),
+        );
+        const kept = mocked(usePutPersonaId).mock.results.at(-1)?.value;
+        await expect(kept.mutate).toHaveBeenCalledWith({
+            id: 'persona-1',
+            data: expect.objectContaining({
+                knot: {
+                    sore: 'You shipped the first one too early.',
+                    cover: 'You make it a joke.',
+                    want: '',
+                },
+                lens: null,
+            }),
+        });
     },
 };

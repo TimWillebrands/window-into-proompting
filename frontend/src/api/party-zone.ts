@@ -101,6 +101,7 @@ import type {
     PartyInfo,
     Persona,
     PersonaBent,
+    PersonaCarries,
     PersonaRoute,
     Place,
     PlaceAccessRequest,
@@ -15945,6 +15946,350 @@ export function useGetPersonaIdBentSuspense<
     queryKey: DataTag<QueryKey, TData, TError>;
 } {
     const queryOptions = getGetPersonaIdBentSuspenseQueryOptions(id, options);
+
+    const query = useSuspenseQuery(
+        queryOptions,
+        queryClient,
+    ) as UseSuspenseQueryResult<TData, TError> & {
+        queryKey: DataTag<QueryKey, TData, TError>;
+    };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export type getPersonaIdCarriesResponse200TextPlain = {
+    data: PersonaCarries;
+    status: 200;
+};
+
+export type getPersonaIdCarriesResponse200ApplicationJson = {
+    data: PersonaCarries;
+    status: 200;
+};
+
+export type getPersonaIdCarriesResponse200TextJson = {
+    data: PersonaCarries;
+    status: 200;
+};
+
+export type getPersonaIdCarriesResponse404TextPlain = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getPersonaIdCarriesResponse404ApplicationJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getPersonaIdCarriesResponse404TextJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getPersonaIdCarriesResponseSuccess = (
+    | getPersonaIdCarriesResponse200TextPlain
+    | getPersonaIdCarriesResponse200ApplicationJson
+    | getPersonaIdCarriesResponse200TextJson
+) & {
+    headers: Headers;
+};
+export type getPersonaIdCarriesResponseError = (
+    | getPersonaIdCarriesResponse404TextPlain
+    | getPersonaIdCarriesResponse404ApplicationJson
+    | getPersonaIdCarriesResponse404TextJson
+) & {
+    headers: Headers;
+};
+
+export type getPersonaIdCarriesResponse =
+    | getPersonaIdCarriesResponseSuccess
+    | getPersonaIdCarriesResponseError;
+
+export const getGetPersonaIdCarriesUrl = (id: string) => {
+    return `/api/Persona/${id}/carries`;
+};
+
+export const getPersonaIdCarries = async (
+    id: string,
+    options?: RequestInit,
+): Promise<getPersonaIdCarriesResponse> => {
+    return customFetch<getPersonaIdCarriesResponse>(
+        getGetPersonaIdCarriesUrl(id),
+        {
+            ...options,
+            method: 'GET',
+        },
+    );
+};
+
+export const getGetPersonaIdCarriesQueryKey = (id: string) => {
+    return [`/api/Persona/${id}/carries`] as const;
+};
+
+export const getGetPersonaIdCarriesQueryOptions = <
+    TData = Awaited<ReturnType<typeof getPersonaIdCarries>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdCarries>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+        queryOptions?.queryKey ?? getGetPersonaIdCarriesQueryKey(id);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getPersonaIdCarries>>
+    > = ({ signal }) => getPersonaIdCarries(id, { signal, ...requestOptions });
+
+    return {
+        queryKey,
+        queryFn,
+        enabled: !!id,
+        ...queryOptions,
+    } as UseQueryOptions<
+        Awaited<ReturnType<typeof getPersonaIdCarries>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPersonaIdCarriesQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getPersonaIdCarries>>
+>;
+export type GetPersonaIdCarriesQueryError = ProblemDetails;
+
+export function useGetPersonaIdCarries<
+    TData = Awaited<ReturnType<typeof getPersonaIdCarries>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options: {
+        query: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdCarries>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                DefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof getPersonaIdCarries>>,
+                    TError,
+                    Awaited<ReturnType<typeof getPersonaIdCarries>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaIdCarries<
+    TData = Awaited<ReturnType<typeof getPersonaIdCarries>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdCarries>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                UndefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof getPersonaIdCarries>>,
+                    TError,
+                    Awaited<ReturnType<typeof getPersonaIdCarries>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaIdCarries<
+    TData = Awaited<ReturnType<typeof getPersonaIdCarries>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdCarries>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetPersonaIdCarries<
+    TData = Awaited<ReturnType<typeof getPersonaIdCarries>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdCarries>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetPersonaIdCarriesQueryOptions(id, options);
+
+    const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+        TData,
+        TError
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetPersonaIdCarriesSuspenseQueryOptions = <
+    TData = Awaited<ReturnType<typeof getPersonaIdCarries>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdCarries>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+        queryOptions?.queryKey ?? getGetPersonaIdCarriesQueryKey(id);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getPersonaIdCarries>>
+    > = ({ signal }) => getPersonaIdCarries(id, { signal, ...requestOptions });
+
+    return { queryKey, queryFn, ...queryOptions } as UseSuspenseQueryOptions<
+        Awaited<ReturnType<typeof getPersonaIdCarries>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPersonaIdCarriesSuspenseQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getPersonaIdCarries>>
+>;
+export type GetPersonaIdCarriesSuspenseQueryError = ProblemDetails;
+
+export function useGetPersonaIdCarriesSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaIdCarries>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options: {
+        query: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdCarries>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaIdCarriesSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaIdCarries>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdCarries>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPersonaIdCarriesSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaIdCarries>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdCarries>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetPersonaIdCarriesSuspense<
+    TData = Awaited<ReturnType<typeof getPersonaIdCarries>>,
+    TError = ProblemDetails,
+>(
+    id: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getPersonaIdCarries>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetPersonaIdCarriesSuspenseQueryOptions(
+        id,
+        options,
+    );
 
     const query = useSuspenseQuery(
         queryOptions,

@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { Bent } from './bent';
+import type { Knot } from './knot';
 import type { Leanings } from './leanings';
 
 export interface Persona {
@@ -20,6 +21,9 @@ export interface Persona {
     bent?: Bent;
     tack?: Bent;
     leanings?: null | Leanings;
+    knot?: null | Knot;
+    /** @nullable */
+    lens?: string | null;
     id?: string;
     name?: string;
 }

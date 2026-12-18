@@ -13,10 +13,13 @@ public static class MindSpeech
     public static string InTheirHead(string name)
         => $"Whatever is inside {ThoughtGate.Open}…{ThoughtGate.Close} above is {First(name)}'s inner voice: nobody in the scene heard or read it.";
 
-    public static string MayThinkFirst(string name, bool inPerson)
+    public static string MayThinkFirst(string name, bool inPerson, bool pressed = false)
     {
         var first = First(name);
-        return $"This one is worth a moment. Before the line, write one or two sentences of {first}'s inner voice inside {ThoughtGate.Open}…{ThoughtGate.Close}: what crosses {first}'s mind right now, in the first person, the way a novel would give it. Nobody in the scene hears it. Then, after the closing tag, what {first} {(inPerson ? "says out loud" : "sends")}.";
+        var what = pressed
+            ? $"what {first} doesn't say: the thing under the line, in the first person, the way a novel would give it"
+            : $"what crosses {first}'s mind right now, in the first person, the way a novel would give it";
+        return $"This one is worth a moment. Before the line, write one or two sentences of {first}'s inner voice inside {ThoughtGate.Open}…{ThoughtGate.Close}: {what}. Nobody in the scene hears it. Then, after the closing tag, what {first} {(inPerson ? "says out loud" : "sends")}.";
     }
 
     public static string First(string name) => name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? name;

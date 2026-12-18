@@ -10,6 +10,7 @@ import type {
     MemoryGraphDto,
     ModelAssignment,
     Persona,
+    PersonaCarries,
     PersonaRoute,
     StanceRecord,
     WorldList,
@@ -521,6 +522,43 @@ export const useGetPersonaIdBent = fn((id: string) =>
                     status: 404 as const,
                     headers: new Headers(),
                 },
+    ),
+);
+
+const carriesRead: Record<string, PersonaCarries> = {
+    'persona-2': {
+        knot: null,
+        lens: 'You take a lobby in as a film: who enters, who is waiting for a cue.',
+        knotAuthored: false,
+        lensAuthored: false,
+        read: true,
+    },
+    'persona-3': {
+        knot: {
+            sore: 'You let the 4:10 through on a signal you had not checked. Nothing happened, and you still think a careful person would have checked.',
+            cover: 'You go over the rules out loud until the talk moves on.',
+            want: 'You want someone to check your work and find it sound.',
+        },
+        lens: 'You read a room as a junction: who has right of way and who is running late.',
+        knotAuthored: false,
+        lensAuthored: false,
+        read: true,
+    },
+};
+
+export const useGetPersonaIdCarries = fn((id: string) =>
+    queryResult(
+        carriesRead[id]
+            ? {
+                  data: carriesRead[id],
+                  status: 200 as const,
+                  headers: new Headers(),
+              }
+            : {
+                  data: undefined,
+                  status: 404 as const,
+                  headers: new Headers(),
+              },
     ),
 );
 export const useGetPartiesPartyIdMemoryParticipantsPersonaIdStances = fn(() =>

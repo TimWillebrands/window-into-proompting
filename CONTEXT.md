@@ -113,6 +113,32 @@ _Avoid_: profile, disposition, temperament (the generator brief's word), persona
 The one line of a moment that stays with a **Persona**. System One weighs it in appraisal, with “nothing in particular” always on offer. It enters their **Mind** as an event and is offered first to their next mull. A refractory period around ninety minutes varies with how readily they let things go. No thought has to be told who they are.
 _Avoid_: rumination, intrusive thought, highlight, takeaway.
 
+### What they carry
+
+**Knot**:
+The one unsettled thing a **Persona** carries, as three lines written to them: the **sore** place (what happened and what it left them believing about themselves), the **cover** (what they do instead of feeling it, which is what others see) and the **want** under it. Part of their **Nature**: authored, or read by the World off the authored sheet (Bio and system prompt, never the lived sheet, which has had this taken out). A sheet with no such thing gives none, and that Persona weighs and speaks as before. It is never in the lived sheet and never described to the voice: System One reads it as state in the **Gravity** call, and the voice meets it only when **Letting on** draws it, as something happening to them now. See [ADR 0080](docs/adr/0080-what-they-carry.md).
+_Avoid_: wound, trauma, backstory, secret, flaw, arc.
+
+**Lens**:
+One sentence on how a **Persona** sees things: the frame their trade and history gave them, what they notice first and what they liken things to. Part of their **Nature**, authored or read off the authored sheet with the **Knot**. Unlike the Knot it applies all the time, so it sits with the sheet (`## How you see things`), with its own counter-pull beside it: it shows now and then in what they pick out, and is not a way of decorating what they say.
+_Avoid_: voice, style, metaphor set, verbal tic.
+
+**Unsaid**:
+One thing a **Persona** has not said to one particular person, in their own words. **Nurture**, per World. It forms when an **Aside** held something back that the line didn't say and System One reads it as something they'd still be carrying tomorrow; an author can also give one, which doesn't fade. It presses again when that person is there (**Letting on**), can come up in a mull, fades after two weeks untouched, and is settled when a line really says it. At most two per person, six in all.
+_Avoid_: secret, grudge, open thread, intention (an **Intention** is something owed, not something withheld).
+
+**Give**:
+How readily a **Persona** lets what they carry show in this World, 0 to 1. **Nurture**: it starts low and moves a little after a moment in which they showed something, with how that moment went for them. It scales the odds of showing; it never decides alone, so a high Give still covers in front of a stranger.
+_Avoid_: openness (the Big Five trait), trust (that's toward one person, a **Tie**), vulnerability score.
+
+**Letting on**:
+The instance of **Relevance Realization** for what a **Persona** carries: does this moment press on their **Knot** or on an **Unsaid** toward someone here, and do they let it show or cover it? Weighed by System One in the **Gravity** call, with "none of it" always first, from what they carry and who these people are to them. What pressed recently is expected and pulls less (the Knot for 45 minutes, an Unsaid for 20), so a sore place doesn't become every line. Show or cover is a draw from two things that both have to hold (they trust the people here; this is a moment where it's safe to stop covering), scaled by **Give**. Drawn, it reaches the **Speaking phase** as one cue and invites an **Aside**. See [ADR 0080](docs/adr/0080-what-they-carry.md).
+_Avoid_: trigger, disclosure check, vulnerability roll, trauma response.
+
+**Gesture**:
+One thing the body does in a line spoken in a **Place**: a few words between asterisks that start with the verb, alongside spoken words and never instead of them. Whether one is on offer is drawn (likelier with **Gravity**, less likely right after their own last one, always when something pressed); otherwise the line is words only and a gesture written anyway is taken out. Messenger and the Board have none.
+_Avoid_: emote (that's the interruption marker), action, stage direction, narration.
+
 ### Response pipeline
 
 What a **Persona** runs when a new message arrives in a **Conversation**: the **Urge** pre-gate (a cost filter), **Reflex** (did it reach them, and do they answer, and when), one System One call right before speaking (**Gravity** and which memory is on their mind), then the **Speaking phase**, which voices the reply and may pass. One weighing, one voice: System One weighs, the LLM voices and may decline (ADR 0019). The pipeline as a whole is what's torn down by a stop-signal race (see ADR 0001) or by `CancelGenerationAsync`. See [ADR 0071](docs/adr/0071-rooms-weigh-once.md).
@@ -120,7 +146,7 @@ What a **Persona** runs when a new message arrives in a **Conversation**: the **
 > Retired: the **Decision phase**, a second LLM call between Reflex and the voice that decided again whether to speak, picked a memory and wrote the line (`wouldSay`). Its jobs now live here: whether to speak is **Reflex**'s, with the room's pressure as facts in its state; which memory surfaces is sampled by System One in the **Gravity** call; the gut reaction and the planned line are gone for replies (Life's lines keep their thought and intent); a **Repair hint** is a line in the Speaking phase; being torn or a conversation winding down only lets the voice **Pass**. See [ADR 0071](docs/adr/0071-rooms-weigh-once.md).
 
 **Speaking phase**:
-The one LLM call of the **Response pipeline**. The Persona writes the actual message from the conversation itself, with the **Recollection** System One put on their mind, if any, and, for **Life**'s lines, what they mean to get across. Output is the visible reply, or a **Pass**.
+The one LLM call of the **Response pipeline**. The Persona writes the actual message from the conversation itself, with the **Recollection** System One put on their mind, if any, and, for **Life**'s lines, what they mean to get across. When **Letting on** drew something they carry, it also gets that one cue (cover it, or let a little through). Output is the visible reply, in a **Place** sometimes with a **Gesture**, or a **Pass**.
 _Avoid_: generation, response, output, reply-phase.
 
 **Pass**:
@@ -128,7 +154,7 @@ The voice letting a line go by after all, by writing only `(pass)`. It is the wh
 _Avoid_: skip, decline (the turn's outcome), silence.
 
 **Gravity**:
-How much a moment asks of the **Persona** it reaches: a passing remark asks a line; a real question, bad news, or something they mean to get across properly asks more. Weighed by System One right before every **Speaking phase** (replies and **Life**'s lines alike), from facts only: who they are, who they're talking with, the last lines, the line they're answering, what they mean to get across, and whether they put it off to answer it properly. It shifts the odds of the length drawn for the line, never sets it: the dice still roll, and no answer leaves the old draw as it was. The judge never says a line asks nothing (light moments come out at about 0.2 to 0.28), so gravity is measured from that floor, `Light`, up; a moment at or below it keeps the old draw exactly, and only what it asks beyond that makes a real answer likelier. Relevance is relational (Vervaeke), and it is Grice's maxim of quantity: say as much as the moment requires, not more. See [ADR 0070](docs/adr/0070-gravity.md) The same call asks which of the recalled memories, if any, is on their mind (see **Recall**, [ADR 0071](docs/adr/0071-rooms-weigh-once.md)).
+How much a moment asks of the **Persona** it reaches: a passing remark asks a line; a real question, bad news, or something they mean to get across properly asks more. Weighed by System One right before every **Speaking phase** (replies and **Life**'s lines alike), from facts only: who they are, who they're talking with, the last lines, the line they're answering, what they mean to get across, and whether they put it off to answer it properly. It shifts the odds of the length drawn for the line, never sets it: the dice still roll, and no answer leaves the old draw as it was. The judge never says a line asks nothing (light moments come out at about 0.2 to 0.28), so gravity is measured from that floor, `Light`, up; a moment at or below it keeps the old draw exactly, and only what it asks beyond that makes a real answer likelier. Relevance is relational (Vervaeke), and it is Grice's maxim of quantity: say as much as the moment requires, not more. See [ADR 0070](docs/adr/0070-gravity.md) The same call asks which of the recalled memories, if any, is on their mind (see **Recall**, [ADR 0071](docs/adr/0071-rooms-weigh-once.md)). And, when they carry something, whether this moment presses on it (see **Letting on**, [ADR 0080](docs/adr/0080-what-they-carry.md)).
 _Avoid_: importance, seriousness, depth score, length.
 
 > Note: the code spelling `Generation` (e.g. `GenerationParticipant`, `_ctsByGeneration`, `CancelGenerationAsync`, log/tracing tags) predates the **Response pipeline** vocabulary. The umbrella namespace is now `Services/ResponsePipeline/`, the per-beat session is `SpeakingSession`/`SpeakingResult`, and the in-flight phases are `InFlightPhase.Weighing` and `InFlightPhase.Speaking`. Treat **Response pipeline** (umbrella) and **Speaking phase** (per-phase) as canonical in new code, comments, issues, and docs. Remaining `Generation*` spellings can be renamed opportunistically (`Pipeline*` for umbrella scope, `Speaking*` for phase scope).
@@ -146,7 +172,7 @@ _Avoid_: catch-up, backlog, missed-message-marker.
 ### Relevance realization
 
 **Relevance Realization**:
-The one faculty behind every "what matters right now?" judgement a **Persona** makes (term from John Vervaeke — deeper background is outside this glossary). Relevance is never computed from a fixed rule; it is realized by balancing opposing pulls (recent ⇄ relevant, speak ⇄ hold back, finish ⇄ interrupt). Eight instances of it run in this project, at their own timescales:
+The one faculty behind every "what matters right now?" judgement a **Persona** makes (term from John Vervaeke — deeper background is outside this glossary). Relevance is never computed from a fixed rule; it is realized by balancing opposing pulls (recent ⇄ relevant, speak ⇄ hold back, finish ⇄ interrupt). Nine instances of it run in this project, at their own timescales:
 
 - **Interruption** (milliseconds) — is the new message worth abandoning my in-flight reply? Scored as **Salience** during the **Stop-signal race**.
 - **Urge** (seconds) — is this beat worth speaking into? A cheap pre-gate before **Reflex**.
@@ -156,6 +182,7 @@ The one faculty behind every "what matters right now?" judgement a **Persona** m
 - **Reflex** (seconds, stimulus-driven) — something just reached me: did I notice, what do I do about it, and when?
 - **Taking stock** (hours, backward, over their own deeds) — what does what I've been doing add up to, and is my way of going at it working?
 - **Mulling** (minutes to hours, stimulus-free, inward) — nothing asks anything of me: where does my mind go?
+- **Letting on** (seconds, stimulus-driven, inward) — does this touch what I carry, and do I let it show?
 
 _Avoid_: relevance scoring, importance ranking, attention.
 
@@ -228,11 +255,11 @@ Of a **Mind** entry: a memory that came to mind while speaking. It stays with th
 _Avoid_: private flag, visibility, hidden.
 
 **Mulling**:
-The instance of **Relevance Realization** for a mind with nothing asked of it: on a rest turn of a **Life**, one free-text call continues the **Mind**. Spontaneous thought (Christoff et al. 2016): it drifts when nothing constrains it, is pulled by what weighs on them, and is damped by what it has already been over. Its chance is how long it's been, squared, times a share set by one noul in **Initiative**'s own call (something is weighing on them), and less when nothing new has reached them. It is offered a few things from their own life that could come up (a **Residue** first, the Preoccupation, an open thread, the standing **Upshot**, their own Happening; not a memory, since a **Recollection** doesn't say where it was formed) and may go elsewhere or come to nothing; what it was offered isn't offered again for hours. A mull that says what a recent one said isn't kept, and that one, one that came to nothing and one with nothing new since the last all double the wait. It picks no **Affordance**, makes no plan, and is not kept as a memory. **Taking stock** is the deliberate end of the same thing: that one looks at the way they've been going about things, a mull goes where it goes. See [ADR 0073](docs/adr/0073-one-mind.md).
+The instance of **Relevance Realization** for a mind with nothing asked of it: on a rest turn of a **Life**, one free-text call continues the **Mind**. Spontaneous thought (Christoff et al. 2016): it drifts when nothing constrains it, is pulled by what weighs on them, and is damped by what it has already been over. Its chance is how long it's been, squared, times a share set by one noul in **Initiative**'s own call (something is weighing on them), and less when nothing new has reached them. It is offered a few things from their own life that could come up (a **Residue** first, then an **Unsaid** that hasn't pressed for a few hours, the Preoccupation, an open thread, the standing **Upshot**, their own Happening; not a memory, since a **Recollection** doesn't say where it was formed) and may go elsewhere or come to nothing; what it was offered isn't offered again for hours. A mull that says what a recent one said isn't kept, and that one, one that came to nothing and one with nothing new since the last all double the wait. It picks no **Affordance**, makes no plan, and is not kept as a memory. **Taking stock** is the deliberate end of the same thing: that one looks at the way they've been going about things, a mull goes where it goes. See [ADR 0073](docs/adr/0073-one-mind.md).
 _Avoid_: reflection, daydream mode, idle thought, rumination (that's the failure, not the process).
 
 **Aside**:
-What a **Persona** thought just before a line, written by the voice inside `<aside>` tags (the stage word, because Claude takes a tag named for thinking for a request for its own reasoning): asked for, as their inner voice the way a novel would give it, when **Gravity** draws the longest line, and taken out of the line whenever it appears. An invited one is kept in the **Mind**, **Privy** to its room when the room is, and stored as the message's reasoning; an uninvited one is dropped.
+What a **Persona** thought just before a line, written by the voice inside `<aside>` tags (the stage word, because Claude takes a tag named for thinking for a request for its own reasoning): asked for, as their inner voice the way a novel would give it, when **Gravity** draws the longest line or when **Letting on** drew something (then as what they don't say, the thing under the line), and taken out of the line whenever it appears. An invited one is kept in the **Mind**, **Privy** to its room when the room is, and stored as the message's reasoning; an uninvited one is dropped. One that holds something back toward the person answered can become an **Unsaid**.
 _Avoid_: reasoning (the provider's), chain of thought, stage direction.
 
 **Haunt**:

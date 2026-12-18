@@ -90,7 +90,7 @@ Code: `backend/World/PersonaLifeGrain.cs` (`LiveAsync`, `LiveCoreAsync`, `ActOnA
 ### 3. One message reaching a Persona
 
 A line lands in a Room the Persona is in: what do they do about it? Urge is plain math, Reflex and Gravity are System
-One, only Speaking is the LLM.
+One, only Speaking is the LLM. The Gravity call also weighs Letting on: whether the moment presses on what they carry.
 
 ```mermaid
 stateDiagram-v2
@@ -125,16 +125,17 @@ stateDiagram-v2
     Speaking --> Speaking : a new line, carries on, repair hint kept
     Speaking --> Speaking : only a thought came, asked again
     Speaking --> Spoke : line sent
-    Spoke --> [*] : Mind, Reflex and follow-through noted
+    Spoke --> [*] : Mind, Reflex, follow-through and what the line held back noted
     Skipped --> [*]
     Declined --> [*]
     Interrupted --> [*]
     Moves --> [*]
     note right of Reflex : DM or named line now, brief, soon, leave. Group line speak, listen. In person speak, listen, move
-    note left of Speaking : when Gravity draws the longest line the voice thinks first, kept as an Aside
+    note left of Speaking : when Gravity draws the longest line or something they carry is pressed, the voice thinks first, kept as an Aside
+    note right of Weighing : gravity, which memory, and Letting on. Does it press on their Knot or an Unsaid, shown or covered
 ```
 
-Code: `backend/Services/ResponsePipeline/ResponsePipeline.cs` (`HandleAsync`, `TurnAsync`), `backend/World/Reflex/PersonaReflexGrain.cs` with `ReflexWeighing.cs`, `backend/Services/ResponsePipeline/RaceTrigger.cs`
+Code: `backend/Services/ResponsePipeline/ResponsePipeline.cs` (`HandleAsync`, `TurnAsync`), `backend/World/Reflex/PersonaReflexGrain.cs` with `ReflexWeighing.cs`, `backend/Services/ResponsePipeline/RaceTrigger.cs`, `backend/World/Self/LettingOn.cs`
 
 ### 4. A Mind entry's life
 
@@ -176,7 +177,8 @@ Code: `backend/World/Mind/Mind.cs` (`MindRules`), `backend/World/Mind/Minds.cs` 
 ### 5. Someone sends a DM and the Persona answers
 
 Who calls whom, in order, from a typed DM to the Persona's line and what is written after it? System One weighs
-twice: Reflex, then Gravity.
+twice before the line: Reflex, then Gravity. A third time after it, off the reply's path, when the line came with an
+Aside.
 
 ```mermaid
 sequenceDiagram
@@ -187,6 +189,7 @@ sequenceDiagram
     participant S1 as System One weighs
     participant Recall as PersonaRecall
     participant Mind as Minds
+    participant Carry as Carrying
     participant Voice as LLM voices
 
     Sender->>Room: SendNewMessageAsync
@@ -206,10 +209,12 @@ sequenceDiagram
     Pipe->>Recall: ForBeatAsync
     Recall-->>Pipe: Recollections and Stances
     Pipe->>Mind: ReadAsync, for the Speech View
+    Pipe->>Carry: ReadAsync, their Unsaid and Give, with the Knot from Knots
     Pipe->>S1: Gravity.WeighAsync, weighing 2 of 2, Gravity
-    S1-->>Pipe: gravity, and which memory is on their mind
-    Pipe->>Voice: GenerateResponseOnlyAsync, the Mind woven into the chat
-    opt Gravity drew the longest line
+    S1-->>Pipe: gravity, which memory is on their mind, and what this presses on
+    Pipe->>Pipe: LettingOn.Pick, damped by what pressed lately, show or cover drawn
+    Pipe->>Voice: GenerateResponseOnlyAsync, the Mind woven into the chat, the cue if something pressed
+    opt Gravity drew the longest line, or something pressed
         Voice->>Voice: asked for their inner voice in aside tags first, the Aside
     end
     Note over Voice: no pass cue on a DM, unless Reflex was torn or it is winding down
@@ -218,12 +223,18 @@ sequenceDiagram
         Pipe->>Voice: asked again without the Mind
     end
     Pipe->>Room: EndTurnAsync, Spoke, the Aside as Reasoning
-    Pipe-)Mind: NoteAsync recalled, aside, said
+    Pipe-)Mind: NoteAsync recalled, aside, said, or stirred when no Aside came
+    Pipe-)Carry: After, what pressed is noted
+    opt the line came with an Aside, or was drawn to say an Unsaid
+        Carry->>S1: AskAsync kept, out
+        S1-->>Carry: held back and lasting, or really said
+        Note over Carry: kept, the Aside becomes an Unsaid toward the one answered. Out, that Unsaid is settled
+    end
     Pipe->>Reflex: NoteSpokeAsync, settles Intentions, starts Focus
     Pipe-)Reflex: FollowThrough, PromisedAsync if System One hears a promise
 ```
 
-Code: `backend/Services/ResponsePipeline/ResponsePipeline.cs` (`HandleAsync`, `TurnAsync`, `RunSpeakingPhaseAsync`), `backend/World/Reflex/PersonaReflexGrain.cs`, `backend/Services/ResponsePipeline/Gravity.cs`
+Code: `backend/Services/ResponsePipeline/ResponsePipeline.cs` (`HandleAsync`, `TurnAsync`, `RunSpeakingPhaseAsync`), `backend/World/Reflex/PersonaReflexGrain.cs`, `backend/Services/ResponsePipeline/Gravity.cs`, `backend/World/Self/LettingOn.cs`, `backend/World/Self/Carrying.cs`
 
 ### 6. A Life turn in which they act
 
@@ -322,7 +333,7 @@ sequenceDiagram
     Life->>S1: AskAsync next, and what weighs on them
     S1-->>Life: option 0 rest, and p weighing
     Life->>Life: Mulling.Chance from ripeness squared, that p, anything new, drawn
-    Life->>LLM: CompleteAsync, the Mull View and a few things of their own that could come up, a Residue first
+    Life->>LLM: CompleteAsync, the Mull View and a few things of their own that could come up, a Residue first, then an Unsaid
     LLM-->>Life: a mull, or nothing
     alt a mull that goes somewhere
         Life->>Minds: NoteAsync mull
@@ -372,6 +383,7 @@ sequenceDiagram
     Mem-)S1: MomentAppraisal.AppraiseAsync, Standpoints in the state, mood, warmth and which line stays
     S1-->>Mem: valence, warmth, and per Persona a line or none
     Mem-)Minds: NoteAsync stayed, sampled, none for 90 minutes after one
+    Mem-)Mem: AppraisedAsync on what they carry, Give moves if they showed something in the last 45 minutes
     Mem-)Con: TriggerGaugedRuns, when recollection weight reaches 3
     Lull->>Clock: RecordAsync, a moment became a memory
     Note over Places: later, in rest
@@ -449,6 +461,17 @@ classDiagram
         +CaptureAsync(moment)
         +RestAsync()
     }
+    class Carrying {
+        +ReadAsync()
+        +After(line, aside, stirred)
+    }
+    class PersonaCarriedGrain {
+        +GetAsync()
+        +HoldAsync(toward, text)
+        +DropAsync(unsaid)
+        +PressedAsync(unsaid, show)
+        +AppraisedAsync(better)
+    }
 
     WorldClockGrain --> PersonaLifeGrain : LiveAsync
     WorldClockGrain --> PersonaReflexGrain : SurfaceAsync at a reminder
@@ -471,11 +494,16 @@ classDiagram
     PersonaReflexGrain --> WorldClockGrain : RemindAsync
     PersonaReflexGrain --> Minds : NoteAsync deed
     Minds --> PersonaMindGrain : NoteAsync, GetAsync, FoldAsync, MulledAsync
+    ResponsePipeline --> Carrying : ReadAsync, After
+    Carrying --> ISystemOneJudge : kept, out
+    Carrying --> PersonaCarriedGrain : GetAsync, PressedAsync, HoldAsync, DropAsync
+    WorldMemory --> PersonaCarriedGrain : AppraisedAsync, Give moves
+    PersonaLifeGrain --> PersonaCarriedGrain : GetAsync, an Unsaid for a mull
 ```
 
-Code: `backend/World/PersonaLifeGrain.cs`, `backend/Services/ResponsePipeline/ResponsePipeline.cs`, `backend/World/Mind/Minds.cs`
+Code: `backend/World/PersonaLifeGrain.cs`, `backend/Services/ResponsePipeline/ResponsePipeline.cs`, `backend/World/Mind/Minds.cs`, `backend/World/Self/Carried.cs`
 
-## The eight instances of Relevance Realization
+## The nine instances of Relevance Realization
 
 | Instance | Timescale | Question | In diagrams |
 | --- | --- | --- | --- |
@@ -487,6 +515,7 @@ Code: `backend/World/PersonaLifeGrain.cs`, `backend/Services/ResponsePipeline/Re
 | Capture | days, forward | What is worth remembering at all? | 9 |
 | Taking stock | hours, backward, own deeds | What does what I've been doing add up to, and is it working? | 2 |
 | Mulling | minutes to hours, stimulus-free, inward | Nothing asks anything of me: where does my mind go? | 1, 2, 8 |
+| Letting on | seconds, stimulus-driven, inward | Does this touch what I carry, and do I let it show? | 3, 5, 10 |
 
 ## What the World shows and what the Day tells
 
@@ -507,7 +536,7 @@ Code: `backend/World/Self/PersonaSelfGrain.cs` (`SelfMath.DayBrief`, `SelfMath.D
 
 ## What gets to them: the Standpoint
 
-Not a ninth instance: a fact about the Persona that the instances above read (ADR 0075). A Bent, and a Tack on top of
+Not an instance: a fact about the Persona that the instances above read (ADR 0075). A Bent, and a Tack on top of
 it, is authored or read off the lived sheet; it reaches a model only as a Standpoint, one or two sentences with no
 label in them. An author sets Leanings, six numbers (ADR 0078): the highest is the Bent, a runner-up from 30 the Tack.
 How far the Bent goes is a degree: a slight one halves the numbers below, a full-on one is said in the Standpoint.
@@ -525,3 +554,22 @@ How far the Bent goes is a degree: a slight one halves the numbers below, a full
 | The voice | never the Standpoint: the Tack is separate know-how. Sustained practice can suggest a Tack to the author; cast balance is also author-only | 5, 7 |
 
 Code: `backend/World/Self/Bent.cs` (`BentRules`, `BentPrompts`, `Bents`), `backend/World/Self/LivedSheet.cs` (`EnsureBentAsync`), `backend/World/Self/Residue.cs`, `backend/World/Self/Leanings.cs` (`LeaningRules`), `docs/adr/0075-bent.md`, `docs/adr/0078-leanings.md`
+
+## What they carry: the Knot, the Lens and the Unsaid
+
+What Letting on weighs (ADR 0080). The lived sheet keeps no inner psychology (ADR 0021), so depth is not in every
+prompt: it is state for System One, and reaches the voice only in the moment it is drawn. A Knot (sore, cover, want)
+and a Lens are Nature, authored or read off the authored sheet. An Unsaid and Give are Nurture, per World.
+
+| What | Where it lives | How it reaches a model | In diagrams |
+| --- | --- | --- | --- |
+| Knot | `Persona.Knot`, or read by `LivedSheetGrain.EnsureKnotAsync` | `# What X carries` in the Gravity call's state; one cue to the voice when drawn, never a description | 3, 5 |
+| Lens | `Persona.Lens`, or read with the Knot | `## How you see things` under the sheet, in every call that speaks or thinks as them | 5, 8 |
+| Unsaid | `PersonaCarriedGrain`, formed from an Aside by `Carrying.After` | a line in the Gravity call's state when that person is present; a cue when drawn; offered to a mull; a line under what is on their mind in a Life turn | 5, 8 |
+| Give | `PersonaCarriedGrain`, moved by `MomentAppraisal` after something was shown | never: it scales the odds of showing in `LettingOn.Odds` | 5, 9 |
+| Gesture | drawn per line in a Place by `Gesture.Offered` | one paragraph of the in-person instruction; otherwise words only | 5 |
+
+The counter-pulls: what pressed lately is expected (`CarriedRules.Expected`), "none of it" is always the first option,
+show and cover are sampled, an Unsaid fades, and a gesture just made makes the next one less likely.
+
+Code: `backend/World/Self/Knot.cs`, `backend/World/Self/Carried.cs`, `backend/World/Self/LettingOn.cs`, `backend/World/Self/Carrying.cs`, `backend/Services/ResponsePipeline/Gesture.cs`, `docs/adr/0080-what-they-carry.md`

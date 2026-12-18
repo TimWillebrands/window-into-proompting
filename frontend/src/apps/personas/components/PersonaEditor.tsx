@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
     getGetPersonaCastBentsQueryKey,
     getGetPersonaIdBentQueryKey,
+    getGetPersonaIdCarriesQueryKey,
     getGetPersonaQueryKey,
     getGetWorldsPartyIdLivesQueryKey,
     useDeletePersonaId,
@@ -24,7 +25,9 @@ import type { Bent, Persona } from '../../../api/model';
 import Portrait from '../../../components/Portrait';
 import { AURA_MAX, WORLD_ID } from '../../../lib/world';
 import { type Leans, leaningsOf, leansOf, sameLeans } from '../bent-build';
+import { type Carried, carriedOf, knotOf, lensOf } from '../carries';
 import BentSheet from './BentSheet';
+import CarriesSheet from './CarriesSheet';
 import Residence from './Residence';
 
 type PersonaGenerationDeltaData = { data: string };
@@ -63,6 +66,7 @@ export default function PersonaEditor({
     const [leanings, setLeanings] = useState<Leans | null>(() =>
         leansOf(persona.leanings),
     );
+    const [carried, setCarried] = useState<Carried>(() => carriedOf(persona));
     const [isGeneratingBio, setIsGeneratingBio] = useState(false);
     const [bioGenError, setBioGenError] = useState('');
     const abortRef = useRef<AbortController | null>(null);
@@ -81,6 +85,11 @@ export default function PersonaEditor({
                     }),
                     queryClient.invalidateQueries({
                         queryKey: getGetPersonaIdBentQueryKey(persona.id ?? ''),
+                    }),
+                    queryClient.invalidateQueries({
+                        queryKey: getGetPersonaIdCarriesQueryKey(
+                            persona.id ?? '',
+                        ),
                     }),
                     queryClient.invalidateQueries({
                         queryKey: getGetPersonaCastBentsQueryKey({
@@ -170,6 +179,8 @@ export default function PersonaEditor({
                             bent === 'Unset' || tack === bent ? 'Unset' : tack,
                         leanings:
                             bent === 'Unset' ? null : leaningsOf(leanings),
+                        knot: knotOf(carried),
+                        lens: lensOf(carried),
                     },
                 });
             }}
@@ -258,6 +269,12 @@ export default function PersonaEditor({
                     }}
                 />
             </GroupBox>
+
+            <CarriesSheet
+                personaId={persona.id}
+                value={carried}
+                onChange={setCarried}
+            />
 
             <GroupBox title="System Prompt">
                 <Text as="p" tone="muted">

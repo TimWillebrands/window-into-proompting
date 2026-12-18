@@ -16,7 +16,9 @@ public sealed class LivedSheetGrain(
     private static readonly TimeSpan Retry = TimeSpan.FromMinutes(30);
     private DateTimeOffset _lastAttempt = DateTimeOffset.MinValue;
     private DateTimeOffset _lastBentAttempt = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastKnotAttempt = DateTimeOffset.MinValue;
     private string? _attemptedHash;
+    private string? _attemptedKnotHash;
 
     public async Task<string?> EnsureAsync(string name, string source)
     {
@@ -52,6 +54,36 @@ public sealed class LivedSheetGrain(
         => Task.FromResult((_attemptedHash is null || state.State.BentHash == _attemptedHash) && state.State.Standpoint is { Length: > 0 } kept && state.State.Bent != Bent.Unset
             ? new BentRead(state.State.Bent, state.State.Tack, kept, state.State.BentAuthored, Distilled: true, state.State.Leanings)
             : null);
+
+    public async Task<KnotRead?> EnsureKnotAsync(string name, string source, Knot? knot, string? lens)
+    {
+        var hash = Knots.Hash($"{name}\n{source}", knot, lens);
+        if (state.State.KnotHash == hash)
+            return new KnotRead(state.State.Knot, state.State.Lens, knot is not null, lens is not null, Distilled: true);
+        if (_attemptedKnotHash == hash && DateTimeOffset.UtcNow - _lastKnotAttempt < Retry) return null;
+        _attemptedKnotHash = hash;
+        _lastKnotAttempt = DateTimeOffset.UtcNow;
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        try
+        {
+            var json = await llm.For(this.GetPrimaryKey()).CompleteJsonAsync(JobComplexity.General, KnotPrompts.Distill,
+                $"Name: {name}\n\nWho they are:\n{source}", cts.Token, 0.4, ["sore", "cover", "want", "lens"]);
+            if (json is null) return null;
+            var read = KnotPrompts.Read(json, knot, lens);
+            state.State.KnotHash = hash;
+            state.State.Knot = read.Knot;
+            state.State.Lens = read.Lens;
+            await state.WriteStateAsync();
+            logger.LogInformation("Knot for {Name}{Authored}: {Sore} / {Cover} / {Want} · lens: {Lens}", name,
+                read.KnotAuthored ? " (authored)" : " (read off the sheet)", read.Knot?.Sore ?? "none", read.Knot?.Cover, read.Knot?.Want, read.Lens ?? "none");
+            return read;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Knot distillation failed for {Name}", name);
+            return null;
+        }
+    }
 
     private async Task<BentRead?> DistillBentAsync(string name, string source, string hash, Bent bent, Bent tack, Leanings? leanings)
     {
@@ -181,6 +213,7 @@ public static class LivedSheets
         if (string.IsNullOrWhiteSpace(who.SystemPrompt)) return null;
         var lived = Lived(who.Id, who.SystemPrompt) ?? await grains.GetGrain<ILivedSheetGrain>(who.Id).EnsureAsync(who.Name, who.SystemPrompt);
         await Bents.WarmAsync(grains, who, lived ?? who.SystemPrompt);
+        await Knots.WarmAsync(grains, who, Knots.Source(who));
         return lived;
     }
 
@@ -189,6 +222,7 @@ public static class LivedSheets
         if (!string.IsNullOrWhiteSpace(who.SystemPrompt)) return await WarmAsync(grains, who);
         var bio = who.Bio is { Length: > 0 } text ? text : null;
         await Bents.WarmAsync(grains, who, bio);
+        await Knots.WarmAsync(grains, who, Knots.Source(who));
         return bio;
     }
 
@@ -204,6 +238,7 @@ public interface ILivedSheetGrain : IGrainWithGuidKey
     [Alias("EnsureAsync")] Task<string?> EnsureAsync(string name, string source);
     [Alias("EnsureBentAsync")] Task<BentRead?> EnsureBentAsync(string name, string source, Bent bent, Bent tack, Leanings? leanings = null);
     [Alias("GetBentAsync")] Task<BentRead?> GetBentAsync();
+    [Alias("EnsureKnotAsync")] Task<KnotRead?> EnsureKnotAsync(string name, string source, Knot? knot, string? lens);
 }
 
 [GenerateSerializer, Alias("PartyTown.World.Self.LivedSheetState")]
@@ -217,4 +252,7 @@ public sealed class LivedSheetState
     [Id(5)] public string? Standpoint { get; set; }
     [Id(6)] public bool BentAuthored { get; set; }
     [Id(7)] public Leanings? Leanings { get; set; }
+    [Id(8)] public string? KnotHash { get; set; }
+    [Id(9)] public Knot? Knot { get; set; }
+    [Id(10)] public string? Lens { get; set; }
 }

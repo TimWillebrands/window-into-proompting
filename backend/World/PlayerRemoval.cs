@@ -42,6 +42,13 @@ public sealed class PlayerRemoval(IGrainFactory grains, ILogger<PlayerRemoval>? 
         {
             try { await grains.GetGrain<IPersonaMindGrain>(WorldKeys.Life(partyId, id)).ClearAsync(); }
             catch (Exception ex) { logger?.LogWarning(ex, "Clearing the Mind of {PersonaId} after removing {PlayerId} failed", id, playerId); }
+            try
+            {
+                var carried = grains.GetGrain<Self.IPersonaCarriedGrain>(WorldKeys.Life(partyId, id));
+                if (id == playerId) await carried.ClearAsync();
+                else await carried.ForgetAsync(playerId);
+            }
+            catch (Exception ex) { logger?.LogWarning(ex, "Clearing what {PersonaId} carries after removing {PlayerId} failed", id, playerId); }
         }
     }
 

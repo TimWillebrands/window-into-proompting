@@ -106,6 +106,7 @@ public static class MindView
         MindKinds.Body => $"felt: {e.Text}",
         MindKinds.Recalled => $"came to mind: {e.Text}",
         MindKinds.Stayed => $"stayed with you: {e.Text}",
+        MindKinds.Stirred => $"stirred in you: {e.Text}",
         _ => $"{e.Kind}: {e.Text}",
     };
 
@@ -156,7 +157,7 @@ public static class MindView
         MindKinds.Deed => Tag("did", e.Ts, now, e.Text),
         MindKinds.Lived or MindKinds.World => Tag("happened", e.Ts, now, e.Text),
         MindKinds.Body => Tag("body", e.Ts, now, e.Text),
-        MindKinds.Recalled or MindKinds.Stayed => Tag("came-to-mind", e.Ts, now, e.Text),
+        MindKinds.Recalled or MindKinds.Stayed or MindKinds.Stirred => Tag("came-to-mind", e.Ts, now, e.Text),
         _ => Tag(e.Kind, e.Ts, now, e.Text),
     });
 

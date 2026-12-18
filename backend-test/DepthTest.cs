@@ -1,0 +1,352 @@
+using PartyTown.Model;
+using PartyTown.Services.ResponsePipeline;
+using PartyTown.Services.SystemOne;
+using PartyTown.World.Mind;
+using PartyTown.World.Self;
+
+namespace BackendTest;
+
+public class GestureTest
+{
+    [Theory]
+    [InlineData("*sets the glass down* Fine.", "*sets the glass down* Fine.")]
+    [InlineData("_Lena folds her hands_ Go on.", "*Lena folds her hands* Go on.")]
+    [InlineData("\"Pinned.\" *sets the glass down* \"Three years.\"", "Pinned. *sets the glass down* Three years.")]
+    [InlineData("*Takes off his glasses and rubs his eyes.* Don't, Denise.", "*Takes off his glasses and rubs his eyes.* Don't, Denise.")]
+    [InlineData("I *really* don't know.", "I *really* don't know.")]
+    [InlineData("*[looks away]* Sure.", "*looks away* Sure.")]
+    public void Gestures_KeepsWhatTheBodyDoes(string raw, string expected)
+        => Assert.Equal(expected, SpeechCleanup.Gestures(raw));
+
+    [Theory]
+    [InlineData("looks away", true)]
+    [InlineData("sets the glass down", true)]
+    [InlineData("my hands shake a little", true)]
+    [InlineData("Her hands go still", true)]
+    [InlineData("Takes off his glasses", true)]
+    [InlineData("so done", false)]
+    [InlineData("really not now", false)]
+    [InlineData("not tonight", false)]
+    [InlineData("my own brother", false)]
+    [InlineData("really", false)]
+    [InlineData("I told you so", false)]
+    [InlineData("Takes off", false)]
+    public void IsGesture_TellsTheBodyFromEmphasis(string inner, bool expected)
+        => Assert.Equal(expected, SpeechCleanup.IsGesture(inner));
+
+    [Fact]
+    public void Gestures_LeavesShortEmphasisInTheLine()
+        => Assert.Equal("*sets the glass down* I am *so done* with this.", SpeechCleanup.Gestures("*sets the glass down* I am *so done* with this."));
+
+    [Fact]
+    public void Gestures_KeepsTwoAtMost()
+        => Assert.Equal("*looks up* One. *sits down* Two. Three.", SpeechCleanup.Gestures("*looks up* One. *sits down* Two. *stands again* Three."));
+
+    [Theory]
+    [InlineData("*sets the glass down* Fine.", "Fine.")]
+    [InlineData("*Takes off his glasses and rubs his eyes.* Don't, Denise.", "Don't, Denise.")]
+    [InlineData("I *really* don't know.", "I *really* don't know.")]
+    [InlineData("*I told you so*", "*I told you so*")]
+    [InlineData("*turns the glass a quarter turn*", "")]
+    public void Spoken_IsTheLineWithoutTheBody(string raw, string expected)
+        => Assert.Equal(expected, SpeechCleanup.Spoken(raw));
+
+    [Fact]
+    public void Clean_InPersonKeepsTheGestureAndLeavesTheNameInItAlone()
+        => Assert.Equal("*Denise's hand goes back to the cup* It's my turn anyway.",
+            SpeechCleanup.Clean("Denise: *Denise's hand goes back to the cup* It's Denise's turn anyway.", "Denise", gestures: true));
+
+    [Fact]
+    public void Clean_InAChatStillDropsNarration()
+        => Assert.Equal("Denise, you were right.", SpeechCleanup.Clean("*sets the phone down on the table*  Denise, you were right.", "Lena"));
+
+    [Fact]
+    public void Odds_ADrawnGestureIsExpectedNextTime()
+    {
+        Assert.Equal(1, Gesture.Odds(0.1, stirred: true, recent: 2));
+        Assert.True(Gesture.Odds(0.8, false, 0) > Gesture.Odds(0.1, false, 0));
+        Assert.True(Gesture.Odds(0.8, false, 1) < Gesture.Odds(0.8, false, 0) * 0.5);
+        Assert.Equal(1, Gesture.Recent(new[] { "*looks up* Hi.", "Plain.", "*sits down* There." }));
+    }
+
+    [Fact]
+    public void InPerson_OffersTheBodyOrOnlyWords()
+    {
+        Assert.Contains("between asterisks", LivedSelf.InPerson(body: true));
+        Assert.DoesNotContain("{0}", LivedSelf.InPerson(body: true));
+        Assert.Contains("no narrated actions", LivedSelf.InPerson(body: false));
+    }
+}
+
+public class KnotTest
+{
+    private static readonly Knot Lena = new()
+    {
+        Sore = "You left Mara without a real goodbye and let three years of silence do the ending.",
+        Cover = "You go professional and make it about them.",
+        Want = "You'd want someone to see you not knowing what to do.",
+    };
+
+    [Fact]
+    public void Clean_NoSoreIsNoKnot()
+    {
+        Assert.Null(Knot.Clean(null));
+        Assert.Null(Knot.Clean(new Knot { Sore = "  ", Cover = "You joke." }));
+        Assert.Equal("You joke.", Knot.Clean(new Knot { Sore = " It still hurts when touched. ", Cover = " You joke. " })!.Cover);
+    }
+
+    [Fact]
+    public void Read_TheAuthoredKnotWinsAndTheLensIsReadOff()
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse("""{"sore":"You once dropped a plate and it still stings.","cover":"You laugh it off loudly.","want":"none","lens":"You read rooms the way you read a session."}""")!.AsObject();
+        var read = KnotPrompts.Read(json, Lena, null);
+        Assert.Equal(Lena, read.Knot);
+        Assert.True(read.KnotAuthored);
+        Assert.False(read.LensAuthored);
+        Assert.Equal("You read rooms the way you read a session.", read.Lens);
+        var off = KnotPrompts.Read(json, null, "You see material.");
+        Assert.Equal("You once dropped a plate and it still stings.", off.Knot!.Sore);
+        Assert.Equal(string.Empty, off.Knot.Want);
+        Assert.Equal("You see material.", off.Lens);
+    }
+
+    [Fact]
+    public void Read_NoneIsNoKnot()
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse("""{"sore":"none","cover":"x","want":"y","lens":"none"}""")!.AsObject();
+        var read = KnotPrompts.Read(json, null, null);
+        Assert.Null(read.Knot);
+        Assert.Null(read.Lens);
+        Assert.True(read.Distilled);
+    }
+
+    [Fact]
+    public void Read_ALineNotWrittenToThemIsDropped()
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse("""{"sore":"A week on the island with Justin left her believing she wasn't enough.","cover":"She goes on the attack.","want":"To be let off her own verdict.","lens":"She reads people as a fighter reads an opponent."}""")!.AsObject();
+        var read = KnotPrompts.Read(json, null, null);
+        Assert.Null(read.Knot);
+        Assert.Null(read.Lens);
+    }
+
+    [Fact]
+    public void Read_ALineAboutTheDescriptionIsDropped()
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse("""{"sore":"Your wife is not mentioned, so the wound here is the loss of your working life.","cover":"You steer talk back to a repair.","want":"You'd want someone to ask how the quiet days feel.","lens":"You read people the way you read a balance sheet, by what doesn't add up."}""")!.AsObject();
+        var read = KnotPrompts.Read(json, null, null);
+        Assert.Null(read.Knot);
+        Assert.Equal("You read people the way you read a balance sheet, by what doesn't add up.", read.Lens);
+    }
+
+    [Fact]
+    public void WithLens_GoesUnderTheSheetOnce()
+    {
+        var sheet = KnotRules.WithLens("You are Lena.", "You read rooms like sessions.");
+        Assert.Contains(KnotRules.LensHeading, sheet);
+        Assert.Equal(sheet, KnotRules.WithLens(sheet, "Another."));
+        Assert.Equal("You are Lena.", KnotRules.WithLens("You are Lena.", " "));
+    }
+}
+
+public class CarriedTest
+{
+    private static readonly DateTimeOffset Now = new(2026, 11, 26, 21, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Mara = Guid.NewGuid();
+    private static readonly Guid Dan = Guid.NewGuid();
+
+    [Fact]
+    public void Hold_TheSameThingAgainIsTouchedNotDoubled()
+    {
+        var held = CarriedRules.Hold(new List<Unsaid>(), Mara, "I didn't answer because I would have come back.", false, Now, out var first);
+        held = CarriedRules.Hold(held, Mara, "I didn't answer because I would have come back to you.", false, Now.AddHours(2), out var again);
+        Assert.Single(held);
+        Assert.Equal(first!.Id, again!.Id);
+        Assert.Equal(Now.AddHours(2).ToUnixTimeMilliseconds(), again.TouchedAt);
+    }
+
+    [Fact]
+    public void Hold_KeepsAFewAndLetsTheOldestGo()
+    {
+        var held = new List<Unsaid>();
+        string[] texts =
+        {
+            "The kiln cracked the big bowl and I blamed you for it.", "Your mother rang about Sunday and I lied about why.",
+            "I read the letter from the gallery before you did.",
+        };
+        for (var i = 0; i < texts.Length; i++)
+            held = CarriedRules.Hold(held, Mara, texts[i], false, Now.AddMinutes(i), out _);
+        Assert.Equal(CarriedRules.MaxPerPerson, held.Count);
+        Assert.DoesNotContain(held, u => u.Text == texts[0]);
+    }
+
+    [Fact]
+    public void Hold_WhatAnAuthorPutThereStays()
+    {
+        var held = CarriedRules.Hold(new List<Unsaid>(), Mara, "I never told you why I left New York.", true, Now, out var kept);
+        Assert.False(CarriedRules.Faded(kept!, Now.AddDays(60)));
+        held = CarriedRules.Hold(held, Mara, "The kiln cracked the big bowl and I blamed you for it.", false, Now, out _);
+        held = CarriedRules.Hold(held, Mara, "Your mother rang about Sunday and I lied about why.", false, Now.AddMinutes(1), out _);
+        Assert.Contains(held, u => u.Id == kept!.Id);
+    }
+
+    [Fact]
+    public void Faded_WhatNothingTouchedGoes()
+    {
+        var u = new Unsaid { TowardId = Dan, Text = "I was awake at four again.", Since = Now.ToUnixTimeMilliseconds(), TouchedAt = Now.ToUnixTimeMilliseconds() };
+        Assert.False(CarriedRules.Faded(u, Now.AddDays(13)));
+        Assert.True(CarriedRules.Faded(u, Now.AddDays(15)));
+        Assert.False(CarriedRules.Faded(u with { PressedAt = Now.AddDays(10).ToUnixTimeMilliseconds() }, Now.AddDays(15)));
+    }
+
+    [Fact]
+    public void Expected_WhatJustPressedPullsLess()
+    {
+        Assert.Equal(1, CarriedRules.Expected(0, Now, CarriedRules.KnotExpected));
+        var at = Now.ToUnixTimeMilliseconds();
+        Assert.Equal(CarriedRules.ExpectedFloor, CarriedRules.Expected(at, Now, CarriedRules.KnotExpected), 3);
+        Assert.Equal(1, CarriedRules.Expected(at, Now.AddHours(1), CarriedRules.KnotExpected), 3);
+        Assert.InRange(CarriedRules.Expected(at, Now.AddMinutes(20), CarriedRules.KnotExpected), 0.4, 0.7);
+    }
+
+    [Fact]
+    public void Give_MovesWithHowShowingWent()
+    {
+        Assert.True(CarriedRules.Moved(0.2, 0.9) > 0.2);
+        Assert.True(CarriedRules.Moved(0.2, 0.1) < 0.2);
+        Assert.Equal(0.2, CarriedRules.Moved(0.2, 0.5), 6);
+        Assert.Equal(0, CarriedRules.Moved(0.01, 0));
+        Assert.True(CarriedRules.Lean(0.9) > 1 && CarriedRules.Lean(0.1) < 1);
+        Assert.Equal(1, CarriedRules.Lean(0.5), 6);
+    }
+}
+
+public class LettingOnTest
+{
+    private static readonly DateTimeOffset Now = new(2026, 11, 26, 21, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Self = Guid.NewGuid();
+    private static readonly Guid Mara = Guid.NewGuid();
+    private static readonly Guid Dan = Guid.NewGuid();
+
+    private static readonly Knot Knot = new()
+    {
+        Sore = "You left Mara without a real goodbye.", Cover = "You go professional and make it about them.", Want = "You'd want to be seen not knowing.",
+    };
+
+    private static readonly ParticipantView[] Present =
+    {
+        new(Self, "Lena Brandt", DriverKind.LLM), new(Mara, "Mara", DriverKind.User),
+    };
+
+    private static CarriedSnapshot Carried(long pressedAt = 0) => new()
+    {
+        Unsaid = new List<Unsaid>
+        {
+            new() { TowardId = Mara, Text = "I didn't answer because I would have come back.", Since = Now.AddDays(-9).ToUnixTimeMilliseconds(), PressedAt = pressedAt },
+            new() { TowardId = Dan, Text = "I think you already know about the island.", Since = Now.AddDays(-3).ToUnixTimeMilliseconds() },
+        },
+    };
+
+    private static SystemOneAnswers Answers(double none, double knot, double unsaid, double trust = 0.6, double safe = 0.9)
+    {
+        var answers = new SystemOneAnswers();
+        answers.Choices[LettingOn.Key] = new Dictionary<string, double> { [LettingOn.Nothing] = none, [LettingOn.KnotOption] = knot, ["1"] = unsaid };
+        answers.Nouls[LettingOn.ShowKey] = trust;
+        answers.Nouls[LettingOn.SafeKey] = safe;
+        return answers;
+    }
+
+    [Fact]
+    public void Items_OnlyWhatIsTowardSomeoneHere()
+    {
+        var items = LettingOn.Items(Knot, Carried(), Present, Self);
+        Assert.Equal(2, items.Count);
+        Assert.True(items[0].IsKnot);
+        Assert.Equal("Mara", items[1].Toward);
+        Assert.Empty(LettingOn.Items(null, null, Present, Self));
+    }
+
+    [Fact]
+    public void State_SaysWhatTheyCarryAndWhoTheseAre()
+    {
+        var items = LettingOn.Items(Knot, Carried(), Present, Self);
+        var state = LettingOn.State("Lena Brandt", Knot, items, Now, "# Who these people are to you\n- Mara: your ex; you've barely spoken since\nHow close you are shapes what you share.\n")!;
+        Assert.Contains("# What Lena carries", state);
+        Assert.Contains("Not said to Mara, for 9 days", state);
+        Assert.Contains("# Who these people are to Lena\n- Mara: your ex", state);
+        Assert.DoesNotContain("How close you are", state);
+        Assert.DoesNotContain("island", state);
+        Assert.Null(LettingOn.State("Lena Brandt", null, Array.Empty<LettingOn.Item>(), Now));
+    }
+
+    [Fact]
+    public void Pick_NothingPressesMostOfTheTime()
+    {
+        var items = LettingOn.Items(Knot, Carried(), Present, Self);
+        var random = new Random(3);
+        var drawn = Enumerable.Range(0, 200).Count(_ => LettingOn.Pick(Answers(0.95, 0.04, 0.01), items, 0.2, Now, random) is not null);
+        Assert.Equal(0, drawn);
+    }
+
+    [Fact]
+    public void Pick_WhatJustPressedIsExpectedAndPullsLess()
+    {
+        var random = new Random(5);
+        int Drawn(long pressedAt)
+        {
+            var items = LettingOn.Items(null, Carried(pressedAt), Present, Self);
+            return Enumerable.Range(0, 400).Count(_ => LettingOn.Pick(Answers(0.5, 0, 0.5), items, 0.2, Now, random) is not null);
+        }
+        var fresh = Drawn(0);
+        var again = Drawn(Now.ToUnixTimeMilliseconds());
+        Assert.InRange(fresh, 150, 250);
+        Assert.True(again < fresh / 2, $"{again} of 400 just after it pressed, {fresh} of 400 before");
+    }
+
+    [Fact]
+    public void Pick_ShowingTakesTrustAndASafeMomentAndGiveLeansIt()
+    {
+        Assert.InRange(LettingOn.Odds(0.65, 0.94, 0.2), 0.5, 0.6);
+        Assert.True(LettingOn.Odds(0.17, 0.04, 0.2) < 0.07);
+        Assert.True(LettingOn.Odds(0.17, 0.04, 1) < 0.15, "an open person still doesn't spill before a crowd");
+        Assert.True(LettingOn.Odds(0.18, 0.83, 0.8) > LettingOn.Odds(0.18, 0.83, 0.2) + 0.2);
+        var items = LettingOn.Items(Knot, Carried(), Present, Self);
+        var random = new Random(11);
+        var shown = Enumerable.Range(0, 300).Select(_ => LettingOn.Pick(Answers(0, 1, 0, trust: 0.17, safe: 0.04), items, 0.2, Now, random)).Count(s => s is { Show: true });
+        Assert.InRange(shown, 0, 20);
+    }
+
+    [Fact]
+    public void Cue_NeverNamesWhatItIs()
+    {
+        var items = LettingOn.Items(Knot, Carried(), Present, Self);
+        foreach (var show in new[] { true, false })
+        foreach (var item in items)
+        {
+            var cue = LettingOn.Cue(new LettingOn.Stirred(item, show, 0.5), Knot);
+            Assert.DoesNotContain("knot", cue, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("unsaid", cue, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Lena", cue);
+        }
+        Assert.Contains("You don't say it", LettingOn.Cue(new LettingOn.Stirred(items[1], false, 0.3), Knot));
+    }
+
+    [Fact]
+    public void Note_IsWorldSideAndComesToMind()
+    {
+        var items = LettingOn.Items(Knot, Carried(), Present, Self);
+        var entry = LettingOn.Note(Guid.NewGuid(), "DM with Mara", new LettingOn.Stirred(items[0], false, 0.3), Knot, null, Now.ToUnixTimeMilliseconds());
+        Assert.Equal(MindKinds.Stirred, entry.Kind);
+        Assert.Contains("covered it", entry.Text);
+    }
+
+    [Fact]
+    public void Toward_IsWhoTheyAnswerOrTheOnlyOtherOne()
+    {
+        var answering = new ChatMessage { MessageId = 1, SenderId = Mara, Content = "hey" };
+        Assert.Equal(Mara, Carrying.Toward(Self, answering, Present));
+        Assert.Equal(Mara, Carrying.Toward(Self, null, Present));
+        var three = Present.Append(new ParticipantView(Dan, "Dan", DriverKind.LLM)).ToArray();
+        Assert.Null(Carrying.Toward(Self, null, three));
+        Assert.Equal(Dan, Carrying.Toward(Self, new ChatMessage { MessageId = 2, SenderId = Dan, Content = "hm" }, three));
+    }
+}

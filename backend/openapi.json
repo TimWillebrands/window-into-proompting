@@ -3912,6 +3912,66 @@
         }
       }
     },
+    "/Persona/{id}/carries": {
+      "get": {
+        "tags": [
+          "Persona"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonaCarries"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonaCarries"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonaCarries"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/Persona/ws": {
       "get": {
         "tags": [
@@ -12352,6 +12412,20 @@
           }
         }
       },
+      "Knot": {
+        "type": "object",
+        "properties": {
+          "sore": {
+            "type": "string"
+          },
+          "cover": {
+            "type": "string"
+          },
+          "want": {
+            "type": "string"
+          }
+        }
+      },
       "Leanings": {
         "type": "object",
         "properties": {
@@ -13356,6 +13430,22 @@
               }
             ]
           },
+          "knot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Knot"
+              }
+            ]
+          },
+          "lens": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -13412,6 +13502,43 @@
                 "$ref": "#/components/schemas/Leanings"
               }
             ]
+          }
+        }
+      },
+      "PersonaCarries": {
+        "required": [
+          "knot",
+          "lens",
+          "knotAuthored",
+          "lensAuthored",
+          "read"
+        ],
+        "type": "object",
+        "properties": {
+          "knot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Knot"
+              }
+            ]
+          },
+          "lens": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "knotAuthored": {
+            "type": "boolean"
+          },
+          "lensAuthored": {
+            "type": "boolean"
+          },
+          "read": {
+            "type": "boolean"
           }
         }
       },

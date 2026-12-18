@@ -95,6 +95,8 @@ public sealed class MomentAppraisal(
                     var delta = Appraisal.BatteryChange(axes.GetValueOrDefault(p.Id), tone);
                     if (delta != 0) await self.RechargeAsync(delta);
                 }
+                if (await grains.GetGrain<IPersonaCarriedGrain>(WorldKeys.Life(moment.PartyId, p.Id)).AppraisedAsync(better) is { } give)
+                    logger.LogInformation("{Persona} let something show and it went {How}: give now {Give:F2}", p.Name, better >= 0.5 ? "well" : "badly", give);
             }
             foreach (var (p, q) in pairs)
                 await grains.GetGrain<IPersonaTiesGrain>(WorldKeys.Life(moment.PartyId, p.Id))

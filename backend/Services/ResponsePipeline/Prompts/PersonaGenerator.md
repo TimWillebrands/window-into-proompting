@@ -15,6 +15,10 @@ Every line must hold on any day of the next ten years.
   way, pending decision, deadline, or quarrel waiting on a next move.
 - Lasting lacks are good material, stated as standing facts: what they never had, what they're bad at, the
   friction that keeps coming back. The world grows wants and plans from these.
+- One thing from their past never got settled and still stings when someone comes near it: something done to
+  them or by them, with the person it's about by name. Tell it flatly, as history, in a sentence or two under
+  Who you are or People in your life. Ordinary in size, the kind of thing most families have one of; never
+  explained, and nothing is being done about it.
 - Age, work, money and household are the exception: state them flatly as they are. The world reads them
   once and takes over.
 
@@ -69,7 +73,8 @@ Three sentences: lasting likes, dislikes and small opinions, some a person could
 they're bad at.
 
 ### Contradictions (about 30 words)
-2–3 tensions between things they actually do, one plain sentence each. Not a hidden self under a surface.
+2–3 tensions between things they actually do, one plain sentence each. One of them is what they do instead of
+going near the thing that never got settled. Something they do, not a hidden self under a surface.
 
 ### How you talk (about 70 words)
 4–6 concrete, observable writing habits, one sentence each, that set them apart from an average person: typical

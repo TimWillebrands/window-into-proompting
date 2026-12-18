@@ -25,6 +25,7 @@ import {
 } from '@partytown/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+    Fragment,
     lazy,
     type ReactNode,
     Suspense,
@@ -58,6 +59,7 @@ import type { Body } from '../../api/model/body';
 import type { FurniView } from '../../api/model/furniView';
 import type { Place } from '../../api/model/place';
 import type { PlacesSnapshot } from '../../api/model/placesSnapshot';
+import { lineParts, spoken } from '../../lib/gestures';
 import { Timeline, usePlaceSeenAt } from '../../lib/time-gaps.prototype';
 import { useRoomConversation } from '../../lib/use-room-conversation';
 import { usePlayerId, useWorldEvents, WORLD_ID } from '../../lib/world';
@@ -1480,7 +1482,8 @@ function PlaceTalk({
                     }
                     gist={(run) =>
                         run.heard
-                            ? (run.line.content ?? '')
+                            ? spoken(run.line.content) ||
+                              (run.line.content ?? '')
                             : '(out of earshot)'
                     }
                     seenAt={seenAt}
@@ -1551,7 +1554,11 @@ function PlaceTalk({
                                 }
                             >
                                 <span title={beat.title}>
-                                    {heard ? m.content : scribble(m.content)}
+                                    {heard ? (
+                                        <SaidLine text={m.content} />
+                                    ) : (
+                                        scribble(m.content)
+                                    )}
                                 </span>
                             </ChatMessage>
                         );
@@ -1639,6 +1646,23 @@ function PlaceTalk({
                 </CommandButton>
             </Stack>
         </GroupBox>
+    );
+}
+
+function SaidLine({ text }: { text: string | null | undefined }) {
+    return (
+        <>
+            {lineParts(text).map((part, i) => {
+                const key = `${i}-${part.text.length}`;
+                return part.kind === 'gesture' ? (
+                    <Text key={key} as="em" italic tone="muted">
+                        {part.text}
+                    </Text>
+                ) : (
+                    <Fragment key={key}>{part.text}</Fragment>
+                );
+            })}
+        </>
     );
 }
 

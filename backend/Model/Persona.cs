@@ -47,6 +47,12 @@ public sealed record class Persona : PersonaMetadata
     [Id(9)]
     public Leanings? Leanings { get; set; }
 
+    [Id(10)]
+    public Knot? Knot { get; set; }
+
+    [Id(11)]
+    public string? Lens { get; set; }
+
     public const int MaxAura = 64;
 
     public static string? CleanAura(string? aura)

@@ -33,7 +33,7 @@ public static class Gravity
 
     public static string State(
         string name, string? bio, Guid selfId, IReadOnlyList<ParticipantView> present, IReadOnlyList<ChatMessage> history,
-        ChatMessage? answering, string? intent, bool inPerson, string? standpoint = null)
+        ChatMessage? answering, string? intent, bool inPerson, string? standpoint = null, string? carried = null)
     {
         string Name(Guid id) => present.Where(p => p.Id == id).Select(p => p.Name).FirstOrDefault() ?? "Someone";
         var others = present.Where(p => p.Id != selfId).Select(p => p.Name).ToList();
@@ -48,6 +48,11 @@ public static class Gravity
         sb.AppendLine($"# {name}");
         sb.AppendLine(bio ?? "(no bio)");
         if (!string.IsNullOrWhiteSpace(standpoint)) sb.AppendLine(BentRules.State(name, standpoint));
+        if (!string.IsNullOrWhiteSpace(carried))
+        {
+            sb.AppendLine();
+            sb.AppendLine(carried.Trim());
+        }
         sb.AppendLine();
         sb.AppendLine("# The conversation");
         sb.AppendLine($"{where}, with {(others.Count == 0 ? "nobody else" : string.Join(", ", others))}");
@@ -83,14 +88,19 @@ public static class Gravity
         return new ChoiceQuestion($"Which of these memories, if any, is on {name}'s mind in this moment?", options);
     }
 
-    public sealed record Weighed(double? Gravity, int? Memory, bool RecallWeighed, bool Ideas = false)
+    public sealed record Weighed(double? Gravity, int? Memory, bool RecallWeighed, bool Ideas = false, LettingOn.Stirred? Stirred = null)
     {
         public static readonly Weighed Unweighed = new(null, null, false);
     }
 
+    public sealed record Carrying(Knot? Knot, IReadOnlyList<LettingOn.Item> Items, double Give)
+    {
+        public static readonly Carrying Nothing = new(null, Array.Empty<LettingOn.Item>(), CarriedRules.StartGive);
+    }
+
     public static async Task<Weighed> WeighAsync(
         ISystemOneJudge judge, string name, string state, IReadOnlyList<string> memories, ILogger logger, CancellationToken ct,
-        Random? random = null, BentAxes axes = default)
+        Random? random = null, BentAxes axes = default, Carrying? carrying = null)
     {
         try
         {
@@ -100,17 +110,25 @@ public static class Gravity
             var askIdeas = BentRules.Apart(axes) > 0;
             if (askIdeas) questions[IdeasKey] = Ideas;
             if (memories.Count > 0) questions[RecallKey] = Recall(name, memories);
+            var held = carrying is { Items.Count: > 0 };
+            if (held)
+            {
+                questions[LettingOn.Key] = LettingOn.Question(name, carrying!.Knot, carrying.Items);
+                questions[LettingOn.ShowKey] = LettingOn.Show(name);
+                questions[LettingOn.SafeKey] = LettingOn.Safe(name);
+            }
             var answers = await judge.AskAsync(state, questions, cts.Token);
             double? gravity = answers.Nouls.TryGetValue(Key, out var p) ? Math.Clamp(p, 0, 1) : null;
             var ideas = askIdeas && answers.Noul(IdeasKey, 0) > 0.5;
+            var stirred = held ? LettingOn.Pick(answers, carrying!.Items, carrying.Give, DateTimeOffset.UtcNow, random, axes) : null;
             if (memories.Count == 0 || !answers.Choices.TryGetValue(RecallKey, out var dist) || dist.Count == 0)
-                return new Weighed(gravity, null, false, ideas);
+                return new Weighed(gravity, null, false, ideas, stirred);
             answers.Damp(RecallKey, option => dist[option] < RecallFloor ? 0 : 1);
             var pick = answers.SampleChoice(RecallKey, BentRules.ChoiceTemperature(RecallTemperature, axes), random);
-            if (pick == Nothing) return new Weighed(gravity, null, true, ideas);
+            if (pick == Nothing) return new Weighed(gravity, null, true, ideas, stirred);
             return int.TryParse(pick, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n >= 1 && n <= memories.Count
-                ? new Weighed(gravity, n, true, ideas)
-                : new Weighed(gravity, null, false, ideas);
+                ? new Weighed(gravity, n, true, ideas, stirred)
+                : new Weighed(gravity, null, false, ideas, stirred);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {

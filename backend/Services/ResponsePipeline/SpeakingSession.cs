@@ -29,21 +29,27 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
         string? pass = null,
         IReadOnlyList<MindTurn>? mind = null,
         bool intentIsTheirs = false,
-        bool mayThink = true)
+        bool mayThink = true,
+        string? stirred = null,
+        string? lens = null,
+        double? roll = null)
     {
         var others = allParticipants.Where(p => p.Id != persona.Id).ToList();
         var nameById = allParticipants.ToDictionary(p => p.Id, p => p.Name);
+        var said = history.Where(m => !string.IsNullOrWhiteSpace(m.Content)).ToList();
+        var pressed = !string.IsNullOrWhiteSpace(stirred);
+        var body = inPerson && Gesture.Offered(gravity, pressed,
+            Gesture.Recent(said.Where(m => m.SenderId == persona.Id).Select(m => m.Content)), roll ?? Random.Shared.NextDouble());
         var messages = new List<LlmChatMessage>
         {
             new()
             {
                 Role = "system",
-                Content = Instruction(ComposeIdentity(persona), persona, others, memoryToReference, stances, presence, inPerson),
+                Content = Instruction(World.Self.KnotRules.WithLens(ComposeIdentity(persona), lens), persona, others, memoryToReference, stances, presence, inPerson, body),
                 Name = persona.Id.ToString()
             }
         };
 
-        var said = history.Where(m => !string.IsNullOrWhiteSpace(m.Content)).ToList();
         var lines = said.Select(message => new LlmChatMessage
         {
             Role = message.SenderId == persona.Id ? "assistant" : "user",
@@ -67,6 +73,8 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
             guidanceParts.Add($"How this moment hits you: {feeling.Trim()}");
         if (!intentIsOwn && !string.IsNullOrWhiteSpace(turnInstruction))
             guidanceParts.Add($"What you mean to get across: {turnInstruction.Trim()} Say it your own way, and leave out whatever you already said lately.");
+        if (pressed)
+            guidanceParts.Add(stirred!.Trim());
         if (!string.IsNullOrWhiteSpace(memoryToReference))
         {
             var subjects = PresentSubjectsIn(memoryToReference, others);
@@ -81,14 +89,14 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
         if (avoidWords is { Count: > 0 })
             guidanceParts.Add($"Leave these words out this time, they've gone stale here: {string.Join(", ", avoidWords.Take(8))}.");
         var lastOtherName = lastOther is null ? null : nameById.GetValueOrDefault(lastOther.SenderId);
-        var length = UtteranceRhythm.Pick(UtteranceRhythm.Words(lastOther?.Content), Random.Shared.NextDouble(), gravity);
-        var invited = thinking && mayThink && length == UtteranceRhythm.Length.Full;
+        var length = UtteranceRhythm.Pick(UtteranceRhythm.Words(SpeechCleanup.Spoken(lastOther?.Content)), Random.Shared.NextDouble(), gravity);
+        var invited = thinking && mayThink && (pressed || length == UtteranceRhythm.Length.Full);
         if (thinking)
             guidanceParts.Add(MindSpeech.InTheirHead(persona.Name));
         guidanceParts.Add(UtteranceRhythm.Cue(length));
         guidanceParts.Add(OnlyTheLine(persona.Name, inPerson, opening));
         if (thinking)
-            guidanceParts.Add(invited ? MindSpeech.MayThinkFirst(persona.Name, inPerson) : MindSpeech.LineOnly);
+            guidanceParts.Add(invited ? MindSpeech.MayThinkFirst(persona.Name, inPerson, pressed) : MindSpeech.LineOnly);
         if (!string.IsNullOrWhiteSpace(pass))
             guidanceParts.Add(pass);
         if (guidanceParts.Count > 0)
@@ -106,6 +114,8 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
         generateSpan?.SetTag("persona.name", persona.Name);
         generateSpan?.SetTag("speech.gravity", gravity);
         generateSpan?.SetTag("speech.length", length.ToString());
+        generateSpan?.SetTag("speech.stirred", pressed);
+        generateSpan?.SetTag("speech.body", body);
 
         var declined = false;
         var result = await new LlmCall(router, persona: persona.Id).StreamAsync(
@@ -133,7 +143,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
         {
             Passed = passed,
             Message = passed || declined ? null : SpeechCleanup.DropObviousVocative(
-                SpeechCleanup.DropEcho(SpeechCleanup.Clean(content, persona.Name), lastOther?.Content),
+                SpeechCleanup.DropEcho(SpeechCleanup.Clean(content, persona.Name, gestures: body), lastOther?.Content),
                 lastOtherName),
             Reasoning = string.IsNullOrWhiteSpace(result.Reasoning) && aside is not null ? aside : result.Reasoning,
             Metadata = result.Attribution,
@@ -141,6 +151,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
             Aside = aside,
             OnlyThought = !passed && !declined && thought is not null && string.IsNullOrWhiteSpace(content),
             Declined = declined,
+            Body = body,
         };
     }
 
@@ -182,7 +193,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
         _ => $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}",
     };
 
-    private static string Instruction(string personaPrompt, SelfView self, List<ParticipantView> others, string? memoryToReference, IReadOnlyList<string>? stances, string? presence = null, bool inPerson = false)
+    private static string Instruction(string personaPrompt, SelfView self, List<ParticipantView> others, string? memoryToReference, IReadOnlyList<string>? stances, string? presence = null, bool inPerson = false, bool body = false)
     {
         var othersSection = others.Count == 0
             ? "(no other participants)"
@@ -221,7 +232,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
 {stanceSection}
 {presenceSection}
 # Style
-{(inPerson ? LivedSelf.InPersonStyle : LivedSelf.ChatStyle)}
+{(inPerson ? LivedSelf.InPerson(body) : LivedSelf.ChatStyle)}
 {memorySection}
 """;
     }
@@ -237,4 +248,5 @@ public sealed record class SpeakingResult
     public string? Aside { get; init; }
     public bool OnlyThought { get; init; }
     public bool Declined { get; init; }
+    public bool Body { get; init; }
 }

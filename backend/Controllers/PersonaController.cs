@@ -39,6 +39,14 @@ public sealed record PersonaBent(Bent Bent, Bent Tack, string? Standpoint, bool 
     }
 }
 
+public sealed record PersonaCarries(Knot? Knot, string? Lens, bool KnotAuthored, bool LensAuthored, bool Read)
+{
+    public static async Task<PersonaCarries> OfAsync(IGrainFactory grains, Persona persona)
+        => await Knots.EnsureKnownAsync(grains, persona) is { } read
+            ? new PersonaCarries(read.Knot, read.Lens, read.KnotAuthored, read.LensAuthored, read.Distilled)
+            : new PersonaCarries(null, null, false, false, false);
+}
+
 public sealed record GenerateBioRequest
 {
     public required string SystemPrompt { get; init; }
@@ -201,6 +209,16 @@ public class PersonaController(
         var persona = (await grains.GetGrain<IPersonaRootGrain>(Guid.Empty).GetAll()).FirstOrDefault(p => p.Id == id);
         if (persona is null) return NotFound();
         return Ok(await PersonaBent.OfAsync(grains, persona));
+    }
+
+    [HttpGet("{id:guid}/carries")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PersonaCarries>> GetCarries(Guid id)
+    {
+        var persona = (await grains.GetGrain<IPersonaRootGrain>(Guid.Empty).GetAll()).FirstOrDefault(p => p.Id == id);
+        if (persona is null) return NotFound();
+        return Ok(await PersonaCarries.OfAsync(grains, persona));
     }
 
     [Authorize(Policy = ClerkAuth.AdminPolicy)]

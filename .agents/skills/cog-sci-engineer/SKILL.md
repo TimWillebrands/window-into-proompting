@@ -11,7 +11,7 @@ Personas aren't scripted. Their behaviour comes from modelled cognitive processe
 
 Vocabulary, not knobs: name what you're building in these terms before touching a mechanism. Full definitions are in `CONTEXT.md`.
 
-**Relevance Realization (RR)**: the one faculty behind every "what matters now?" judgement, realized by balancing opposing pulls, never by a fixed rule. It runs as eight instances (state, sequence and interface diagrams in [cognition.md](cognition.md); keep them in step when a process changes):
+**Relevance Realization (RR)**: the one faculty behind every "what matters now?" judgement, realized by balancing opposing pulls, never by a fixed rule. It runs as nine instances (state, sequence and interface diagrams in [cognition.md](cognition.md); keep them in step when a process changes):
 
 | Instance | Timescale | Question |
 | --- | --- | --- |
@@ -23,6 +23,7 @@ Vocabulary, not knobs: name what you're building in these terms before touching 
 | Capture | days, forward | What's worth remembering at all? |
 | Taking stock | hours, backward, own deeds | What does what I've been doing add up to, and is it working? |
 | Mulling | min to hours, stimulus-free, inward | Nothing asks anything of me: where does my mind go? |
+| Letting on | s, stimulus-driven, inward | Does this touch what I carry, and do I let it show? |
 
 - **Weigh ⇄ voice**: System One weighs (probabilities, sampled, no prose); the LLM voices and may decline. Ask which one a change is first (ADR 0019).
 - **One Mind**: a chatbot is of one piece because its transcript is its self. Each Persona has one bounded running context (the Mind, ADR 0073) that every first-person call continues as its own turns: a global workspace, not another summary. Reading *about* themselves is the failure; let the call continue *as* them.
@@ -60,6 +61,7 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
 | Capture | `backend/Services/Memory/MemoryExtractor.cs`, `backend/World/LullCaptureGrain.cs` | System One gate, then LLM extraction |
 | Taking stock | `backend/World/Self/TakingStock.cs` (`Grip`, `TakingStock`), `PersonaLifeGrain` | (1 − Grip)² × ripe², Grip asked as its loss in Initiative's call, nothing waiting on the menu; free-text look back over deeds and what is on offer; its Upshot (what they see, what they stop, no plan) kept |
 | Mulling | `backend/World/Mind/Mulling.cs`, `PersonaLifeGrain.MullAsync` | on a rest pick: ripe² × (0.35 + 0.65 × "something is weighing on them", asked in Initiative's call) × ⅓ when nothing new reached them; free text that continues the Mind; offered only what is their own (no memories), not repeated for 6 h; a mull that comes to nothing, repeats or had nothing new doubles the wait |
+| Letting on | `backend/World/Self/LettingOn.cs`, `Carried.cs`, `Carrying.cs`, `Gravity.WeighAsync` | a choice in the Gravity call (none, the Knot, an Unsaid toward someone present), damped by what pressed lately, sampled; show or cover drawn from trust × a safe moment, scaled by Give; drawn → one cue and an invited Aside |
 | Who acts next | `backend/World/ClockPolicy.cs`, `WorldClockGrain.cs` | weighted by Chattiness, idle time, notifications, availability |
 
 - **System One**: `backend/Services/SystemOne/SystemOne.cs` (`ISystemOneJudge`, `SampleChoice`). Always there (ADR 0044): never branch on "no judge". A missing answer means "no view", so keep the caller's fallback.
@@ -77,6 +79,13 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
   - Baseline sensitivity survives a Tack. Dynamics: attention, distress, noise, skill match, ideas and switching effort affect battery; focus shapes Recall, Residue and Mulling; Mimesis and rivalry vary by leaning, and company changes restlessness.
   - Unknown means nothing: no Bent, no line, and every call weighs as before. Humans have none.
   - Authored as Leanings (ADR 0078, `Leanings.cs`): six numbers, highest is the Bent, runner-up from 30 the Tack. Read axes off `BentRead.Axes`, never off the Bent alone: a slight Bent pulls half as hard. Full-on goes in the Standpoint's words, never a gain.
+- **What they carry** (ADR 0080): `backend/World/Self/Knot.cs` (`KnotRules`, `KnotPrompts`, `Knots`), `Carried.cs` (`CarriedRules`, `PersonaCarriedGrain`), `LettingOn.cs`, `Carrying.cs`. Depth is gated by relevance, never always on.
+  - A Knot (sore, cover, want) and a Lens are Nature: authored, or read off the authored sheet (`LivedSheetGrain.EnsureKnotAsync`), never off the lived sheet and never into it.
+  - The Knot is state for System One (`# What X carries` in the Gravity call) and reaches the voice only as a cue when Letting on draws it: an event in the second person, with no label and none of these words. The Lens sits under the sheet (`KnotRules.WithLens`).
+  - An Unsaid forms from an Aside that held something back (`Carrying.After`, one System One call after the line: `kept`, `out`). It presses when that person is present, is offered to a mull, fades, and is dropped once said.
+  - Give scales the odds of showing and moves in `MomentAppraisal`. Never add it to the odds: trust and the moment have to hold first.
+  - No Knot and no Unsaid toward anyone present means no question and no line: every call weighs as before.
+  - A Gesture (`Gesture.cs`, in a Place only) is offered by draw; without the offer the line is words only and `SpeechCleanup` strips one written anyway.
 - **Dampers**:
   - recall: `SalienceMath.Refractory`, `backend/World/Self/StaleRecall.cs`, `RecallVariety.cs`
   - options: Life's recent-app count, `Settling`, `Shifts.Damping`, `BoardApp.ThreadFatigue`
@@ -84,6 +93,7 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
   - speech: `backend/World/Self/VoiceWear.cs`, `UtteranceRhythm.cs` (length drawn from the other's line, its odds shifted by Gravity, `Gravity.cs`, ADR 0070), `SpeechCleanup.cs`
   - room: `ConversationThermostat.cs`
   - mind: `Mulling.Same`, `Mulling.WindowAfter`, `MindState.Offered`, `Residue.Refractory`
+  - what they carry: `CarriedRules.Expected` (a Knot pressed in the last 45 min, an Unsaid in the last 20), `CarriedRules.Faded`, `CarriedRules.QuietAfterPressed`, `Gesture.JustDid`
   - offscreen life: `OwnHappenings.KindMemory`, `OwnHappenings.Others` (the cast's recent own Happenings in the narrator's material, as expected by now); their Home goes in as a fact (`Homes.About`)
 - **State**:
   - `SelfMath` in `backend/World/Self/PersonaSelfGrain.cs` (battery, valence, availability, threads)
@@ -93,6 +103,7 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
   - `Belonging` in `backend/World/Self/Belonging.cs` (warmth per Place on the Persona's side, Haunts, ADR 0065)
   - `MomentAppraisal.cs` (mood, warmth and what stays), `FollowThrough.cs`, `ChatAttention.cs`
   - `Bents` in `backend/World/Self/Bent.cs` (Bent, Tack and Standpoint per Persona, kept by `LivedSheetGrain`)
+  - `Knots` in `backend/World/Self/Knot.cs` (Knot and Lens per Persona, kept by `LivedSheetGrain`); `PersonaCarriedGrain` in `Carried.cs` (Unsaid and Give per World)
   - rendered by `backend/Services/ResponsePipeline/LivedSelf.cs`
 - **Slow learning**:
   - `backend/Services/Memory/ConsolidationService.cs`, `StanceProjection.cs`
@@ -100,7 +111,7 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
   - `backend/World/Relations/`
 - **Bench**: `tools/bench/Probes/`:
   - `RoomSpeechProbes`, `ReflexProbes`, `RecallScenarioProbes`, `StanceProbes`, `GravityProbes`
-  - `BoardProbes`, `PlacesProbes`, `WorkProbes`, `BodyProbes`, `MindProbes`, `BentProbes`
+  - `BoardProbes`, `PlacesProbes`, `WorkProbes`, `BodyProbes`, `MindProbes`, `BentProbes`, `DepthProbes`
 
 ## Building
 

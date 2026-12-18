@@ -40,6 +40,7 @@ import { useRealtimeStore } from '#lib/realtime-store';
 import type { Body } from '../../../api/model/body';
 import type { FurniView } from '../../../api/model/furniView';
 import type { Place } from '../../../api/model/place';
+import { spoken as saidIn } from '../../../lib/gestures';
 import type { RealtimeChatMessage } from '../../../lib/room-state';
 import { type Look, lookOf } from '../iso/appearance';
 import type { Pt } from '../iso/iso';
@@ -1333,7 +1334,8 @@ function useSpoken(roomId: string): RealtimeChatMessage[] {
                     (m) =>
                         m.sendAt && m.content?.trim() && !live.has(m.messageId),
                 )
-                .slice(-8);
+                .slice(-8)
+                .filter((m) => saidIn(m.content));
         },
         sameLines,
     );
@@ -1524,9 +1526,8 @@ function Labels({
                             .map((m) => {
                                 const heard = canHear(m, playerId, allEars);
                                 const volume = volumeOf(m);
-                                const text = heard
-                                    ? (m.content ?? '')
-                                    : scribble(m.content);
+                                const said = saidIn(m.content);
+                                const text = heard ? said : scribble(said);
                                 return (
                                     <div
                                         key={m.messageId}

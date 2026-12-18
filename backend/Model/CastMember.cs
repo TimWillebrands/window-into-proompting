@@ -14,6 +14,8 @@ public sealed record class CastMember
     [Id(8)] public Bent Bent { get; init; }
     [Id(9)] public Bent Tack { get; init; }
     [Id(10)] public Leanings? Leanings { get; init; }
+    [Id(11)] public Knot? Knot { get; init; }
+    [Id(12)] public string? Lens { get; init; }
 
     public static CastMember Create(PartyParticipant link, Persona? persona)
     {
@@ -37,7 +39,9 @@ public sealed record class CastMember
             Aura = persona.Aura,
             Bent = persona.Bent,
             Tack = persona.Tack,
-            Leanings = persona.Leanings
+            Leanings = persona.Leanings,
+            Knot = persona.Knot,
+            Lens = persona.Lens
         };
     }
 

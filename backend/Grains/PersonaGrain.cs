@@ -51,7 +51,9 @@ public sealed class PersonaGrain(
             Aura = Persona.CleanAura(persona.Aura),
             Bent = bent,
             Tack = bent == Bent.Unset || tack == bent ? Bent.Unset : tack,
-            Leanings = bent == Bent.Unset ? null : leanings
+            Leanings = bent == Bent.Unset ? null : leanings,
+            Knot = Knot.Clean(persona.Knot),
+            Lens = Knot.CleanLens(persona.Lens)
         });
     }
 
@@ -102,6 +104,7 @@ public sealed class PersonaGrain(
     {
         await state.ClearStateAsync();
         Bents.Forget(this.GetPrimaryKey());
+        Knots.Forget(this.GetPrimaryKey());
     }
 
     public async Task NotifyMessageAsync(Guid chatGroupId, ChatMessage triggeringMessage, CancellationToken ct = default)
@@ -128,6 +131,9 @@ public sealed class PersonaGrain(
         if (current.Name != state.State.Name || current.SystemPrompt != state.State.SystemPrompt || current.Bio != state.State.Bio
             || current.Bent != state.State.Bent || current.Tack != state.State.Tack || current.Leanings != state.State.Leanings)
             Bents.Forget(this.GetPrimaryKey());
+        if (current.Name != state.State.Name || current.SystemPrompt != state.State.SystemPrompt || current.Bio != state.State.Bio
+            || current.Knot != state.State.Knot || current.Lens != state.State.Lens)
+            Knots.Forget(this.GetPrimaryKey());
     }
 }
 

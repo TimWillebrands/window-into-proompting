@@ -24,7 +24,8 @@ public sealed class ResponsePipeline(
     World.Work.Responsibilities? responsibilities = null,
     World.Reflex.ReflexGate? reflex = null,
     SpeakingBackoff? backoff = null,
-    World.Mind.Minds? minds = null)
+    World.Mind.Minds? minds = null,
+    World.Self.Carrying? carrying = null)
 {
     private static readonly JsonSerializerOptions WebOptions = new(JsonSerializerDefaults.Web);
     private const int MaxDirectAiRounds = 6;
@@ -545,20 +546,33 @@ public sealed class ResponsePipeline(
         var minding = MindOfAsync(chatGroupGrain, self.Id, chatGroupId);
         var bent = Bents.Of(self.Id);
         var livedSheet = LivedSheets.Lived(self.Id, self.SystemPrompt);
+        var carriedPartyId = carrying is null ? Guid.Empty : await chatGroupGrain.GetPartyIdAsync();
+        var knot = Knots.Of(self.Id);
+        var held = carrying is null ? CarriedSnapshot.None : await carrying.ReadAsync(carriedPartyId, self.Id);
+        var pressable = carrying is null
+            ? Array.Empty<LettingOn.Item>()
+            : (IReadOnlyList<LettingOn.Item>)LettingOn.Items(knot?.Knot, held, fullParticipants, self.Id);
+        var company = pressable.Count == 0 ? null : await CompanyAsync(carriedPartyId, self.Id, fullParticipants);
         var weighing = Gravity.WeighAsync(judge.For(self.Id), self.Name,
             Gravity.State(self.Name, Gravity.Bio(self, livedSheet), self.Id, fullParticipants, history, answering, turnInstruction, inPerson,
-                bent?.Standpoint),
-            recalled.Select(r => r.Snippet).ToList(), logger, ct, axes: Bents.Axes(self.Id));
+                bent?.Standpoint, LettingOn.State(self.Name, knot?.Knot, pressable, DateTimeOffset.UtcNow, company)),
+            recalled.Select(r => r.Snippet).ToList(), logger, ct, axes: Bents.Axes(self.Id),
+            carrying: new Gravity.Carrying(knot?.Knot, pressable, held.Give));
         var skill = await KnowHowAsync(chatGroupGrain, self.Id, history);
         var presence = await PresenceAsync(chatGroupGrain, self, fullParticipants, World.Skills.SkillRules.Render(skill));
         if (livedSheet is { } lived)
             self = self with { Bio = null, SystemPrompt = lived };
         var avoidWords = await StaleWordsAsync(chatGroupGrain, self.Id);
-        var held = ChatAttention.Window(history, await ReadFromAsync(chatGroupGrain, chatGroupId, self.Id)).Held;
+        var window = ChatAttention.Window(history, await ReadFromAsync(chatGroupGrain, chatGroupId, self.Id)).Held;
         var weighed = await weighing;
         var gravity = weighed.Gravity;
+        var stirred = weighed.Stirred;
+        if (stirred is not null)
+            logger.LogInformation("Persona {PersonaName} is pressed on {What} and {Outcome} (odds {Odds:F2}, give {Give:F2})",
+                personaName, stirred.IsKnot ? "the sore place" : $"something unsaid to {stirred.What.Toward}", stirred.Show ? "lets it show" : "covers it",
+                stirred.Odds, held.Give);
         var mind = await minding;
-        var (turns, intentIsTheirs) = Woven(mind, chatGroupId, held, turnInstruction);
+        var (turns, intentIsTheirs) = Woven(mind, chatGroupId, window, turnInstruction);
 
         var (memory, autoDeployed) = recalled.Count == 0 ? (null, false) : RecallDeployment.ResolvePick(weighed, recalled);
         if (memory is not null)
@@ -618,7 +632,7 @@ public sealed class ResponsePipeline(
 
                 result = await session.GenerateResponseOnlyAsync(
                     self,
-                    held,
+                    window,
                     onEvent: TrackingOnEvent,
                     ct,
                     turnInstruction,
@@ -634,7 +648,9 @@ public sealed class ResponsePipeline(
                     pass: mayPass ? Passing.Cue : null,
                     mind: turns,
                     intentIsTheirs: intentIsTheirs,
-                    mayThink: mayThink);
+                    mayThink: mayThink,
+                    stirred: stirred is null ? null : LettingOn.Cue(stirred, knot?.Knot),
+                    lens: knot?.Lens);
                 logger.LogInformation("Persona {PersonaName} speaks with gravity {Gravity} and drew a {Length} line for message {MessageId}{Passed}",
                     personaName, gravity is { } g ? g.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "unweighed", result.Length, messageId,
                     result.Passed ? " (passed)" : string.Empty);
@@ -683,14 +699,32 @@ public sealed class ResponsePipeline(
             var effort = bent is { Tack: not Bent.Unset } && skill?.Id == World.Skills.TackSkills.Id(bent.Tack)
                 ? BentRules.CrossGrainEffort(bent.Bent, bent.Tack) : 0;
             _ = NoteSpokeAsync(chatGroupGrain, self, fullParticipants, history, bent, skill is not null, weighed.Ideas, effort);
-            if (mind is not null)
+            var at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var said = result;
+            var towardId = Carrying.Toward(self.Id, answering, fullParticipants);
+            var towardName = fullParticipants.Where(p => p.Id == towardId).Select(p => p.Name).FirstOrDefault();
+            remember = () =>
             {
-                var at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                var said = result;
-                remember = () => _ = NoteMindAsync(mind, self.Id, chatGroupId, roomKind, fullParticipants, answering, memory?.Snippet, said, at);
-            }
+                if (mind is not null)
+                    _ = NoteMindAsync(mind, self.Id, chatGroupId, roomKind, fullParticipants, answering, memory?.Snippet, said, at, stirred, knot?.Knot);
+                carrying?.After(carriedPartyId, self.Id, self.Name, towardId, towardName, stirred, said.Message!, said.Aside);
+            };
         }
         return new Spoken(result!, memory, autoDeployed, remember);
+    }
+
+    private async Task<string?> CompanyAsync(Guid partyId, Guid selfId, IReadOnlyList<ParticipantView> present)
+    {
+        try
+        {
+            return await grainFactory.GetGrain<IPersonaTiesGrain>(WorldKeys.Life(partyId, selfId))
+                .RenderAsync(present.Select(p => p.Id).ToList()).WaitAsync(ThermostatBound);
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Ties unread for {PersonaId}; weighing without who the people are", selfId);
+            return null;
+        }
     }
 
     private sealed record SpeechMind(Guid PartyId, MindSnapshot Snapshot);
@@ -729,14 +763,17 @@ public sealed class ResponsePipeline(
 
     private async Task NoteMindAsync(
         SpeechMind mind, Guid personaId, Guid chatGroupId, string roomKind, IReadOnlyList<ParticipantView> present,
-        ChatMessage? answering, string? recalled, SpeakingResult result, long ts)
+        ChatMessage? answering, string? recalled, SpeakingResult result, long ts, LettingOn.Stirred? stirred = null, Knot? knot = null)
     {
         try
         {
             var roomName = roomKind == ChatGroupKinds.Place ? await RoomNameAsync(mind.PartyId, chatGroupId) : null;
             var where = MindSpeech.Where(roomKind, personaId, present, roomName);
-            await minds!.NoteAsync(mind.PartyId, personaId, MindSpeech.Left(
-                chatGroupId, where, result.Message!, MindSpeech.Heard(answering, present), result.Aside, recalled, ts));
+            var entries = MindSpeech.Left(
+                chatGroupId, where, result.Message!, MindSpeech.Heard(answering, present), result.Aside, recalled, ts);
+            if (stirred is not null && LettingOn.Remembered(stirred, result.Aside))
+                entries = entries.Append(LettingOn.Note(chatGroupId, where, stirred, knot, null, ts + 1)).ToArray();
+            await minds!.NoteAsync(mind.PartyId, personaId, entries);
         }
         catch (Exception ex)
         {

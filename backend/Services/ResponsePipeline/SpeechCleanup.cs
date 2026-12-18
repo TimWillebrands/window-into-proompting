@@ -96,7 +96,76 @@ public static partial class SpeechCleanup
         return char.IsUpper(text.TrimStart()[0]) ? char.ToUpperInvariant(rest[0]) + rest[1..] : rest;
     }
 
-    public static string Clean(string? text, string? selfName)
+    [GeneratedRegex(@"(?<![\w_])_(?!_)([^_\n]{3,300}?)_(?![\w_])")]
+    private static partial Regex Underscored();
+
+    [GeneratedRegex(@"[""“”]")]
+    private static partial Regex QuoteMark();
+
+    public const int GestureMax = 200;
+    public const int GesturesPerLine = 2;
+
+    [GeneratedRegex(@"^(?:she|he|they|her|his|their)\s", RegexOptions.IgnoreCase)]
+    private static partial Regex ThirdPerson();
+
+    [GeneratedRegex(@"^(?:I|I'[a-z]+|I’[a-z]+|my|we|you|your|no|not|never|so|very|really)\s", RegexOptions.IgnoreCase)]
+    private static partial Regex FirstPerson();
+
+    public static bool IsGesture(string inner, string? selfName = null)
+    {
+        var t = inner.Trim();
+        var words = t.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length < 2) return false;
+        if (ThirdPerson().IsMatch(t)) return true;
+        if (char.IsLower(t[0]) && words.Length >= 4) return true;
+        return (char.IsLower(t[0]) || words.Length >= 3) && !FirstPerson().IsMatch(t);
+    }
+
+    public static bool HasGesture(string? text)
+        => !string.IsNullOrWhiteSpace(text) && Action().Matches(text).Any(m => IsGesture(m.Groups[1].Value));
+
+    public static string Gestures(string text, string? selfName = null)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return text;
+        var s = Underscored().Replace(text, m => $"*{m.Groups[1].Value.Trim()}*");
+        var gestures = new List<string>();
+        var marked = Action().Replace(s, m =>
+        {
+            var inner = m.Groups[1].Value.Trim().Trim('[', ']').Trim();
+            if (!IsGesture(inner, selfName)) return m.Value;
+            if (gestures.Count >= GesturesPerLine) return " ";
+            gestures.Add(inner.Length <= GestureMax ? inner : inner[..GestureMax].TrimEnd() + "…");
+            return $"\u0001{gestures.Count - 1}\u0001";
+        });
+        if (gestures.Count == 0) return s.Trim();
+        var spoken = QuoteMark().Replace(marked, string.Empty);
+        spoken = Regex.Replace(spoken, @"\u0001(\d)\u0001", m => $"*{gestures[m.Groups[1].Value[0] - '0']}*");
+        spoken = Regex.Replace(spoken, @"[ \t]{2,}", " ");
+        spoken = Regex.Replace(spoken, @"[ \t]*\n\s*", "\n");
+        return spoken.Trim();
+    }
+
+    private static string OutsideGestures(string text, Func<string, string> change)
+    {
+        var starred = Underscored().Replace(text, m => $"*{m.Groups[1].Value}*");
+        var sb = new System.Text.StringBuilder();
+        var last = 0;
+        foreach (Match m in Action().Matches(starred))
+        {
+            sb.Append(change(starred[last..m.Index])).Append(m.Value);
+            last = m.Index + m.Length;
+        }
+        return sb.Append(change(starred[last..])).ToString();
+    }
+
+    public static string Spoken(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return text ?? string.Empty;
+        var spoken = Action().Replace(text, m => IsGesture(m.Groups[1].Value) ? " " : m.Value);
+        return Regex.Replace(spoken, @"\s{2,}", " ").Trim();
+    }
+
+    public static string Clean(string? text, string? selfName, bool gestures = false)
     {
         if (string.IsNullOrEmpty(text)) return text ?? string.Empty;
         if (IsFailureMarker(text)) return string.Empty;
@@ -106,16 +175,16 @@ public static partial class SpeechCleanup
         s = Regex.Replace(s, @"(^|\s)#[A-Za-z][\w-]*:\s*", "$1").Trim();
         if (!string.IsNullOrWhiteSpace(selfName))
         {
-            var prefix = new Regex($@"^\**{Regex.Escape(selfName)}\**\s*:\s*\**\s*", RegexOptions.IgnoreCase);
+            var prefix = new Regex($@"^\**{Regex.Escape(selfName)}\**\s*:\s*{(gestures ? @"(?:\*\*)?" : @"\**")}\s*", RegexOptions.IgnoreCase);
             s = prefix.Replace(s, string.Empty);
             var first = selfName.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
             var self = Regex.Match(s, $@"^(?:{Regex.Escape(selfName)}|{Regex.Escape(first)})\s*,\s*(?=\S)", RegexOptions.IgnoreCase);
             if (self.Success && s.Length - self.Length >= 3)
                 s = char.ToUpperInvariant(s[self.Length]) + s[(self.Length + 1)..];
             var possessive = $@"(?<!\b(?:the|this|that|a|an|last|next|every|my|your|our)\s)\b(?:{Regex.Escape(selfName)}|{Regex.Escape(first)})['’]s\b(?!\s+(?:here|there|not|going|gonna|been|got|fine|right|ok|okay|back|done|just|still)\b)";
-            s = Regex.Replace(s, $@"(^|[.!?]\s+){possessive}", "$1My");
-            s = Regex.Replace(s, possessive, "my");
+            string Mine(string part) => Regex.Replace(Regex.Replace(part, $@"(^|[.!?]\s+){possessive}", "$1My"), possessive, "my");
+            s = gestures ? OutsideGestures(s, Mine) : Mine(s);
         }
-        return StripStageDirections(s.Trim());
+        return gestures ? Gestures(s.Trim(), selfName) : StripStageDirections(s.Trim());
     }
 }

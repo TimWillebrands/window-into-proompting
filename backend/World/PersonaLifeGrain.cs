@@ -102,6 +102,7 @@ public sealed class PersonaLifeGrain(
         var distress = reserves is { } lived ? Bio.Distress(lived) : null;
         var mine = await SelfStateAsync(partyId, personaId);
         var mind = await MindAsync(partyId, personaId, reserves, lingering.Zip(happenings), mine, own, now);
+        var unsaid = await UnsaidAsync(partyId, personaId, cast, now);
         var deeds = TakingStock.Since(own, mine?.StockAt ?? 0, now);
         var ripe = TakingStock.Ripeness(mine, deeds, now);
         var ctx = new LifeContext(
@@ -162,7 +163,8 @@ public sealed class PersonaLifeGrain(
         }
         sb.AppendLine();
         sb.AppendLine("# On your mind");
-        sb.AppendLine(memories.Count == 0 ? "(nothing in particular)" : string.Join("\n", memories.Take(3).Select(m => $"- {m.Snippet}")));
+        sb.AppendLine(memories.Count == 0 && unsaid is null ? "(nothing in particular)" : string.Join("\n", memories.Take(3).Select(m => $"- {m.Snippet}")));
+        if (unsaid is not null) sb.AppendLine($"- {unsaid}");
         var tailAt = sb.Length;
         if (mind is not null && MindView.Tail(mind, ctx.Now) is { } tail) sb.AppendLine($"\n{tail}");
         var tailLength = sb.Length - tailAt;
@@ -237,7 +239,7 @@ public sealed class PersonaLifeGrain(
         if (choice < 1 || choice > options.Count)
         {
             if (mayMull && mind is not null && await MullAsync(partyId, self, mind, answers, mine,
-                    here is null ? null : Places.PlacesGrain.AtName(here, personaId), now, ct) is { } mulled)
+                    here is null ? null : Places.PlacesGrain.AtName(here, personaId), now, ct, unsaid) is { } mulled)
                 return (mulled, false);
             return (Activity(personaId, self.Name, "life", "rest", "is taking it easy"), false);
         }
@@ -367,8 +369,25 @@ public sealed class PersonaLifeGrain(
         }
     }
 
+    private async Task<string?> UnsaidAsync(Guid partyId, Guid personaId, IReadOnlyList<CastMember> cast, DateTimeOffset now)
+    {
+        try
+        {
+            var carried = await GrainFactory.GetGrain<IPersonaCarriedGrain>(WorldKeys.Life(partyId, personaId)).GetAsync();
+            var known = carried.Unsaid.Where(u => cast.Any(c => c.Id == u.TowardId));
+            return CarriedRules.OnTheirMind(known, now) is { } unsaid
+                ? LettingOn.OnTheirMind(unsaid, cast.First(c => c.Id == unsaid.TowardId).Name, now)
+                : null;
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "What {PersonaId} carries is unread for this tick", personaId);
+            return null;
+        }
+    }
+
     private async Task<WorldActivity?> MullAsync(Guid partyId, CastMember self, MindSnapshot mind, SystemOneAnswers answers,
-        SelfState? mine, string? where, DateTimeOffset now, CancellationToken ct)
+        SelfState? mine, string? where, DateTimeOffset now, CancellationToken ct, string? unsaid = null)
     {
         if (minds is null) return null;
         var bent = Bents.Axes(self);
@@ -383,7 +402,7 @@ public sealed class PersonaLifeGrain(
         if (!drawn) return null;
         try
         {
-            var offers = Mulling.Offers(mine, mind, now);
+            var offers = Mulling.Offers(mine, mind, now, unsaid);
             var offered = offers.Select(o => o.Key).ToList();
             string? text = null;
             try
