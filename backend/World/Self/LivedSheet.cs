@@ -67,9 +67,9 @@ public sealed class LivedSheetGrain(
         try
         {
             var json = await llm.For(this.GetPrimaryKey()).CompleteJsonAsync(JobComplexity.General, KnotPrompts.Distill,
-                $"Name: {name}\n\nWho they are:\n{source}", cts.Token, 0.4, ["sore", "cover", "want", "lens"]);
+                $"Name: {name}\n\nWho they are:\n{source}", cts.Token, 0.4, KnotPrompts.Fields);
             if (json is null) return null;
-            var read = KnotPrompts.Read(json, knot, lens);
+            var read = KnotPrompts.Read(json, knot, lens, source);
             state.State.KnotHash = hash;
             state.State.Knot = read.Knot;
             state.State.Lens = read.Lens;

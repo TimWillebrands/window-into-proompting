@@ -138,6 +138,58 @@ public class KnotTest
         Assert.Equal("You read people the way you read a balance sheet, by what doesn't add up.", read.Lens);
     }
 
+    private const string Sheet = """
+        Pieter Voss, 37, audits code at a small Amsterdam crypto desk.
+
+        You grew up in West-Friesland, son of Arend Voss. He gave his evenings to his team at Meridiaan, and most of all to a young protégé, Justin. When you were thirty-three your father lost his position and took his own life soon after, with no note. On Sundays you still go through his old laptop.
+        """;
+
+    [Theory]
+    [InlineData("When you were thirty-three your father lost his position and took his own life soon after, with no note.", true)]
+    [InlineData("when you were thirty-three, your father lost his position — and took his own life soon after", true)]
+    [InlineData("Your father lost his position and took his own life soon after, leaving you nothing.", true)]
+    [InlineData("Your younger brother stopped speaking to you after the wedding you missed.", false)]
+    [InlineData("with no note", false)]
+    [InlineData("none", false)]
+    [InlineData(null, false)]
+    public void Quoted_IsASentenceTheSheetHas(string? quote, bool expected)
+        => Assert.Equal(expected, KnotRules.Quoted(quote, Sheet));
+
+    [Fact]
+    public void Unnamed_AreTheNamesTheSheetDoesNotHave()
+    {
+        Assert.Empty(KnotRules.Unnamed("Your father gave his evenings to Justin, and Arend's laptop is still yours. Sunday is when you open it.", Sheet));
+        Assert.Equal(new[] { "Tom" }, KnotRules.Unnamed("Your younger brother Tom needed you the winter your father was dying.", Sheet));
+        Assert.Equal(new[] { "Limburg", "Leuven" }, KnotRules.Unnamed("You left Limburg for Leuven and never said why.", Sheet));
+        Assert.Empty(KnotRules.Unnamed("Nobody asked. Then you stopped.", Sheet));
+    }
+
+    [Fact]
+    public void Read_AKnotTheSheetDoesNotBearIsDropped_AndTheLensKept()
+    {
+        static System.Text.Json.Nodes.JsonObject Json(string from, string sore) => new()
+        {
+            ["from"] = from, ["sore"] = sore, ["cover"] = "You check a number and end the conversation.", ["want"] = "You'd want someone to ask about him.",
+            ["lens"] = "You read people the way you audit a contract.",
+        };
+        const string real = "When you were thirty-three your father lost his position and took his own life soon after, with no note.";
+        const string sore = "Your father took his own life with no note, and there is nobody left to ask whether he took you seriously.";
+
+        var grounded = KnotPrompts.Read(Json(real, sore), null, null, Sheet);
+        Assert.Equal(sore, grounded.Knot!.Sore);
+
+        var invented = KnotPrompts.Read(Json("Your younger brother stopped speaking to you after the wedding.", "Your younger brother stopped speaking to you after the wedding you missed."), null, null, Sheet);
+        Assert.Null(invented.Knot);
+        Assert.Equal("You read people the way you audit a contract.", invented.Lens);
+        Assert.True(invented.Distilled);
+
+        var named = KnotPrompts.Read(Json(real, "Your father took his own life the winter your brother Tom needed you, and you chose the audit."), null, null, Sheet);
+        Assert.Null(named.Knot);
+
+        var unchecked_ = KnotPrompts.Read(Json("nothing", sore), null, null);
+        Assert.Equal(sore, unchecked_.Knot!.Sore);
+    }
+
     [Fact]
     public void WithLens_GoesUnderTheSheetOnce()
     {

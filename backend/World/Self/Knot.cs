@@ -49,45 +49,89 @@ public static class KnotRules
         if (!ToThem.IsMatch(line) || AboutTheSheet.IsMatch(line)) return null;
         return BentRules.HasLabel(line) ? null : line;
     }
+
+    public const int QuoteMin = 24;
+
+    private static readonly System.Text.RegularExpressions.Regex NotLetters = new(@"[^\p{L}\p{Nd}]+", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static readonly System.Text.RegularExpressions.Regex Named = new(@"(?<![.!?:]\s)(?<!^)\b\p{Lu}\p{Ll}{2,}\b", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static string Flat(string text) => NotLetters.Replace(text.ToLowerInvariant(), " ").Trim();
+
+    public const int QuoteRun = 6;
+
+    public static bool Quoted(string? quote, string source)
+    {
+        var flat = Flat(quote ?? string.Empty);
+        if (flat.Length < QuoteMin) return false;
+        var known = $" {Flat(source)} ";
+        if (known.Contains($" {flat} ", StringComparison.Ordinal)) return true;
+        var words = flat.Split(' ');
+        for (var i = 0; i + QuoteRun <= words.Length; i++)
+            if (known.Contains($" {string.Join(' ', words, i, QuoteRun)} ", StringComparison.Ordinal)) return true;
+        return false;
+    }
+
+    public static List<string> Unnamed(string line, string source)
+    {
+        var known = Flat(source).Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+        bool Known(string word) => known.Contains(word) || known.Contains(word + "s") || (word.EndsWith('s') && known.Contains(word[..^1]));
+        return Named.Matches(line).Select(m => m.Value).Distinct().Where(name => !Known(Flat(name))).ToList();
+    }
+
+    public static bool Grounded(Knot knot, string? quote, string source)
+        => Quoted(quote, source) && new[] { knot.Sore, knot.Cover, knot.Want }.All(line => Unnamed(line, source).Count == 0);
 }
 
 public static class KnotPrompts
 {
-    public const int Version = 1;
+    public const int Version = 2;
+    public static readonly string[] Fields = { "from", "sore", "cover", "want", "lens" };
 
     public const string Distill = """
         You read who someone is and say what they carry. Other parts of their world read it to tell when a moment
         presses on a sore place in this person, and whether they let it show or cover it. Write it to them, in the
-        second person ("You…"), in plain words, out of their own facts: the people and events the description names.
-        Every line speaks to them as "you", also where the description calls them he, she, they or by their name.
+        second person ("You…"), in plain words. Every line speaks to them as "you", also where the description
+        calls them he, she, they or by their name.
 
-        sore: the one thing in their life that isn't settled and still hurts when it's touched: something that
-        happened to them or that they did, and what it left them believing about themselves. One or two sentences,
-        at most 45 words, concrete. Never an errand, a deadline or a job problem. If the description shows no such
-        thing, write "none".
+        You add nothing. Every person, place, event and year in your lines is one the description states. No new
+        relative, no death, quarrel, illness, move or missed occasion the description doesn't give, and no reason
+        for anything that it doesn't give either. Many descriptions show nothing unsettled; then sore is "none",
+        and that is a good answer.
+
+        from: the one sentence of the description the sore rests on, copied word for word. "none" when sore is
+        "none".
+        sore: the one thing in their life that isn't settled and still hurts when it's touched: something the
+        description says happened to them or that they did, or a way they live that the description itself says
+        costs them, and what it left them believing about themselves. One or two sentences, at most 45 words.
+        Never an errand, a deadline or a job problem. If the description shows no such thing, write "none".
         cover: what they do instead of feeling it, the thing other people actually see: the joke, the lecture, the
-        busy helpfulness, going cold, taking charge, the performance. One sentence of behaviour.
+        busy helpfulness, going cold, taking charge, the performance. One sentence of behaviour the description
+        shows.
         want: what they would want if they stopped covering, and don't let themselves ask for. One sentence.
         lens: how they see things: the frame their trade and history gave them for reading people and situations,
         what they notice first and what they liken things to. One sentence. A way of noticing, never a way of
         decorating speech, and no example phrases.
 
         No labels, no diagnoses, no clinical or internet words for a type of person, no archetype names, no advice,
-        and nothing they would say out loud. Invent no events: only what the description gives. Each line is only
-        the thing itself: never a word about the description, about what it leaves out, or about how you got there.
-        Output ONLY JSON: {"sore": "...", "cover": "...", "want": "...", "lens": "..."}
+        and nothing they would say out loud. Each line is only the thing itself: never a word about the
+        description, about what it leaves out, or about how you got there.
+        Output ONLY JSON: {"from": "...", "sore": "...", "cover": "...", "want": "...", "lens": "..."}
         """;
 
-    public static KnotRead Read(JsonObject? json, Knot? authored, string? authoredLens)
+    public static KnotRead Read(JsonObject? json, Knot? authored, string? authoredLens, string? source = null)
     {
         var knot = authored;
         if (knot is null && KnotRules.Line(json?["sore"]?.ToString(), Knot.MaxLine) is { } sore)
+        {
             knot = new Knot
             {
                 Sore = sore,
                 Cover = KnotRules.Line(json?["cover"]?.ToString(), Knot.MaxLine) ?? string.Empty,
                 Want = KnotRules.Line(json?["want"]?.ToString(), Knot.MaxLine) ?? string.Empty,
             };
+            if (source is not null && !KnotRules.Grounded(knot, json?["from"]?.ToString(), source)) knot = null;
+        }
         var lens = authoredLens ?? KnotRules.Line(json?["lens"]?.ToString(), Knot.MaxLens);
         return new KnotRead(knot, lens, authored is not null, authoredLens is not null, Distilled: true);
     }

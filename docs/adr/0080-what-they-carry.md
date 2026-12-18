@@ -2,7 +2,8 @@
 
 > Status: built on 2026-12-18 on a direct request for a bold rework; **the design was not reviewed before it was
 > built**, see "Open questions for the reviewer". Unit- and grain-tested; the weighing and the voice were probed on
-> the Bench against the models production runs. **No World has run with it yet.** See "What is not verified".
+> the Bench against the models production runs. Deployed the same day; the first readings in the live World
+> invented backstory, which is fixed in the reader (see "What production showed"). See "What is not verified".
 > Amends ADR 0021 and ADR 0038 (the lived sheet keeps no inner psychology), ADR 0070 and 0071 (what the Gravity call
 > asks), ADR 0073 (when an Aside is invited). Vocabulary in `CONTEXT.md`.
 
@@ -54,6 +55,13 @@ An author writes them, or the World reads them off the **authored** sheet (Bio a
 General-tier JSON call (`KnotPrompts.Distill`), kept by `LivedSheetGrain` next to the Bent. Not off the lived sheet:
 that one has had exactly this taken out. A sheet that shows no unsettled thing gets no Knot ("none" is an answer),
 and that Persona weighs and speaks as before. The reading still gives a Lens.
+
+The reading adds nothing. The prompt says so, with the things it was seen to add (a relative, a death, a quarrel, a
+missed occasion, a reason), and asks first for `from`: the one sentence of the sheet the sore rests on, word for
+word. A Knot is kept only when that sentence is in the sheet (`KnotRules.Quoted`: the whole of it, or six words of
+it in a row) and no line names someone the sheet doesn't (`KnotRules.Unnamed`). Otherwise there is no Knot, and the
+Lens stays. Those two checks are a net, not the fix: a made-up sore with a real sentence quoted under it and no new
+name passes them. What stops the inventing is the wording.
 
 The lived sheet is unchanged. The Knot never goes into it and never into a prompt as a description of the
 character. It reaches the judge as state, and reaches the voice only in the moment it is drawn, as something
@@ -205,6 +213,7 @@ each marked for what should press:
 | `Depth_Unsaid` | Does `kept` tell a lasting held-back thing from a passing remark, and `out` a said thing from a hinted one? |
 | `Depth_Voice` | The voice with and without the cue: does it cover, show, write an Aside, name its own Knot, break form? |
 | `Depth_Knot` | Is a Knot read off deep sheets and not off plain ones, and what does the generator now write? |
+| `Depth_Grounded` | Is a read Knot in its sheet? Several reads a sheet, on sheets from a file, printed with the sentence each rests on, to be read against the sheet. |
 
 `BENCH_JUDGE_MODEL` picks the judge and `BENCH_ANTHROPIC_MODEL` the voice, so a run can use what production runs.
 
@@ -239,7 +248,8 @@ voice. Jev, the fallback judge, in brackets.
 - **Habits**: the same small gesture (a glass set down, a glass turned a quarter) keeps coming back for the same
   Persona across arms. Form slips: one line wrapped in quotes, and in an earlier run one narration in quotes where
   a gesture was meant.
-- **Knot** (three runs): four deep sheets gave fitting Knots every time; three plain sheets gave none and still a
+- **Knot** (three runs, judged by whether a Knot read as fitting and not against its sheet, which turned out to be
+  the wrong check: see "What production showed"): four deep sheets gave fitting Knots every time; three plain sheets gave none and still a
   Lens. A sheet written about its person in the third person, in an archetype-and-wound format, came back in the
   third person once ("She goes on the attack…"), and one generated sheet came back with a line about the
   description ("…is not mentioned, so the wound here is…"). The prompt now says both, and the reading drops a line
@@ -247,10 +257,45 @@ voice. Jev, the fallback judge, in brackets.
   three seeds a run: 6 of 9 sheets had a readable Knot before the change, 9 of 9 after. Both arms run long, about
   620 to 660 words against a limit of 550.
 
+## What production showed
+
+Deployed on 2026-12-18. At warm-up the reader wrote Knots for nine of the live cast, and several were made up: a
+philosopher whose sheet says "second son of a big family" got a younger brother by name and a dead father; a
+student whose sheet says "eldest of three" got a sibling who stopped speaking to her over a missed occasion; and one
+whose sheet says his mentor sided with the board was told he had sided with the board himself. A Knot is state for
+System One and a cue for the voice, so each of these would have become that Persona's past.
+
+The Bench had not caught it. `Depth_Knot` was judged by whether a Knot read as fitting, never against its sheet, and
+its plain sheets were too plain to tempt the reader: the live ones hint at a family and stop.
+
+What was done:
+
+- All thirteen live Personas got a Knot and a Lens by hand, from their sheets only. An authored one wins, so no
+  reading is left in that World.
+- The reader was reworded and given the two checks above (`KnotPrompts.Version` 2, so every reading is made again).
+- `Depth_Grounded` on five live sheets, five reads each, on production's General model, every line read against
+  its sheet. The wording as it was: 14 of 25 reads state something the sheet doesn't or turn one of its facts
+  round (4 of 5, 5 of 5, 4 of 5, 1 of 5 and 0 of 5 by sheet). The wording as it is, two runs: 1 of 45. That one
+  turns the mentor who sided with the board into one "left to face the board alone"; nobody and nothing new was
+  added in any of them. The student's sheet gives "none" and a Lens nine times out of nine, the other four a Knot
+  every time.
+- Same probe, the wording as it is: the five deep bench sheets gave a Knot in 15 of 15 reads and the three plain
+  ones none in 9 of 9. Six generated sheets, four reads each, twice: 48 Knots, each resting on a sentence of its
+  sheet. One of the first 24 was dropped by the quote check for leaving two words out of the sentence it copied,
+  which is why a run of six words now counts; the 44 reads after that change lost none.
+- The checks on their own catch little: of the 14 bad reads under the old wording, one named someone new, and the
+  one bad read under the new wording passed both.
+
 ## What is not verified
 
-- No World has run with this. Grain persistence under load, how often an Unsaid really forms, how Give drifts over
-  days, and whether the 45 and 20 minute windows are right are all untested outside unit and grain tests.
+- The World has only just started running with this. How often an Unsaid really forms, how Give drifts over days,
+  and whether the 45 and 20 minute windows are right are all untested outside unit and grain tests. Letting on
+  being drawn in the live World was not yet looked for in its logs.
+- The reader's grounding was read on nineteen sheets by one reader, on Haiku. It still turned a fact round once in
+  45 reads of the live sheets, and the checks do not catch that, nor an invention that names nobody new. A sheet
+  of another kind, or another General model, can tempt it more. A second call that checks each line against the
+  sheet was not built.
+- The Standpoint is read by a call of the same kind (ADR 0075) and was not checked against its sheets here.
 - A gesture that becomes a habit. The offer is damped by their own last two lines; whether the same gesture keeps
   coming back over a long evening was not run.
 - A line told to show can explain itself ("I keep making the company into the apology"): seen once in 15.
@@ -268,8 +313,9 @@ voice. Jev, the fallback judge, in brackets.
    it does, and today it is stored as the message's reasoning and shown as before.
 2. Is one Knot enough? The roleplay's people have one main thing each, so one was built.
 3. Should Give be authorable per Persona as Nature (a guarded person), instead of only set per World?
-4. The existing cast has rich authored sheets, so the World will read Knots off them at the next warm-up. Authoring
-   them by hand is better: the reading is one sentence each, and an author knows which thing matters.
+4. The existing cast has rich authored sheets, so the World read Knots off them at the first warm-up, and badly
+   (see "What production showed"). They are authored by hand now. Should a read Knot be shown to an author to
+   accept before it counts, the way a Tack is suggested and not written?
 
 ## Files
 
@@ -289,3 +335,5 @@ voice. Jev, the fallback judge, in brackets.
 ## Log
 
 - 2026-12-18: built; probed on production's judge and voice.
+- 2026-12-18: deployed. The reader invented backstory on live sheets: the live cast authored by hand, the reader
+  reworded and checked against the sheet, `Depth_Grounded` added.

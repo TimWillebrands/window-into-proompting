@@ -100,6 +100,31 @@ public class KnotDistillTest : IClassFixture<KnotDistillTest.Fixture>
     }
 
     [Fact]
+    public async Task ARead_WhoseSentenceIsNotInTheSheet_HasNoKnot_AndStillALens()
+    {
+        var persona = await AddAsync("Made Up Ilse", "Ilse teaches swimming to adults at the Zuiderbad.");
+
+        var read = await Knots.EnsureKnownAsync(_fx.GrainFactory, persona);
+
+        Assert.True(read!.Distilled);
+        Assert.Null(read.Knot);
+        Assert.Equal(Lens, read.Lens);
+        Assert.Equal(1, CallsFor("Made Up Ilse"));
+    }
+
+    [Fact]
+    public async Task ARead_ThatNamesSomeoneTheSheetDoesNot_HasNoKnot()
+    {
+        var persona = await AddAsync("Kees de Wit", "Kees fixes bikes on the Overtoom and closes early on Fridays.");
+
+        var read = await Knots.EnsureKnownAsync(_fx.GrainFactory, persona);
+
+        Assert.True(read!.Distilled);
+        Assert.Null(read.Knot);
+        Assert.Equal(Lens, read.Lens);
+    }
+
+    [Fact]
     public async Task AChangedSheet_IsReadAgain()
     {
         var persona = await AddAsync("Ruben Bakker", "Ruben does sound for small venues.");
@@ -137,9 +162,11 @@ public class KnotDistillTest : IClassFixture<KnotDistillTest.Fixture>
         {
             if (!system.Contains("say what they carry")) return Task.FromResult<JsonObject?>(null);
             Calls.Enqueue(new Call(system, user));
+            var bio = user.Split("Who they are:\n")[^1].Split('\n')[0];
             var json = new JsonObject
             {
-                ["sore"] = user.Contains("Plain Piet") ? "none" : Sore,
+                ["from"] = user.Contains("Plain Piet") ? "none" : user.Contains("Made Up Ilse") ? "Your younger brother stopped speaking to you after the wedding." : bio,
+                ["sore"] = user.Contains("Plain Piet") ? "none" : user.Contains("Made Up Ilse") ? "Your younger brother stopped speaking to you after the wedding you missed." : Sore,
                 ["cover"] = Cover,
                 ["want"] = Want,
                 ["lens"] = Lens,

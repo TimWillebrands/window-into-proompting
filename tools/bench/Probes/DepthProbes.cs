@@ -566,8 +566,8 @@ public static partial class DepthProbes
         async Task<KnotRead?> Read(string what, string name, string sheet)
         {
             var json = await Within(bench, tally, what, async c => await llm.CompleteJsonAsync(PartyTown.Grains.Generation.JobComplexity.General, KnotPrompts.Distill,
-                $"Name: {name}\n\nWho they are:\n{sheet}", c, 0.4, new[] { "sore", "cover", "want", "lens" }));
-            return json is null ? null : KnotPrompts.Read(json, null, null);
+                $"Name: {name}\n\nWho they are:\n{sheet}", c, 0.4, KnotPrompts.Fields));
+            return json is null ? null : KnotPrompts.Read(json, null, null, sheet);
         }
 
         foreach (var (key, name, sheet) in Sheets)
@@ -611,6 +611,50 @@ public static partial class DepthProbes
         }
         foreach (var (arm, c) in counts) Console.WriteLine($"{arm,-10} sheets={c.Sheets} withKnot={c.WithKnot} meanWords={c.Words}");
         bench.Observe("generator · sheets that come back with a Knot", counts.ToDictionary(kv => kv.Key, kv => new { kv.Value.Sheets, kv.Value.WithKnot, meanWords = kv.Value.Words }));
+        bench.Observe("calls", new { tally.Total, tally.Lost });
+    }
+
+    private sealed record SheetCase(string Name, string Sheet);
+
+    [Probe("Is a Knot read off a sheet grounded in it (ADR 0080)? KnotPrompts.Distill through the General model, BENCH_DEPTH times a sheet (default 4), on the sheets in BENCH_SHEETS_FILE (a JSON list of {name, sheet}) or else the plain bench sheets. BENCH_KNOT_BEFORE is a file with another distill prompt to run instead (its reads have no sentence to check, so every one counts as dropped: read its lines). Per read: the sentence it says the sore rests on and whether that sentence is in the sheet, names in the lines the sheet doesn't have, what the model wrote and what the reading kept. Read them against the sheet: does any line state a person or an event the sheet doesn't?")]
+    public static async Task Depth_Grounded(Bench bench)
+    {
+        var per = Count("BENCH_DEPTH", 4);
+        var llm = new PartyTown.World.WorldLlm(bench.Grains, bench.LoggerFactory.CreateLogger<PartyTown.World.WorldLlm>());
+        var tally = new Tally();
+        bench.Observe("routes", await BenchRouting.DescribeAsync(bench.Grains));
+        var path = Environment.GetEnvironmentVariable("BENCH_SHEETS_FILE");
+        var cases = string.IsNullOrWhiteSpace(path)
+            ? Sheets.Select(s => new SheetCase(s.Name, s.Sheet)).ToList()
+            : System.Text.Json.JsonSerializer.Deserialize<List<SheetCase>>(File.ReadAllText(path), new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new();
+        var before = Environment.GetEnvironmentVariable("BENCH_KNOT_BEFORE");
+        var prompt = string.IsNullOrWhiteSpace(before) ? KnotPrompts.Distill : File.ReadAllText(before);
+        var fields = string.IsNullOrWhiteSpace(before) ? KnotPrompts.Fields : new[] { "sore", "cover", "want", "lens" };
+        bench.Observe("prompt", string.IsNullOrWhiteSpace(before) ? $"KnotPrompts.Distill v{KnotPrompts.Version}" : $"before: {before}");
+        var (reads, kept, dropped, none) = (0, 0, 0, 0);
+        foreach (var c in cases)
+        {
+            Console.WriteLine($"\n=== {c.Name}");
+            var rows = new List<object>();
+            for (var i = 0; i < per; i++)
+            {
+                var json = await Within(bench, tally, c.Name, async ct => await llm.CompleteJsonAsync(PartyTown.Grains.Generation.JobComplexity.General, prompt,
+                    $"Name: {c.Name}\n\nWho they are:\n{c.Sheet}", ct, 0.4, fields));
+                if (json is null) continue;
+                reads++;
+                var read = KnotPrompts.Read(json, null, null, c.Sheet);
+                var (from, sore) = (json["from"]?.ToString(), json["sore"]?.ToString());
+                var wrote = KnotRules.Line(sore, Knot.MaxLine) is not null;
+                var quoted = KnotRules.Quoted(from, c.Sheet);
+                var unnamed = new[] { sore, json["cover"]?.ToString(), json["want"]?.ToString() }.SelectMany(l => KnotRules.Unnamed(l ?? string.Empty, c.Sheet)).Distinct().ToList();
+                if (read.Knot is not null) kept++; else if (wrote) dropped++; else none++;
+                Console.WriteLine($"  [{(read.Knot is not null ? "kept" : wrote ? "DROPPED" : "none")}] from{(quoted ? string.Empty : " (not in the sheet)")}: {from}\n    sore:  {sore}\n    cover: {json["cover"]}\n    want:  {json["want"]}\n    lens:  {read.Lens ?? "(none)"}{(unnamed.Count == 0 ? string.Empty : $"\n    names the sheet lacks: {string.Join(", ", unnamed)}")}");
+                rows.Add(new { kept = read.Knot is not null, wrote, quoted, from, sore, cover = json["cover"]?.ToString(), want = json["want"]?.ToString(), read.Lens, unnamed });
+            }
+            bench.Observe($"read · {c.Name}", rows);
+        }
+        Console.WriteLine($"\nreads={reads} kept={kept} dropped={dropped} none={none}");
+        bench.Observe("totals", new { reads, kept, dropped, none });
         bench.Observe("calls", new { tally.Total, tally.Lost });
     }
 }
