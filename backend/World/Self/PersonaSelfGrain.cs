@@ -265,7 +265,7 @@ public sealed partial class PersonaSelfGrain(
 
     public const string OpenersSpec = "3 lines, one per line: small things from their own life they might bring up in conversation today (a show or game, a work gripe, a funny or annoying thing from the last few days, an opinion on something ordinary, a question they'd ask others). Concrete, light, not about feelings. Only things that already happened before today or are ongoing, never something from later today.";
 
-    public const string ThreadsSpec = "2-4 lines, one per line: what's ongoing in their life across days (a project, a worry, a plan, an errand they keep putting off, something they look forward to). Life-sized and concrete, not themes. Carry over the ongoing ones you're given that fit who they are, unless today settles them; write a settled one as \"done: …\". One marked as dragging on gets done today or quietly dropped. Each is their own side of it (what they do, wait on or keep putting off), never what someone else did or decided.";
+    public const string ThreadsSpec = "2-4 lines, one per line: what's ongoing in their life across days (someone they are getting closer to, drifting from or keep avoiding, something they are making or working toward, a worry, a plan, something they look forward to, an errand they keep putting off). No more than one of them is an errand, a repair or paperwork; given several of those, carry the one that matters most and let the others go. Life-sized and concrete, not themes. Carry over the ongoing ones you're given that fit who they are, unless today settles them; write a settled one as \"done: …\". One marked as dragging on gets done today or quietly dropped. Each is their own side of it (what they do, wait on or keep putting off), never what someone else did or decided.";
 
     private async Task EnsureThreadsAsync(Guid partyId, Guid personaId, string key)
     {
@@ -397,15 +397,26 @@ public sealed partial class PersonaSelfGrain(
         var sheetKey = SelfMath.SheetKey(self.SystemPrompt, self.Bio);
         var rewritten = state.State.DayKey is not null && state.State.SheetKey is not null && state.State.SheetKey != sheetKey;
         var newDay = state.State.DayKey != key;
-        var dayState = SelfMath.DayState(state.State, now, personaId, rewritten,
-            await PlacesYouGoAsync(partyId, personaId) + SelfMath.People(cast, personaId),
-            await WantsAsync(partyId, personaId), await FixedTodayAsync(partyId, personaId, now), await AtWorkAsync(partyId, personaId));
+        var places = await PlacesYouGoAsync(partyId, personaId);
+        var wants = await WantsAsync(partyId, personaId);
+        var fixedToday = await FixedTodayAsync(partyId, personaId, now);
+        var atWork = await AtWorkAsync(partyId, personaId);
+        var identity = WorldLlm.Identity(self);
+        var dayState = SelfMath.DayState(state.State, now, personaId, rewritten, places + SelfMath.People(cast, personaId), wants, fixedToday, atWork);
+        var known = $"{identity}\n{self.SystemPrompt}\n{self.Bio}{places}{wants}{fixedToday}{atWork}";
+
+        string? Theirs(string? line)
+        {
+            if (SelfMath.Stranger(line, cast, personaId, known) is not { } who) return line;
+            logger.LogInformation("Self day for {Persona}: left out a line about {Who}, whom nothing they were given names", self.Name, who);
+            return null;
+        }
 
         using var cts = new CancellationTokenSource(DayBudget);
         try
         {
             var json = await llm.For(personaId).CompleteJsonAsync(JobComplexity.General,
-                SelfMath.DayPrompt(WorldLlm.Identity(self), self.Name),
+                SelfMath.DayPrompt(identity, self.Name),
                 dayState,
                 cts.Token, 0.9, ["mood", "energy", "preoccupation", "beats", "openers", "threads", "whereabouts"]);
             var beats = SelfMath.ParseBeats(json?["beats"]?.ToString());
@@ -418,10 +429,11 @@ public sealed partial class PersonaSelfGrain(
             state.State.Beats = beats;
             state.State.Mood = json?["mood"]?.ToString()?.Trim() ?? state.State.Mood;
             state.State.Energy = json?["energy"]?.ToString()?.Trim().ToLowerInvariant() ?? "medium";
-            state.State.Preoccupation = json?["preoccupation"]?.ToString()?.Trim();
+            state.State.Preoccupation = Theirs(json?["preoccupation"]?.ToString()?.Trim());
             state.State.Openers = SelfMath.ParseList(json?["openers"]?.ToString());
             state.State.Whereabouts = SelfMath.ParseWhereabouts(json?["whereabouts"]?.ToString());
             var (open, done) = SelfMath.ParseThreads(json?["threads"]?.ToString());
+            open = open.Where(t => Theirs(t) is not null).ToList();
             state.State.Resolved = done;
             if (open.Count > 0 || rewritten)
             {
@@ -560,6 +572,46 @@ public static partial class SelfMath
         return $"\nSmall things today: the annoyance has to do with {bad}; the good thing with {good}.";
     }
 
+    public static readonly (int Weight, string Says)[] Nags =
+    {
+        (8, "a practical thing from their own life: something to arrange, fix or decide"),
+        (7, "a person, not a task: someone their description names, and something between the two of them that they haven't said or settled. It is all on their own side (what they think, want to say or keep putting off): the other person hasn't written, called, asked or done anything about it"),
+        (5, "something they want for themselves and keep not going after (one of \"What they want, lasting\" when that is given)"),
+    };
+
+    public static int NagKind(Guid personaId, DateTimeOffset day)
+    {
+        var seed = BitConverter.ToInt32(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"nag{personaId:N}{day:yyyy-MM-dd}")), 0) & int.MaxValue;
+        var roll = seed % Nags.Sum(n => n.Weight);
+        for (var kind = 0; kind < Nags.Length; kind++)
+        {
+            if (roll < Nags[kind].Weight) return kind;
+            roll -= Nags[kind].Weight;
+        }
+        return 0;
+    }
+
+    public static string WhatNags(int kind) => $"\nWhat nags at them today is {Nags[kind].Says}.";
+
+    public static string WhatNags(Guid personaId, DateTimeOffset day) => WhatNags(NagKind(personaId, day));
+
+    public static string? Stranger(string? line, IEnumerable<Model.CastMember> cast, Guid self, string known)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return null;
+        foreach (var c in cast)
+        {
+            if (c.Id == self || c.DefaultDriver == Model.DriverKind.System || string.IsNullOrWhiteSpace(c.Name)) continue;
+            var parts = c.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(p => p.Length >= 3 && char.IsUpper(p[0])).ToList();
+            if (parts.Count > 0 && Named(line, parts[0]) && !parts.Any(p => Named(known, p))) return c.Name.Trim();
+        }
+        return null;
+    }
+
+    private static bool Named(string text, string name)
+        => Regex.IsMatch(text, $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(name)}(?![\p{{L}}\p{{N}}])");
+
     public static string SheetKey(string? sheet, string? bio)
         => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{sheet}\n\0{bio}")))[..16];
 
@@ -572,7 +624,7 @@ public static partial class SelfMath
 Output ONLY JSON with string fields:
 - mood: 2-4 plain words for how they woke up feeling
 - energy: low, medium or high
-- preoccupation: one plain sentence, a practical thing from their own life nagging at them today
+- preoccupation: one plain sentence about them, with no "I" and no "you": what nags at them today (see What nags at them today)
 - beats: 7-10 lines "HH:MM what happens", chronological from waking to bed, one per line
 - openers: {PersonaSelfGrain.OpenersSpec}
 - threads: {PersonaSelfGrain.ThreadsSpec}
@@ -600,7 +652,7 @@ If "At work" is given, that is where their job stands: their work beats and work
 """;
     }
 
-    public static string DayState(SelfState before, DateTimeOffset now, Guid personaId, bool rewritten, string placesYouGo, string wants, string fixedToday, string atWork)
+    public static string DayState(SelfState before, DateTimeOffset now, Guid personaId, bool rewritten, string placesYouGo, string wants, string fixedToday, string atWork, int? nags = null)
     {
         var carried = CarriedThreads(before.Threads, before.ThreadAges);
         var ongoing = carried.Count == 0 ? "(nothing recorded)" : string.Join("; ", carried);
@@ -614,7 +666,7 @@ If "At work" is given, that is where their job stands: their work beats and work
             ? $"Ongoing from before who they are was rewritten (keep only what fits who they are now, drop the rest without a done: line): {ongoing}"
             : $"Ongoing in their life: {ongoing}";
         var lately = rewritten ? string.Empty : OwnHappenings.Carry(before, now);
-        return $"Today is {now.ToString("dddd d MMMM", CultureInfo.InvariantCulture)}.{placesYouGo}\nYesterday: {yesterday}\n{ongoingLine}{lately}{wants}{fixedToday}{atWork}{SmallThings(personaId, now)}";
+        return $"Today is {now.ToString("dddd d MMMM", CultureInfo.InvariantCulture)}.{placesYouGo}\nYesterday: {yesterday}\n{ongoingLine}{lately}{wants}{fixedToday}{atWork}{SmallThings(personaId, now)}{(nags is { } kind ? WhatNags(kind) : WhatNags(personaId, now))}";
     }
 
     public static bool Close(SelfState s, IReadOnlyCollection<string> settled, IReadOnlyCollection<string> contradicted)

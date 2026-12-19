@@ -19,8 +19,8 @@ background.
 
 1. **Day** (`PersonaSelfGrain`, key `party:persona`). Once per local day, one cheap General-tier call writes
    the persona's ordinary offscreen day: 7–10 timed mundane beats, plus a mood, an energy level and one
-   practical preoccupation. Yesterday's mood and preoccupation carry over for continuity. The prompt
-   forbids metaphor and epiphany.
+   practical preoccupation (since ADR 0081 a chore, a person or a want, drawn each day). Yesterday's mood and
+   preoccupation carry over for continuity. The prompt forbids metaphor and epiphany.
 2. **Social battery.** Every spoken line drains it, and it drains more for low-Chattiness personas. It
    recharges 0.25/h and fills with a night's sleep (a new day). When low, it renders as "keep it short,
    or drift off".

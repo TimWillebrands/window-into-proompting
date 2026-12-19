@@ -98,7 +98,7 @@ Paths are from the repo root. Find symbols by name, since line numbers drift.
   - offscreen life: `OwnHappenings.KindMemory`, `OwnHappenings.Others` (the cast's recent own Happenings in the narrator's material, as expected by now); their Home goes in as a fact (`Homes.About`)
 - **State**:
   - `SelfMath` in `backend/World/Self/PersonaSelfGrain.cs` (battery, valence, availability, threads)
-  - the Day (`SelfMath.DayBrief`, `DayState`, `PlacesYouGo`, `People`) and `SelfRender.Presence` in the same file: the World wins over the Day for where, who and what happened (`SelfRender.Planned`); the Day is written with their Home (`Homes.About`), the Places the World shows and the people in it
+  - the Day (`SelfMath.DayBrief`, `DayState`, `PlacesYouGo`, `People`) and `SelfRender.Presence` in the same file: the World wins over the Day for where, who and what happened (`SelfRender.Planned`); the Day is written with their Home (`Homes.About`), the Places the World shows and the people in it; what nags at them is drawn per Persona per day as a chore, a person or a want (`SelfMath.NagKind`, ADR 0081), a fact in the Day's material, so change the weights there and not the ask; a preoccupation or Thread naming someone in the World that nothing the Day was given names is left out (`SelfMath.Stranger`)
   - `Bio` in `backend/World/Self/Reserves.cs` (fed, rested, Distress); what a Place gives back in `backend/World/Places/Sustenance.cs`
   - `Ties` in `PersonaTiesGrain.cs`
   - `Belonging` in `backend/World/Self/Belonging.cs` (warmth per Place on the Persona's side, Haunts, ADR 0065)

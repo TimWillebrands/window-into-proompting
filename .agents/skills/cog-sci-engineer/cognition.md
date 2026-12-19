@@ -523,7 +523,9 @@ Not a process either: a rule every call that speaks as them reads in `# Right no
 Preoccupation, Threads) is written each morning by one LLM call and nothing checks it; the World (their Body, the
 Place, who is there) is shared and seen. The Day is written with their Home, the Places the World shows and the people
 in the World, so a beat never puts a person or an event where the World would have to show it, and never has someone
-in the World do or decide anything. Where a Persona is on-screen, the Day's beats are marked as the plan
+in the World do or decide anything. What nags at them (the Preoccupation) is drawn each day as a chore, a person their
+sheet names or a want (`SelfMath.NagKind`, ADR 0081), so a cast doesn't all wake up to the same errand. A Preoccupation or
+Thread about someone in the World that nothing the Day was given names is left out (`SelfMath.Stranger`). Where a Persona is on-screen, the Day's beats are marked as the plan
 (`SelfRender.Planned`), and "Where you are" wins for where, for who is there and for what happened there.
 
 | Source | Reaches them as | Standing |
@@ -532,7 +534,7 @@ in the World do or decide anything. Where a Persona is on-screen, the Day's beat
 | The Day | "What your day had planned for now", "Earlier today, by your day's plan", "Next in your day's plan", the Preoccupation, Threads | planned or told; gives way to the World |
 | An own Happening | "Happened in your own life", the Mind's `lived` entry | told, off-screen (a call, a letter) |
 
-Code: `backend/World/Self/PersonaSelfGrain.cs` (`SelfMath.DayBrief`, `SelfMath.DayState`, `SelfRender.Presence`), `backend/World/Self/PersonaSelfGrain.Whereabouts.cs` (`SelfMath.PlacesYouGo`, `SelfMath.People`), `backend/World/Places/PlacesModels.cs` (`Homes.About`)
+Code: `backend/World/Self/PersonaSelfGrain.cs` (`SelfMath.DayBrief`, `SelfMath.DayState`, `SelfMath.WhatNags`, `SelfRender.Presence`), `backend/World/Self/PersonaSelfGrain.Whereabouts.cs` (`SelfMath.PlacesYouGo`, `SelfMath.People`), `backend/World/Places/PlacesModels.cs` (`Homes.About`)
 
 ## What gets to them: the Standpoint
 
