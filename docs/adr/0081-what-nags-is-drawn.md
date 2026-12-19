@@ -87,6 +87,10 @@ the other did nothing, brought that to one in 21 ("Lena asked again about the sp
 The sentence form: 5 of 14 preoccupations were written as "I" or "you" before, 9 of 42 after without the rule, none of
 28 with it.
 
+The guard, on 28 more Days (14 a person, 14 a want): four lines left out, all of them something made up with a person
+the sheet doesn't name (Dan and "the section Mirjam Hoekstra objected to", Anne "letting the coffees with Pieter Voss
+stay casual"). One kept line still said what someone in the World did.
+
 Errand Threads fall less: 31 of 35 before, about half after (30 of 57 and 25 of 46). The three they start with are
 carried rather than dropped, so "no more than one" is a lean, not a cap.
 
@@ -116,6 +120,8 @@ carried rather than dropped, so "no more than one" is a lean, not a cap.
   in rooms before tuning the weights.
 - The bench has no Desires, so "one of What they want, lasting" was not exercised.
 - Whether a person on their mind changes what they say to that person. That needs the room read, not the Day.
+- The guard reads names as written. A Day in Dutch that opens a sentence with "Dan" would lose that line when someone
+  in the World is called Dan. Count "left out a line about" in the logs before trusting it.
 
 ## Not decided here
 
