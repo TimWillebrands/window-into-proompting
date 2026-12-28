@@ -2,11 +2,18 @@ import type { IconName, Tone } from '@partytown/ui';
 import type { LlmProviderEntry } from '../../../api/model/llmProviderEntry';
 
 export const GENERAL = 1;
+export const VOICE = 2;
 export const DECISIONS = 8;
+export const DEPTH = 16;
 
 export const JOB_COMPLEXITIES = [
     { value: 1, label: 'General', hint: 'Plans and daily life' },
-    { value: 2, label: 'Character Voice', hint: 'What they say and write' },
+    { value: VOICE, label: 'Character Voice', hint: 'What they say and write' },
+    {
+        value: DEPTH,
+        label: 'Character Depth',
+        hint: 'The few lines a day where something they carry presses',
+    },
     {
         value: 4,
         label: 'Character Thoughts',
@@ -21,7 +28,7 @@ export const JOB_COMPLEXITIES = [
 
 export type ModelKind = 'language' | 'decisions';
 
-const LANGUAGE = 1 | 2 | 4;
+const LANGUAGE = 1 | VOICE | 4 | DEPTH;
 
 export const tiersOf = (kind: ModelKind) =>
     JOB_COMPLEXITIES.filter((t) =>
@@ -37,6 +44,15 @@ export const toggleLanguageTier = (current: number, tier: number) => {
     const next = current ^ tier;
     return next & LANGUAGE ? next : next | GENERAL;
 };
+
+export const fallbackOf = (tier: number) =>
+    tier === GENERAL
+        ? null
+        : tier === DECISIONS
+          ? 'LLM emulation on General'
+          : tier === DEPTH
+            ? 'Character Voice'
+            : 'General';
 
 export const REASONING_EFFORTS = [
     { value: 0, label: 'Default', hint: 'the model decides' },

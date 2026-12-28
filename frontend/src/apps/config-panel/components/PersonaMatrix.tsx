@@ -20,6 +20,7 @@ import type { Persona } from '../../../api/model/persona';
 import type { PersonaRoute } from '../../../api/model/personaRoute';
 import {
     DECISIONS,
+    DEPTH,
     GENERAL,
     handlesKind,
     type ModelKind,
@@ -37,7 +38,9 @@ const fallbackOf = (tier: number) =>
         ? 'no model'
         : tier === DECISIONS
           ? 'emulation'
-          : 'General';
+          : tier === DEPTH
+            ? 'Voice'
+            : 'General';
 
 function PinCell({
     label,

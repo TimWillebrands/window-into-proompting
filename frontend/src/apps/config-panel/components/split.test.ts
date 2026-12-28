@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { LlmProviderEntry } from '../../../api/model/llmProviderEntry';
+import {
+    DEPTH,
+    fallbackOf,
+    GENERAL,
+    handlesKind,
+    tiersOf,
+    toggleLanguageTier,
+    VOICE,
+} from './constants';
 import { percent, shareOf, splitOf } from './split';
 
 const provider = (id: string, patch: Partial<LlmProviderEntry> = {}) =>
@@ -63,5 +72,21 @@ describe('splitOf', () => {
         expect(shareOf(provider('a'))).toBe(100);
         expect(shareOf(provider('a', { share: 0 }))).toBe(100);
         expect(shareOf(provider('a', { share: '25' }))).toBe(25);
+    });
+});
+
+describe('the depth tier', () => {
+    it('is a language tier that Character Voice stands in for', () => {
+        expect(tiersOf('language').map((t) => t.value)).toContain(DEPTH);
+        expect(tiersOf('decisions').map((t) => t.value)).not.toContain(DEPTH);
+        expect(fallbackOf(DEPTH)).toBe('Character Voice');
+        expect(fallbackOf(VOICE)).toBe('General');
+        expect(fallbackOf(GENERAL)).toBeNull();
+    });
+
+    it('is enough on its own to be a language model', () => {
+        const depth = provider('sonnet', { supportedComplexities: DEPTH });
+        expect(handlesKind(depth, 'language')).toBe(true);
+        expect(toggleLanguageTier(DEPTH, DEPTH)).toBe(GENERAL);
     });
 });

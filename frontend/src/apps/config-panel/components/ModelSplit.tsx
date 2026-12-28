@@ -15,7 +15,7 @@ import type { ModelAssignment } from '../../../api/model/modelAssignment';
 import type { ProviderAvailability } from '../../../api/model/providerAvailability';
 import {
     BENCHED,
-    DECISIONS,
+    fallbackOf,
     GENERAL,
     handlesKind,
     type ModelKind,
@@ -224,12 +224,7 @@ export default function ModelSplit({
             <Stack gap="lg">
                 {tiers.map((tier) => {
                     const [first, ...later] = splitOf(drafted, tier.value);
-                    const last =
-                        tier.value === GENERAL
-                            ? null
-                            : tier.value === DECISIONS
-                              ? 'LLM emulation on General'
-                              : 'General';
+                    const last = fallbackOf(tier.value);
                     const captions =
                         !perCall && !dirty && assignments.length > 0;
                     return (
