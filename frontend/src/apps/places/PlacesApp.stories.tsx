@@ -412,6 +412,51 @@ const said = (
     heardBy,
 });
 
+const thoughts = () =>
+    mocked(useChatGroupMessages).mockReturnValue([
+        said(1, 'cy', "So you'll be there on Thursday?"),
+        {
+            ...said(2, 'bo', 'Of course. Thursday.'),
+            aside: 'The plant in the corner has a better chance of making it.',
+        },
+    ]);
+
+const talk = async (canvasElement: HTMLElement) =>
+    within(
+        await waitFor(() =>
+            within(canvasElement).getByRole('log', {
+                name: 'Said out loud here',
+            }),
+        ),
+    );
+
+export const Asides: Story = {
+    parameters: { scenario: { allEars: true } },
+    beforeEach: () => {
+        thoughts();
+    },
+    play: async ({ canvasElement }) => {
+        const log = await talk(canvasElement);
+        await waitFor(() =>
+            expect(log.getByText('Of course. Thursday.')).toBeVisible(),
+        );
+        await expect(log.getByText(/The plant in the corner/)).toBeVisible();
+    },
+};
+
+export const AsidesStayHiddenWithoutAllEars: Story = {
+    beforeEach: () => {
+        thoughts();
+    },
+    play: async ({ canvasElement }) => {
+        const log = await talk(canvasElement);
+        await waitFor(() =>
+            expect(log.getByText('Of course. Thursday.')).toBeVisible(),
+        );
+        await expect(log.queryByText(/The plant in the corner/)).toBeNull();
+    },
+};
+
 export const Gestures: Story = {
     beforeEach: () => {
         mocked(useChatGroupMessages).mockReturnValue([

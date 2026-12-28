@@ -16,6 +16,7 @@ export interface RealtimeChatMessage {
     metadata: ChatMessageMetadata | null;
     generationEvents: Array<{ event: string; data: string; at: number }>;
     kind?: string | null;
+    aside?: string | null;
 }
 
 export interface DeclinedDecision {

@@ -440,7 +440,7 @@ function Navigator({
             {allEars ? <GrowingPane /> : null}
             <TaskPaneSection title="Author" collapsible={false}>
                 <CheckBox
-                    title="Author view: hear Place talk beyond your Earshot, and build things"
+                    title="Author view: hear Place talk beyond your Earshot, read what goes through someone before a line, and build things"
                     checked={allEars}
                     onChange={(e) => onAllEars(e.currentTarget.checked)}
                 >
@@ -1543,6 +1543,7 @@ function PlaceTalk({
                                     </>
                                 }
                                 colour={avatarColour(m.senderId)}
+                                aside={allEars ? m.aside : null}
                                 manner={
                                     !heard
                                         ? 'faint'

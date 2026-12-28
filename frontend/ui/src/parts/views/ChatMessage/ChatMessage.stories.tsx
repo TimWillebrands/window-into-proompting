@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
 import {
     noir,
     picture,
@@ -237,9 +237,53 @@ export const Talk: Story = {
     ),
 };
 
+export const WithAside: Story = {
+    render: () => (
+        <ChatLog
+            aria-label="Said out loud here"
+            className="ui-story-chat-w-420"
+        >
+            <ChatMessage
+                layout="transcript"
+                sender="Ana"
+                colour="var(--ui-series-1)"
+                time="21:04"
+            >
+                So you'll be there on Thursday?
+            </ChatMessage>
+            <ChatMessage
+                layout="transcript"
+                sender="Bo"
+                colour="var(--ui-series-2)"
+                time="21:05"
+                aside="She has already told the others I'm coming. That plant in the corner has a better chance of making it."
+            >
+                Of course. Thursday.
+            </ChatMessage>
+            <ChatMessage
+                sender="Cy"
+                time="21:06"
+                picture={<UserPicture src={picture(120)} size={24} />}
+                aside="My hands won't stay still."
+            >
+                I'll bring the bread.
+            </ChatMessage>
+        </ChatLog>
+    ),
+    play: async ({ canvas }) => {
+        const thought = canvas.getByText(/That plant in the corner/);
+        const said = canvas.getByText('Of course. Thursday.');
+        await expect(
+            thought.compareDocumentPosition(said) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    },
+};
+
 export const Noir: Story = { ...Default, ...noir };
 export const NoirTalk: Story = { ...Talk, ...noir };
 export const NoirTranscript: Story = { ...Transcript, ...noir };
+export const NoirWithAside: Story = { ...WithAside, ...noir };
 export const ReducedMotion: Story = { ...Default, ...reducedMotion };
 export const ReducedTransparency: Story = {
     ...Default,

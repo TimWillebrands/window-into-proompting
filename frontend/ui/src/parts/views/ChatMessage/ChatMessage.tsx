@@ -10,6 +10,7 @@ export type ChatMessageProps = Omit<
     time?: ReactNode;
     actions?: ReactNode;
     details?: ReactNode;
+    aside?: ReactNode;
     error?: ReactNode;
     layout?: 'row' | 'transcript';
     kind?: 'say' | 'emote';
@@ -29,6 +30,7 @@ export function ChatMessage({
     time,
     actions,
     details,
+    aside,
     error,
     layout = 'row',
     kind = 'say',
@@ -96,6 +98,7 @@ export function ChatMessage({
                     )}
                 </header>
             )}
+            {aside && <p className="ui-chat-message-aside">{aside}</p>}
             {children != null && children !== false && (
                 <div className="ui-chat-message-body">{children}</div>
             )}

@@ -75,7 +75,7 @@ sets primitives (`--ui-p-*`) where the derivation gives its look and overrides s
 | `ShareBar` | A stacked bar of shares with labels and captions, each share in a data colour |
 | `CategoryView` / `CategoryItem` | Control Panel's "Pick a category": big icon links with descriptions |
 | `ChatLog` | The scrolling log a conversation is read in: a reading-size `SunkenField` with `role="log"` and a keyboard stop |
-| `ChatMessage` | One message: sender, picture, time, actions, details, error. `say` or `emote`, `row` or `transcript` layout, own, toned, live and continued states, `colour` and `manner` |
+| `ChatMessage` | One message: sender, picture, time, actions, details, error, `aside` (what went through them before the line, above it). `say` or `emote`, `row` or `transcript` layout, own, toned, live and continued states, `colour` and `manner` |
 | `Post` | A Board post: picture, title, meta, context, actions and replies, as a card or flat, regular or compact, unread and current states |
 | `Console` / `ConsoleLine` | Monospace output, a line at a time, with a prompt and a tone per line, always in Noir |
 | `ContactRow` | A person as a button row: picture, name, meta, details; selected, dimmed, unread and disabled. Toggle rows use `aria-pressed` |

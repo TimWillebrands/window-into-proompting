@@ -133,6 +133,20 @@
         min-width: 0;
     }
 
+    .ui-chat-message-aside {
+        min-width: 0;
+        margin: 0;
+        color: var(--ui-text-muted);
+        font-style: italic;
+    }
+
+    .ui-chat-message[data-layout="transcript"] .ui-chat-message-aside {
+        margin-inline-start: var(--ui-space-5);
+        padding-inline-start: var(--ui-space-3);
+        border-inline-start: 2px solid
+            color-mix(in oklab, var(--ui-face-edge) 60%, var(--ui-field));
+    }
+
     .ui-chat-message-error {
         margin: 0;
         color: color-mix(in oklab, var(--ui-tone-danger) 70%, var(--ui-text));
