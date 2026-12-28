@@ -56,7 +56,8 @@ The same evening Justin and Dan each wrote "Ik wil het niet meer zo doen", in th
   doing, an unfair thought about someone here. When something pressed also how this goes wrong, and when they cover it the
   small untruth in what they are about to say. The code draws where the thought comes from; the Persona writes it.
 - **A tier for these lines** (`CharacterDepth`). When something pressed, the voice call goes to the providers of that
-  tier, then to Character Voice, then to General. With nothing on the tier nothing changes.
+  tier, then to Character Voice, then to General. With nothing on the tier nothing changes. A Reserved provider stays out
+  of it as out of every pool, so a model that is kept for pinned Personas needs an entry of its own for this tier.
 - **An Aside is an author's to read.** It has a field of its own on the message (`Aside`) and is no longer kept as the
   provider's `Reasoning`. Only an admin gets either, over HTTP, over the socket and in a Papertrail. In Places it
   shows above the line under "All ears (author)". This answers open question 1 of ADR 0080.

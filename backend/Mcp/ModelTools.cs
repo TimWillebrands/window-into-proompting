@@ -15,7 +15,7 @@ public sealed class ModelTools(IGrainFactory grains)
 
     private ILlmProviderConfigGrain Config => grains.GetGrain<ILlmProviderConfigGrain>(0);
 
-    [McpServerTool(Name = "list_models", ReadOnly = true), Description("Admins: the language model providers of Control Panel, as the router tries them: per tier, lower priority first, then share. State says whether it's benched and why. Keys are never shown.")]
+    [McpServerTool(Name = "list_models", ReadOnly = true), Description("Admins: the language model providers of Control Panel, as the router tries them: per tier, lower priority first, then share. State says whether it's benched and why. A reserved one is out of the pool, whatever its tiers: only a Persona pinned to it uses it. Keys are never shown.")]
     public async Task<List<ModelRow>> ListModelsAsync(ClaimsPrincipal user)
     {
         RequireAdmin(user);
@@ -52,7 +52,7 @@ public sealed class ModelTools(IGrainFactory grains)
         return ModelRow.Of(added, null);
     }
 
-    [McpServerTool(Name = "change_model"), Description("Admins: change a provider's model, tiers, priority, share or whether it's on; what you leave out stays.")]
+    [McpServerTool(Name = "change_model"), Description("Admins: change a provider's model, tiers, priority, share or whether it's on; what you leave out stays. A reserved one stays reserved: to give a tier its model, add one (add_model) for that tier.")]
     public async Task<ModelRow> ChangeModelAsync(
         ClaimsPrincipal user,
         [Description(Which)] Guid providerId,
@@ -103,9 +103,9 @@ public sealed class ModelTools(IGrainFactory grains)
     }
 }
 
-public sealed record ModelRow(Guid Id, string Type, string? Model, string Tiers, int Priority, int Share, bool Enabled, string State)
+public sealed record ModelRow(Guid Id, string Type, string? Model, string Tiers, int Priority, int Share, bool Enabled, bool Reserved, string State)
 {
     public static ModelRow Of(LlmProviderEntry p, ProviderAvailability? a) => new(
-        p.Id, p.Type, p.ModelName, p.SupportedComplexities.ToString(), p.Priority, p.Share, p.IsEnabled,
+        p.Id, p.Type, p.ModelName, p.SupportedComplexities.ToString(), p.Priority, p.Share, p.IsEnabled, p.Reserved,
         a is null || a.State == ProviderState.Ready ? "ready" : $"{a.State.ToString().ToLowerInvariant()}{(a.Until is { } u ? $" until {u:HH:mm}" : "")}{(a.Reason is { } r ? $": {r}" : "")}");
 }

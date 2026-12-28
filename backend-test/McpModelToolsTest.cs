@@ -49,6 +49,17 @@ public class McpModelToolsTest : TestKitBase
 
         Assert.Equal(("~typesafe/jev-latest", "Decisions", 1, "benched: 402"), (row.Model, row.Tiers, row.Priority, row.State));
         Assert.DoesNotContain("the-key", row.ToString());
+        Assert.False(row.Reserved);
+    }
+
+    [Fact]
+    public async Task AReservedModel_SaysSo_AndStaysReservedWhenItsTiersChange()
+    {
+        var (tools, config) = Tools();
+        config.Setup(c => c.GetProvidersAsync()).ReturnsAsync(() => new List<LlmProviderEntry> { Jev with { Reserved = true } });
+
+        Assert.True(Assert.Single(await tools.ListModelsAsync(Agent(admin: true))).Reserved);
+        Assert.True((await tools.ChangeModelAsync(Agent(admin: true), Jev.Id, tiers: "CharacterDepth")).Reserved);
     }
 
     [Fact]
