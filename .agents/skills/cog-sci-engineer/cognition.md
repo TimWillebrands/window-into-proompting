@@ -132,7 +132,7 @@ stateDiagram-v2
     Moves --> [*]
     note right of Reflex : DM or named line now, brief, soon, leave. Group line speak, listen. In person speak, listen, move
     note left of Speaking : when Gravity draws the longest line or something they carry is pressed, the voice thinks first, kept as an Aside
-    note right of Weighing : gravity, which memory, and Letting on. Does it press on their Knot or an Unsaid, shown or covered
+    note right of Weighing : gravity, which memory, and Letting on. Does it cross a want, or press on their Knot or an Unsaid, shown or covered
 ```
 
 Code: `backend/Services/ResponsePipeline/ResponsePipeline.cs` (`HandleAsync`, `TurnAsync`), `backend/World/Reflex/PersonaReflexGrain.cs` with `ReflexWeighing.cs`, `backend/Services/ResponsePipeline/RaceTrigger.cs`, `backend/World/Self/LettingOn.cs`
@@ -209,23 +209,24 @@ sequenceDiagram
     Pipe->>Recall: ForBeatAsync
     Recall-->>Pipe: Recollections and Stances
     Pipe->>Mind: ReadAsync, for the Speech View
-    Pipe->>Carry: ReadAsync, their Unsaid and Give, with the Knot from Knots
+    Pipe->>Carry: ReadAsync, their Unsaid, Give and Spent, with the Knot from Knots
+    Pipe->>Carry: WantsAsync, their Desires and what those present promised them and put off
     Pipe->>S1: Gravity.WeighAsync, weighing 2 of 2, Gravity
     S1-->>Pipe: gravity, which memory is on their mind, and what this presses on
-    Pipe->>Pipe: LettingOn.Pick, damped by what pressed lately, show or cover drawn
-    Pipe->>Voice: GenerateResponseOnlyAsync, the Mind woven into the chat, the cue if something pressed
+    Pipe->>Pipe: LettingOn.Pick, a crossed want first, damped by what pressed lately and by Spent, show or cover drawn
+    Pipe->>Voice: GenerateResponseOnlyAsync, the Mind woven into the chat, the cue and the Depth tier if something pressed
     opt Gravity drew the longest line, or something pressed
-        Voice->>Voice: asked for their inner voice in aside tags first, the Aside
+        Voice->>Voice: asked for their inner voice in aside tags first, from a drawn angle, the Aside
     end
     Note over Voice: no pass cue on a DM, unless Reflex was torn or it is winding down
     Voice-->>Pipe: the line, aside tags taken out by the ThoughtGate
     opt Claude declines the call
         Pipe->>Voice: asked again without the Mind
     end
-    Pipe->>Room: EndTurnAsync, Spoke, the Aside as Reasoning
+    Pipe->>Room: EndTurnAsync, Spoke, with the Aside and who it opened to
     Pipe-)Mind: NoteAsync recalled, aside, said, or stirred when no Aside came
     Pipe-)Carry: After, what pressed is noted
-    opt the line came with an Aside, or was drawn to say an Unsaid
+    opt an Aside came and nothing was shown, or the line was drawn to say an Unsaid
         Carry->>S1: AskAsync kept, out
         S1-->>Carry: held back and lasting, or really said
         Note over Carry: kept, the Aside becomes an Unsaid toward the one answered. Out, that Unsaid is settled
@@ -559,7 +560,7 @@ Code: `backend/World/Self/Bent.cs` (`BentRules`, `BentPrompts`, `Bents`), `backe
 
 ## What they carry: the Knot, the Lens and the Unsaid
 
-What Letting on weighs (ADR 0080). The lived sheet keeps no inner psychology (ADR 0021), so depth is not in every
+What Letting on weighs (ADR 0080, ADR 0082). The lived sheet keeps no inner psychology (ADR 0021), so depth is not in every
 prompt: it is state for System One, and reaches the voice only in the moment it is drawn. A Knot (sore, cover, want)
 and a Lens are Nature, authored or read off the authored sheet. An Unsaid and Give are Nurture, per World.
 
@@ -568,10 +569,13 @@ and a Lens are Nature, authored or read off the authored sheet. An Unsaid and Gi
 | Knot | `Persona.Knot`, or read by `LivedSheetGrain.EnsureKnotAsync` | `# What X carries` in the Gravity call's state (sore and want, not the cover); one cue to the voice when drawn, never a description | 3, 5 |
 | Lens | `Persona.Lens`, or read with the Knot | `## How you see things` under the sheet, in every call that speaks or thinks as them | 5, 8 |
 | Unsaid | `PersonaCarriedGrain`, formed from an Aside by `Carrying.After` | a line in the Gravity call's state when that person is present; a cue when drawn; offered to a mull; a line under what is on their mind in a Life turn | 5, 8 |
-| Give | `PersonaCarriedGrain`, moved by `MomentAppraisal` after something was shown | never: it scales the odds of showing in `LettingOn.Odds` | 5, 9 |
+| Give | `PersonaCarriedGrain`, moved by `MomentAppraisal` after something was shown, up or down, and drifting home | never: it scales the odds of showing in `LettingOn.Odds` | 5, 9 |
+| Spent | `PersonaCarriedGrain`, added to by every pressed moment, half gone in three hours | never: it damps everything that presses in `LettingOn.Pick` | 5 |
+| A crossed want | not kept: read from `DesiresGrain`, theirs and the promises of those present | an option of its own question (`cross`) with a line in the Gravity call's state; one cue to the voice when drawn | 3, 5 |
 | Gesture | drawn per line in a Place by `Gesture.Offered` | one paragraph of the in-person instruction; otherwise words only | 5 |
 
-The counter-pulls: what pressed lately is expected (`CarriedRules.Expected`), "none of it" is always the first option,
-show and cover are sampled, an Unsaid fades, and a gesture just made makes the next one less likely.
+The counter-pulls: what pressed lately is expected (`CarriedRules.Expected`), opening up at all is spent for a few hours
+(`CarriedRules.Willing`), "none of it" is always the first option, show and cover are sampled, wanting to say so is
+opposed by wanting peace, Give drifts home, an Unsaid fades, and a gesture just made makes the next one less likely.
 
-Code: `backend/World/Self/Knot.cs`, `backend/World/Self/Carried.cs`, `backend/World/Self/LettingOn.cs`, `backend/World/Self/Carrying.cs`, `backend/Services/ResponsePipeline/Gesture.cs`, `docs/adr/0080-what-they-carry.md`
+Code: `backend/World/Self/Knot.cs`, `backend/World/Self/Carried.cs`, `backend/World/Self/LettingOn.cs`, `backend/World/Self/Crossing.cs`, `backend/World/Self/Carrying.cs`, `backend/Services/ResponsePipeline/Gesture.cs`, `backend/Services/ResponsePipeline/Angle.cs`, `docs/adr/0080-what-they-carry.md`, `docs/adr/0082-depth-has-to-cost-something.md`

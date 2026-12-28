@@ -7,8 +7,9 @@ public sealed class Carrying(ISystemOneJudge judge, IGrainFactory grains, ILogge
 {
     public const string KeptKey = "kept";
     public const string OutKey = "out";
-    public const double Kept = 0.5;
+    public const double Kept = 0.65;
     public const double Out = 0.6;
+    public const int MaxOthers = 4;
     private static readonly TimeSpan ReadBound = TimeSpan.FromMilliseconds(400);
 
     public IPersonaCarriedGrain Of(Guid partyId, Guid personaId) => grains.GetGrain<IPersonaCarriedGrain>(WorldKeys.Life(partyId, personaId));
@@ -23,6 +24,28 @@ public sealed class Carrying(ISystemOneJudge judge, IGrainFactory grains, ILogge
         {
             logger.LogDebug(ex, "What {PersonaId} carries is unread; speaking without it", personaId);
             return CarriedSnapshot.None;
+        }
+    }
+
+    public async Task<IReadOnlyList<Want>> WantsAsync(Guid partyId, Guid personaId, IReadOnlyList<ParticipantView> present)
+    {
+        var others = present.Where(p => p.Id != personaId && p.Driver != DriverKind.System).Take(MaxOthers).ToList();
+        var mine = DesiresAsync(partyId, personaId);
+        var theirs = await Task.WhenAll(others.Select(async p =>
+            (KnotRules.First(p.Name), (IReadOnlyList<Desires.Desire>)((await DesiresAsync(partyId, p.Id))?.Acquired ?? new List<Desires.Desire>()))));
+        return Want.InPlay(await mine, theirs, personaId, DateTimeOffset.UtcNow);
+    }
+
+    private async Task<Desires.DesiresView?> DesiresAsync(Guid partyId, Guid who)
+    {
+        try
+        {
+            return await grains.GetGrain<Desires.IDesiresGrain>(WorldKeys.Life(partyId, who)).GetAsync().WaitAsync(ReadBound);
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "What {PersonaId} wants is unread; weighing without it", who);
+            return null;
         }
     }
 
@@ -61,11 +84,11 @@ public sealed class Carrying(ISystemOneJudge judge, IGrainFactory grains, ILogge
     public async Task AfterAsync(Guid partyId, Guid selfId, string name, Guid? towardId, string? towardName, LettingOn.Stirred? stirred, string line, string? aside)
     {
         var carried = Of(partyId, selfId);
-        if (stirred is not null) await carried.PressedAsync(stirred.What.Unsaid?.Id, stirred.Show);
+        if (stirred is not null) await carried.PressedAsync(stirred.Kind, stirred.What.Unsaid?.Id, stirred.Show);
         var said = stirred is { Show: true, What.Unsaid: not null } ? stirred.What.Unsaid : null;
         var questions = new Dictionary<string, SystemOneQuestion>();
         if (said is not null) questions[OutKey] = OutQuestion(name);
-        var holdable = !string.IsNullOrWhiteSpace(aside) && towardId is not null && !string.IsNullOrWhiteSpace(towardName);
+        var holdable = stirred is not { Show: true } && !string.IsNullOrWhiteSpace(aside) && towardId is not null && !string.IsNullOrWhiteSpace(towardName);
         if (holdable) questions[KeptKey] = KeptQuestion(name, towardName!);
         if (questions.Count == 0) return;
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
@@ -73,12 +96,8 @@ public sealed class Carrying(ISystemOneJudge judge, IGrainFactory grains, ILogge
             State(name, line, aside, said?.Text, said is null ? towardName : stirred!.What.Toward), questions, cts.Token);
         var (isOut, kept) = (answers.Noul(OutKey, 0), answers.Noul(KeptKey, 0));
         logger.LogInformation("Carrying {Persona}: out={Out:F2} kept={Kept:F2}{Stirred}", name, isOut, kept,
-            stirred is null ? string.Empty : $" (pressed: {(stirred.IsKnot ? "the sore place" : "something unsaid")}, {(stirred.Show ? "shown" : "covered")})");
-        if (said is not null && isOut >= Out)
-        {
-            await carried.DropAsync(said.Id);
-            return;
-        }
+            stirred is null ? string.Empty : $" (pressed: {LettingOn.Name(stirred.Kind)}, {(stirred.Show ? "shown" : "covered")})");
+        if (said is not null && isOut >= Out) await carried.DropAsync(said.Id);
         if (holdable && kept >= Kept) await carried.HoldAsync(towardId!.Value, aside!, kept: false);
     }
 }

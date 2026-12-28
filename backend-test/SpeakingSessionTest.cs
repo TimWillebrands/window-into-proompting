@@ -688,9 +688,9 @@ public class SpeakingSessionTest
 
         var guidance = getJob()!.Messages[^1].Content;
         Assert.Equal(withMind, guidance.Contains(MindSpeech.InTheirHead("Vlad")));
-        Assert.Equal(invited, guidance.Contains(MindSpeech.MayThinkFirst("Vlad", false)));
+        Assert.Equal(invited, BackendTest.Infrastructure.Invited.Angles(guidance, "Vlad").Count == 1);
         Assert.Equal(withMind && !invited, guidance.Contains(MindSpeech.LineOnly));
-        if (withMind) Assert.EndsWith(invited ? MindSpeech.MayThinkFirst("Vlad", false) : MindSpeech.LineOnly, guidance);
+        if (withMind && !invited) Assert.EndsWith(MindSpeech.LineOnly, guidance);
     }
 
     [Fact]
@@ -755,6 +755,37 @@ public class SpeakingSessionTest
         Assert.Contains(LlmGenerationEvent.GenerationError, seen);
     }
 
+    [Theory]
+    [InlineData(null, JobComplexity.CharacterVoice)]
+    [InlineData("Something in this lands on a sore place in you.", JobComplexity.CharacterDepth)]
+    public async Task GenerateResponseOnlyAsync_ALineSomethingPressesOn_GoesToTheDepthTierFirst(string? stirred, JobComplexity expected)
+    {
+        var (endpoint, _) = CapturingEndpoint();
+        var router = RouterFor(endpoint);
+        var persona = MakeParticipant("Vlad");
+        var session = new SpeakingSession(router.Object, new ParticipantView[] { AsView(persona) });
+
+        await session.GenerateResponseOnlyAsync(persona, [], (_, _, _) => Task.CompletedTask, CancellationToken.None, mind: SomeMind, stirred: stirred);
+
+        router.Verify(r => r.RouteAsync(expected, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Once);
+        router.Verify(r => r.RouteAsync(It.IsAny<JobComplexity>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task GenerateResponseOnlyAsync_WithoutADepthModel_TheVoiceModelWritesIt()
+    {
+        var (endpoint, getJob) = CapturingEndpoint();
+        var router = RouterFor(endpoint);
+        router.Setup(r => r.RouteAsync(JobComplexity.CharacterDepth, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("No model-providers available for job complexity CharacterDepth"));
+        var persona = MakeParticipant("Vlad");
+        var session = new SpeakingSession(router.Object, new ParticipantView[] { AsView(persona) });
+
+        await session.GenerateResponseOnlyAsync(persona, [], (_, _, _) => Task.CompletedTask, CancellationToken.None, mind: SomeMind, stirred: "It lands.");
+
+        Assert.Equal(JobComplexity.CharacterVoice, getJob()!.JobComplexity);
+    }
+
     [Fact]
     public async Task GenerateResponseOnlyAsync_AnInvitedThought_IsTheAside_AndNotInTheMessage()
     {
@@ -767,7 +798,7 @@ public class SpeakingSessionTest
 
         Assert.Equal(UtteranceRhythm.Length.Full, result.Length);
         Assert.Equal("she means it, I think", result.Aside);
-        Assert.Equal("she means it, I think", result.Reasoning);
+        Assert.Equal(string.Empty, result.Reasoning);
         Assert.Equal("Then I'm in.", result.Message);
     }
 

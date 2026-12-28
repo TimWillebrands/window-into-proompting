@@ -62,7 +62,6 @@ public class ResponsePipelineTest
         chatGroup.Setup(g => g.GetPartyIdAsync()).ReturnsAsync(partyId);
         chatGroup.Setup(g => g.GetMessagesUntilAsync(It.IsAny<int>(), It.IsAny<Guid?>()))
             .ReturnsAsync(new List<ChatMessage>());
-        chatGroup.Setup(g => g.CountTrailingAssistantMessagesAsync()).ReturnsAsync(0);
         var events = new List<MessageStreamEvent>();
         chatGroup.Setup(g => g.NotifyStreamChunkAsync(It.IsAny<int>(), It.IsAny<MessageStreamEvent>()))
             .Callback<int, MessageStreamEvent>((_, evt) => { lock (events) events.Add(evt); })
@@ -277,13 +276,14 @@ public class ResponsePipelineTest
     {
         var fx = BuildFixture();
         var otherSenderId = Guid.NewGuid();
-        var triggering = Msg(otherSenderId, "carry on without me", messageId: 13);
+        var triggering = Msg(otherSenderId, "carry on without me", messageId: 15, senderType: "assistant");
         Hears(fx,
             new ChatMessage { MessageId = 10, SenderId = otherSenderId, SenderType = "user", Content = "hi all" },
             new ChatMessage { MessageId = 11, SenderId = PersonaId, SenderType = "assistant", Content = "yo" },
             new ChatMessage { MessageId = 12, SenderId = PersonaId, SenderType = "assistant", Content = "and another thing" },
+            new ChatMessage { MessageId = 13, SenderId = otherSenderId, SenderType = "assistant", Content = "right" },
+            new ChatMessage { MessageId = 14, SenderId = otherSenderId, SenderType = "assistant", Content = "anyway" },
             triggering);
-        fx.ChatGroup.Setup(g => g.CountTrailingAssistantMessagesAsync()).ReturnsAsync(5);
 
         await Handle(fx, triggering);
 
@@ -293,6 +293,99 @@ public class ResponsePipelineTest
         fx.ChatGroup.Verify(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>()), Times.Never);
         fx.Router.Verify(r => r.RouteAsync(
             It.IsAny<JobComplexity>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HandleAsync_AConfessionToThemAlone_IsAnswered_WhereAmongOthersItWouldBeLetGo(bool alone)
+    {
+        var fx = BuildFixture(kind: ChatGroupKinds.Place, also: Guid.NewGuid());
+        WireRouter(fx.Router, "zeg het dan.");
+        var heard = new List<Guid> { HumanId, PersonaId };
+        if (!alone) heard.Add(Guid.NewGuid());
+        ChatMessage Line(int id, Guid from, string text) => Msg(from, text, id, "assistant") with { HeardBy = heard };
+        var triggering = Line(14, HumanId, "ik heb bij arend aan die tafel gezeten en gestemd.");
+        Hears(fx, Line(10, HumanId, "er is iets"), Line(11, PersonaId, "wat dan"), Line(12, HumanId, "arend"), Line(13, PersonaId, "ga door"), triggering);
+
+        await Handle(fx, triggering);
+
+        if (alone) Assert.Equal("zeg het dan.", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
+        else Assert.Empty(fx.Outcomes);
+    }
+
+    [Theory]
+    [InlineData(7, true)]
+    [InlineData(8, false)]
+    [InlineData(30, false)]
+    public async Task HandleAsync_TwoOfThemAlone_KeepAskingEachOther_OnlyForSoManyRounds(int lines, bool answered)
+    {
+        var fx = BuildFixture(kind: ChatGroupKinds.Place, also: Guid.NewGuid());
+        WireRouter(fx.Router, "en jij?");
+        var alone = new List<Guid> { HumanId, PersonaId };
+        var talk = Enumerable.Range(1, lines).Select(i => Msg((lines - i) % 2 == 0 ? HumanId : PersonaId, "en jij dan?", i, "assistant") with { HeardBy = alone }).ToArray();
+        Hears(fx, talk);
+
+        await Handle(fx, talk[^1]);
+
+        Assert.Equal(answered, fx.Outcomes.Count == 1);
+    }
+
+    [Fact]
+    public async Task HandleAsync_TakenAsideAfterALongEveningWithEverybody_StartsACountOfItsOwn()
+    {
+        var fx = BuildFixture(kind: ChatGroupKinds.Place, also: Guid.NewGuid());
+        WireRouter(fx.Router, "zeg het dan.");
+        var everybody = new List<Guid> { HumanId, PersonaId, Guid.NewGuid() };
+        var evening = Enumerable.Range(1, 12).Select(i => Msg(i % 2 == 0 ? HumanId : PersonaId, "nog een rondje.", i, "assistant") with { HeardBy = everybody });
+        var aside = Msg(HumanId, "ik moet je iets vertellen.", 13, "assistant") with { HeardBy = new List<Guid> { HumanId, PersonaId } };
+        Hears(fx, evening.Append(aside).ToArray());
+
+        await Handle(fx, aside);
+
+        Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes));
+    }
+
+    private sealed class PressingJudge : ISystemOneJudge
+    {
+        public Task<SystemOneAnswers> AskAsync(string state, IReadOnlyDictionary<string, SystemOneQuestion> questions, CancellationToken ct)
+        {
+            var answers = new SystemOneAnswers();
+            answers.Choices[PartyTown.World.Self.LettingOn.Key] = new Dictionary<string, double> { [PartyTown.World.Self.LettingOn.Nothing] = 0, ["1"] = 1 };
+            answers.Nouls[PartyTown.World.Self.LettingOn.ShowKey] = answers.Nouls[PartyTown.World.Self.LettingOn.SafeKey] = 1;
+            return Task.FromResult(answers);
+        }
+    }
+
+    [Fact]
+    public async Task HandleAsync_ALineThatLetsSomethingShow_IsSaidToTheOneItWasHeldFrom_AndACoveredOneToNobody()
+    {
+        var shown = 0;
+        for (var i = 0; i < 5; i++)
+        {
+            var fx = BuildFixture(kind: ChatGroupKinds.Place, also: Guid.NewGuid());
+            var carried = new Mock<PartyTown.World.Self.IPersonaCarriedGrain>();
+            carried.Setup(g => g.GetAsync()).ReturnsAsync(new PartyTown.World.Self.CarriedSnapshot
+            {
+                Give = 1, Unsaid = new List<PartyTown.World.Self.Unsaid> { new() { TowardId = HumanId, Text = "I should have called you back.", Since = 1, TouchedAt = 1 } },
+            });
+            fx.GrainFactory.Setup(f => f.GetGrain<PartyTown.World.Self.IPersonaCarriedGrain>(It.IsAny<string>(), null)).Returns(carried.Object);
+            var judge = new PressingJudge();
+            var pipeline = new ResponsePipeline(fx.GrainFactory.Object, fx.MemoryRepo.Object, NullLoggerFactory.Instance, NullLogger<ResponsePipeline>.Instance,
+                judge, backoff: SpeakingBackoff.None,
+                carrying: new PartyTown.World.Self.Carrying(judge, fx.GrainFactory.Object, NullLogger<PartyTown.World.Self.Carrying>.Instance));
+            var jobs = WireCapturing(fx.Router, "I should have called.");
+            var triggering = Msg(HumanId, "you all right?");
+            Hears(fx, triggering);
+
+            await pipeline.HandleAsync(MakePersona(), Guid.NewGuid(), triggering, fx.ChatGroup.Object, fx.Store, CancellationToken.None);
+
+            var says = Guidance(jobs.Single()).Contains("This could be the moment");
+            Assert.Contains("the thing you haven't said to Sam", Guidance(jobs.Single()));
+            Assert.Equal(says ? HumanId : null, Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).OpenedTo);
+            if (says) shown++;
+        }
+        Assert.NotEqual(0, shown);
     }
 
     [Fact]
@@ -1097,11 +1190,13 @@ public class ResponsePipelineTest
 
         var spoke = Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes));
         Assert.Equal("Honestly? Tired.", spoke.Content);
-        Assert.Equal("tired, but Sam asked properly", spoke.Reasoning);
+        Assert.Equal("tired, but Sam asked properly", spoke.Aside);
+        Assert.True(string.IsNullOrEmpty(spoke.Reasoning));
+        Assert.Null(spoke.OpenedTo);
         Assert.Equal("Honestly? Tired.", string.Concat(fx.Events.Where(e => e.Event == MessageStreamEvent.ContentChunk).Select(e => e.Data)));
         Assert.Contains(jobs.Single().Messages, m => m.Role == "user" && m.Content.StartsWith("<aside at=") && m.Content.EndsWith(">Sam has been quiet all week. check in on Sam</aside>"));
         Assert.DoesNotContain(jobs.Single().Messages, m => m.Role == "assistant" && m.Content.Contains("<aside"));
-        Assert.Contains(MindSpeech.MayThinkFirst(PersonaName, false), Guidance(jobs.Single()));
+        Assert.Single(BackendTest.Infrastructure.Invited.Angles(Guidance(jobs.Single()), PersonaName));
         Assert.Equal(new[] { MindKinds.Recalled, MindKinds.Aside, MindKinds.Said }, mind.Noted.Select(e => e.Kind));
         Assert.Equal(new[] { room.ToString("N"), null, null }, mind.Noted.Select(e => e.Privy));
         Assert.All(mind.Noted, e => Assert.Equal(room, e.RoomId));
@@ -1234,8 +1329,8 @@ public class ResponsePipelineTest
         await mind.Noting.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal(2, jobs.Count);
-        Assert.Contains(MindSpeech.MayThinkFirst(PersonaName, false), Guidance(jobs[0]));
-        Assert.DoesNotContain(MindSpeech.MayThinkFirst(PersonaName, false), Guidance(jobs[1]));
+        Assert.Single(BackendTest.Infrastructure.Invited.Angles(Guidance(jobs[0]), PersonaName));
+        Assert.Empty(BackendTest.Infrastructure.Invited.Angles(Guidance(jobs[1]), PersonaName));
         Assert.Contains(MindSpeech.LineOnly, Guidance(jobs[1]));
         Assert.Equal("I'm here.", Assert.IsType<TurnOutcome.Spoke>(Assert.Single(fx.Outcomes)).Content);
         Assert.Equal("I'm here.", string.Concat(fx.Events.Where(e => e.Event == MessageStreamEvent.ContentChunk).Select(e => e.Data)));

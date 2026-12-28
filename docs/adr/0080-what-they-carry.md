@@ -6,6 +6,7 @@
 > invented backstory, which is fixed in the reader (see "What production showed"). See "What is not verified".
 > Amends ADR 0021 and ADR 0038 (the lived sheet keeps no inner psychology), ADR 0070 and 0071 (what the Gravity call
 > asks), ADR 0073 (when an Aside is invited). Vocabulary in `CONTEXT.md`.
+> Amended by ADR 0082: opening up spends something, Give can fall, one Unsaid per person, a want can be crossed.
 
 ## Context
 
@@ -341,7 +342,8 @@ him by name three times running (load 0.95).
 ## Open questions for the reviewer
 
 1. Should an Aside be shown to a viewer when something pressed? It is most of what makes the roleplay read the way
-   it does, and today it is stored as the message's reasoning and shown as before.
+   it does, and today it is stored as the message's reasoning and shown as before. *Answered by
+   [ADR 0082](0082-depth-has-to-cost-something.md): to an author, in a field of its own.*
 2. Is one Knot enough? The roleplay's people have one main thing each, so one was built.
 3. Should Give be authorable per Persona as Nature (a guarded person), instead of only set per World?
 4. The existing cast has rich authored sheets, so the World read Knots off them at the first warm-up, and badly

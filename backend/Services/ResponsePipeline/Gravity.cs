@@ -95,7 +95,7 @@ public static class Gravity
         public static readonly Weighed Unweighed = new(null, null, false);
     }
 
-    public sealed record Carrying(Knot? Knot, IReadOnlyList<LettingOn.Item> Items, double Give)
+    public sealed record Carrying(Knot? Knot, IReadOnlyList<LettingOn.Item> Items, double Give, double Spent = 0)
     {
         public static readonly Carrying Nothing = new(null, Array.Empty<LettingOn.Item>(), CarriedRules.StartGive);
     }
@@ -115,14 +115,23 @@ public static class Gravity
             var held = carrying is { Items.Count: > 0 };
             if (held)
             {
-                questions[LettingOn.Key] = LettingOn.Question(name, carrying!.Knot, carrying.Items);
-                questions[LettingOn.ShowKey] = LettingOn.Show(name);
-                questions[LettingOn.SafeKey] = LettingOn.Safe(name);
+                if (carrying!.Items.Any(i => i.Kind != CarriedKind.Want))
+                {
+                    questions[LettingOn.Key] = LettingOn.Question(name, carrying.Knot, carrying.Items);
+                    questions[LettingOn.ShowKey] = LettingOn.Show(name);
+                    questions[LettingOn.SafeKey] = LettingOn.Safe(name);
+                }
+                if (carrying.Items.Any(i => i.Kind == CarriedKind.Want))
+                {
+                    questions[Crossing.Key] = Crossing.Question(name, carrying.Items);
+                    questions[Crossing.StandKey] = Crossing.Stand(name);
+                    questions[Crossing.PeaceKey] = Crossing.Peace(name);
+                }
             }
             var answers = await judge.AskAsync(state, questions, cts.Token);
             double? gravity = answers.Nouls.TryGetValue(Key, out var p) ? Math.Clamp(p, 0, 1) : null;
             var ideas = askIdeas && answers.Noul(IdeasKey, 0) > 0.5;
-            var stirred = held ? LettingOn.Pick(answers, carrying!.Items, carrying.Give, DateTimeOffset.UtcNow, random, axes) : null;
+            var stirred = held ? LettingOn.Pick(answers, carrying!.Items, carrying.Give, DateTimeOffset.UtcNow, random, axes, carrying.Spent) : null;
             if (memories.Count == 0 || !answers.Choices.TryGetValue(RecallKey, out var dist) || dist.Count == 0)
                 return new Weighed(gravity, null, false, ideas, stirred);
             answers.Damp(RecallKey, option => dist[option] < RecallFloor ? 0 : 1);

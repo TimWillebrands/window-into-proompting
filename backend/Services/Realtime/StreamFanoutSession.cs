@@ -65,7 +65,7 @@ internal sealed class StreamFanoutSession<TEvent>(
             subscription = await stream.SubscribeAsync((evt, _) => BroadcastAsync(translate(evt)));
 
         foreach (var frame in await snapshot(client.Viewer, ct))
-            await client.SendAsync(Envelope(frame), ct);
+            await client.SendAsync(Envelope(FeedPrivacy.Shown(client.Viewer, frame)), ct);
     }
 
     private async Task RemoveClientAsync(RealtimeClientConnection client)
@@ -133,8 +133,10 @@ internal sealed class StreamFanoutSession<TEvent>(
         foreach (var frame in frames)
         {
             var canSee = await audience(frame);
-            var envelope = Envelope(frame);
-            await Task.WhenAll(open.Where(c => canSee(c.Viewer)).Select(c => c.SendAsync(envelope, CancellationToken.None)));
+            var whole = Envelope(frame);
+            var without = FeedPrivacy.HoldsMinds(frame) ? whole with { Data = FeedPrivacy.Shown(Viewer.Anonymous, frame).Data } : whole;
+            await Task.WhenAll(open.Where(c => canSee(c.Viewer))
+                .Select(c => c.SendAsync(AccessRules.CanSeeMinds(c.Viewer) ? whole : without, CancellationToken.None)));
         }
     }
 

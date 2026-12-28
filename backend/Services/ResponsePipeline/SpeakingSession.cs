@@ -31,6 +31,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
         bool intentIsTheirs = false,
         bool mayThink = true,
         string? stirred = null,
+        bool shows = false,
         string? lens = null,
         double? roll = null)
     {
@@ -96,7 +97,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
         guidanceParts.Add(UtteranceRhythm.Cue(length));
         guidanceParts.Add(OnlyTheLine(persona.Name, inPerson, opening));
         if (thinking)
-            guidanceParts.Add(invited ? MindSpeech.MayThinkFirst(persona.Name, inPerson, pressed) : MindSpeech.LineOnly);
+            guidanceParts.Add(invited ? MindSpeech.MayThinkFirst(persona.Name, inPerson, Angles.Pick(pressed, shows, Random.Shared.NextDouble())) : MindSpeech.LineOnly);
         if (!string.IsNullOrWhiteSpace(pass))
             guidanceParts.Add(pass);
         if (guidanceParts.Count > 0)
@@ -119,7 +120,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
 
         var declined = false;
         var result = await new LlmCall(router, persona: persona.Id).StreamAsync(
-            new LlmGenerationJob { Messages = messages }, LlmTiers.Voice, cancellationToken,
+            new LlmGenerationJob { Messages = messages }, pressed ? LlmTiers.Depth : LlmTiers.Voice, cancellationToken,
             chunk =>
             {
                 if (!LlmGenerationEvent.IsRefusal(chunk)) return onEvent(chunk.Type, chunk.Data, false);
@@ -145,7 +146,7 @@ public sealed class SpeakingSession(ILlmRouterGrain router, IReadOnlyList<Partic
             Message = passed || declined ? null : SpeechCleanup.DropObviousVocative(
                 SpeechCleanup.DropEcho(SpeechCleanup.Clean(content, persona.Name, gestures: body), lastOther?.Content),
                 lastOtherName),
-            Reasoning = string.IsNullOrWhiteSpace(result.Reasoning) && aside is not null ? aside : result.Reasoning,
+            Reasoning = result.Reasoning,
             Metadata = result.Attribution,
             Length = length,
             Aside = aside,

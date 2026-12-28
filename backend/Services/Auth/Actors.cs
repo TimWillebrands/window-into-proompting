@@ -14,7 +14,7 @@ public sealed class Actors(IGrainFactory grains)
         => await FindPlayerAsync(user, partyId) ?? throw new NoPlayerException();
 
     public async Task<Viewer> ViewerAsync(ClaimsPrincipal user, Guid partyId)
-        => user.ClerkUserId() is null ? Viewer.Anonymous : new Viewer(await FindPlayerAsync(user, partyId));
+        => user.ClerkUserId() is null ? Viewer.Anonymous : new Viewer(await FindPlayerAsync(user, partyId), Admin: IsAdmin(user));
 
     public async Task<Guid> ActAsync(ClaimsPrincipal user, Guid partyId, Guid? claimed)
     {

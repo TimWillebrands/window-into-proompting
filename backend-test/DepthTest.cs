@@ -226,9 +226,34 @@ public class CarriedTest
             "I read the letter from the gallery before you did.",
         };
         for (var i = 0; i < texts.Length; i++)
-            held = CarriedRules.Hold(held, Mara, texts[i], false, Now.AddMinutes(i), out _);
-        Assert.Equal(CarriedRules.MaxPerPerson, held.Count);
+            held = CarriedRules.Hold(held, Guid.NewGuid(), texts[i], false, Now.AddMinutes(i), out _);
+        held = CarriedRules.Hold(held, Dan, "I was awake at four again and I heard you leave.", false, Now.AddMinutes(9), out var last);
+        Assert.Equal(CarriedRules.MaxTotal, held.Count);
+        Assert.Contains(last, held);
         Assert.DoesNotContain(held, u => u.Text == texts[0]);
+    }
+
+    [Fact]
+    public void Hold_OneThingPerPerson_AndItStandsForADay()
+    {
+        var held = CarriedRules.Hold(new List<Unsaid>(), Mara, "The kiln cracked the big bowl and I blamed you for it.", false, Now, out _);
+
+        held = CarriedRules.Hold(held, Mara, "Your mother rang about Sunday and I lied about why.", false, Now.AddHours(3), out var tooSoon);
+        Assert.Null(tooSoon);
+        Assert.Contains("kiln", Assert.Single(held).Text);
+
+        held = CarriedRules.Hold(held, Mara, "Your mother rang about Sunday and I lied about why.", false, Now.AddHours(26), out var later);
+        Assert.NotNull(later);
+        Assert.Contains("Sunday", Assert.Single(held).Text);
+    }
+
+    [Fact]
+    public void Live_WhatPiledUpBeforeIsBroughtBackToOnePerPerson()
+    {
+        Unsaid Of(Guid toward, int hour, string text) => new() { TowardId = toward, Text = text, Since = Now.AddHours(hour).ToUnixTimeMilliseconds(), TouchedAt = Now.AddHours(hour).ToUnixTimeMilliseconds() };
+        var piled = Enumerable.Range(0, 4).Select(i => Of(Mara, i, $"mara {i}")).Concat(Enumerable.Range(0, 3).Select(i => Of(Dan, i, $"dan {i}")));
+
+        Assert.Equal(new[] { "mara 3", "dan 2" }, CarriedRules.Live(piled, Now.AddHours(5)).Select(u => u.Text));
     }
 
     [Fact]
@@ -236,18 +261,18 @@ public class CarriedTest
     {
         var held = CarriedRules.Hold(new List<Unsaid>(), Mara, "I never told you why I left New York.", true, Now, out var kept);
         Assert.False(CarriedRules.Faded(kept!, Now.AddDays(60)));
-        held = CarriedRules.Hold(held, Mara, "The kiln cracked the big bowl and I blamed you for it.", false, Now, out _);
-        held = CarriedRules.Hold(held, Mara, "Your mother rang about Sunday and I lied about why.", false, Now.AddMinutes(1), out _);
-        Assert.Contains(held, u => u.Id == kept!.Id);
+        held = CarriedRules.Hold(held, Mara, "The kiln cracked the big bowl and I blamed you for it.", false, Now.AddDays(3), out var other);
+        Assert.Null(other);
+        Assert.Equal(kept!.Id, Assert.Single(held).Id);
     }
 
     [Fact]
     public void Faded_WhatNothingTouchedGoes()
     {
         var u = new Unsaid { TowardId = Dan, Text = "I was awake at four again.", Since = Now.ToUnixTimeMilliseconds(), TouchedAt = Now.ToUnixTimeMilliseconds() };
-        Assert.False(CarriedRules.Faded(u, Now.AddDays(13)));
-        Assert.True(CarriedRules.Faded(u, Now.AddDays(15)));
-        Assert.False(CarriedRules.Faded(u with { PressedAt = Now.AddDays(10).ToUnixTimeMilliseconds() }, Now.AddDays(15)));
+        Assert.False(CarriedRules.Faded(u, Now.AddDays(6)));
+        Assert.True(CarriedRules.Faded(u, Now.AddDays(8)));
+        Assert.False(CarriedRules.Faded(u with { PressedAt = Now.AddDays(5).ToUnixTimeMilliseconds() }, Now.AddDays(8)));
     }
 
     [Fact]
@@ -266,9 +291,46 @@ public class CarriedTest
         Assert.True(CarriedRules.Moved(0.2, 0.9) > 0.2);
         Assert.True(CarriedRules.Moved(0.2, 0.1) < 0.2);
         Assert.Equal(0.2, CarriedRules.Moved(0.2, 0.5), 6);
-        Assert.Equal(0, CarriedRules.Moved(0.01, 0));
+        Assert.InRange(CarriedRules.Moved(0.01, 0), 0, 0.01);
+        Assert.True(0.8 - CarriedRules.Moved(0.8, 0.1) > CarriedRules.Moved(0.8, 0.9) - 0.8, "someone wide open has more to lose than to gain");
         Assert.True(CarriedRules.Lean(0.9) > 1 && CarriedRules.Lean(0.1) < 1);
         Assert.Equal(1, CarriedRules.Lean(0.5), 6);
+    }
+
+    [Fact]
+    public void Give_DriftsBackToWhereItLives()
+    {
+        var at = Now.ToUnixTimeMilliseconds();
+        Assert.Equal(0.9, CarriedRules.Give(0.9, 0.2, at, Now), 6);
+        Assert.Equal(0.55, CarriedRules.Give(0.9, 0.2, at, Now + CarriedRules.GiveHalfLife), 6);
+        Assert.Equal(0.2, CarriedRules.Give(1, 0.2, 0, Now), 3);
+    }
+
+    [Fact]
+    public void Give_AMonthOfShowingThatMostlyGoesWell_StillLeavesThemGuarded()
+    {
+        var random = new Random(4);
+        var give = CarriedRules.StartGive;
+        var highest = 0.0;
+        for (var day = 0; day < 30; day++)
+        for (var shown = 0; shown < 5; shown++)
+        {
+            give = CarriedRules.Give(give, CarriedRules.StartGive, 0, DateTimeOffset.FromUnixTimeMilliseconds((long)TimeSpan.FromHours(4.8).TotalMilliseconds));
+            give = CarriedRules.Moved(give, Math.Clamp(0.61 + (random.NextDouble() - 0.5) * 0.6, 0, 1));
+            highest = Math.Max(highest, give);
+        }
+        Assert.InRange(highest, 0.25, 0.75);
+    }
+
+    [Fact]
+    public void Spent_OpeningUpWearsThemOut_AndComesBackInHours()
+    {
+        Assert.Equal(1, CarriedRules.Willing(0));
+        var afterOne = CarriedRules.Willing(CarriedRules.ShownCosts);
+        Assert.InRange(afterOne, 0.3, 0.6);
+        Assert.True(CarriedRules.Willing(CarriedRules.CoveredCosts) > afterOne);
+        Assert.Equal(0.5, CarriedRules.Spent(1, Now.ToUnixTimeMilliseconds(), Now + CarriedRules.SpentHalfLife), 6);
+        Assert.True(CarriedRules.Willing(CarriedRules.Spent(2, Now.ToUnixTimeMilliseconds(), Now.AddHours(12))) > 0.85);
     }
 }
 
@@ -312,7 +374,7 @@ public class LettingOnTest
     {
         var items = LettingOn.Items(Knot, Carried(), Present, Self);
         Assert.Equal(2, items.Count);
-        Assert.True(items[0].IsKnot);
+        Assert.Equal(CarriedKind.Knot, items[0].Kind);
         Assert.Equal("Mara", items[1].Toward);
         Assert.Empty(LettingOn.Items(null, null, Present, Self));
     }
@@ -378,7 +440,7 @@ public class LettingOnTest
         var carried = new CarriedSnapshot { Unsaid = Carried().Unsaid, KnotPressedAt = Now.ToUnixTimeMilliseconds() };
         var items = LettingOn.Items(Knot, carried, Present, Self);
         var picks = Enumerable.Range(0, 400).Select(_ => LettingOn.Pick(Answers(0.05, 0.85, 0.10), items, 0.2, Now, random)).ToList();
-        Assert.InRange(picks.Count(p => p is { IsKnot: false }), 0, 80);
+        Assert.InRange(picks.Count(p => p is { Kind: CarriedKind.Unsaid }), 0, 80);
         Assert.InRange(picks.Count(p => p is null), 250, 400);
     }
 
@@ -408,6 +470,21 @@ public class LettingOnTest
             Assert.DoesNotContain("Lena", cue);
         }
         Assert.Contains("You don't say it", LettingOn.Cue(new LettingOn.Stirred(items[1], false, 0.3), Knot));
+        Assert.DoesNotContain(Knot.Cover, LettingOn.Cue(new LettingOn.Stirred(items[0], true, 0.6), Knot));
+        Assert.Contains(Knot.Cover, LettingOn.Cue(new LettingOn.Stirred(items[0], false, 0.3), Knot));
+    }
+
+    [Fact]
+    public void Pick_SomeoneWhoJustOpenedUpTwiceIsPressedFarLess()
+    {
+        var items = LettingOn.Items(Knot, Carried(), Present, Self);
+        int Drawn(double spent)
+        {
+            var random = new Random(9);
+            return Enumerable.Range(0, 400).Count(_ => LettingOn.Pick(Answers(0.1, 0.9, 0), items, 0.2, Now, random, spent: spent) is not null);
+        }
+        Assert.InRange(Drawn(0), 340, 400);
+        Assert.InRange(Drawn(2), 10, 120);
     }
 
     [Fact]

@@ -52,7 +52,7 @@ public static class ReflexMath
 
     public static double Habit(double seen) => 1 / (1 + 0.6 * Math.Max(0, seen));
 
-    public static bool Addressed(Percept p) => p.Named || p.Kind is PerceptKind.Direct or PerceptKind.Knock;
+    public static bool Addressed(Percept p) => p.Named || p.JustUs || p.OpenedUp || p.Kind is PerceptKind.Direct or PerceptKind.Knock;
 
     public static double Recover(double seen, double minutes) => seen * Math.Pow(0.5, Math.Max(0, minutes) / HabitHalfLifeMinutes);
 

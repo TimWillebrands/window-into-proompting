@@ -43,6 +43,30 @@ public static class UrgeMath
         return new ResponseUrge(total, mentionScore, questionScore, silenceStreakScore, coldOpenScore, chaosScore);
     }
 
+    public const int DirectRounds = 6;
+    public const int FaceToFaceRounds = 8;
+    public const int OpenedRounds = 2;
+
+    public static bool JustUs(ChatMessage line, bool direct, Guid selfId)
+        => direct || line.HeardBy is { } heard && heard.Contains(selfId) && heard.All(id => id == selfId || id == line.SenderId);
+
+    public static bool Addressed(ChatMessage line, bool direct, Guid selfId, int rounds)
+        => (JustUs(line, direct, selfId) || line.OpenedTo == selfId) && !Exhausted(line, direct, selfId, rounds);
+
+    public static bool Exhausted(ChatMessage line, bool direct, Guid selfId, int rounds)
+        => rounds >= Rounds(direct) + (line.OpenedTo == selfId ? OpenedRounds : 0);
+
+    public static bool Capped(ChatMessage line, bool direct, Guid selfId, int rounds)
+        => JustUs(line, direct, selfId) && Exhausted(line, direct, selfId, rounds);
+
+    public static int Rounds(bool direct) => direct ? DirectRounds : FaceToFaceRounds;
+
+    public static int RoundsBefore(ChatMessage line, bool direct, Guid selfId, IReadOnlyList<ChatMessage> history)
+        => CountExchangeRounds(direct || !JustUs(line, direct, selfId) ? history : history.Where(m => BetweenThem(m, selfId, line.SenderId)).ToList());
+
+    private static bool BetweenThem(ChatMessage line, Guid one, Guid other)
+        => line.HeardBy is { } heard && heard.Append(line.SenderId).All(id => id == one || id == other);
+
     public const int FirstNameFrom = 3;
 
     public static bool Names(string? name, string? content)

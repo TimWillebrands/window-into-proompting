@@ -11,7 +11,7 @@ namespace PartyTown.Mcp;
 public sealed class ModelTools(IGrainFactory grains)
 {
     private const string Which = "Provider id from list_models.";
-    private const string Tiers = "Tiers it serves, comma separated: General, CharacterVoice, CharacterThoughts, Decisions.";
+    private const string Tiers = "Tiers it serves, comma separated: General, CharacterVoice, CharacterThoughts, Decisions, CharacterDepth (the few lines where something they carry presses; without it CharacterVoice writes those).";
 
     private ILlmProviderConfigGrain Config => grains.GetGrain<ILlmProviderConfigGrain>(0);
 
@@ -95,7 +95,7 @@ public sealed class ModelTools(IGrainFactory grains)
             ? t
             : throw new McpException(Tiers);
 
-    private const JobComplexity AllTiers = JobComplexity.General | JobComplexity.CharacterVoice | JobComplexity.CharacterThoughts | JobComplexity.Decisions;
+    private const JobComplexity AllTiers = JobComplexity.General | JobComplexity.CharacterVoice | JobComplexity.CharacterThoughts | JobComplexity.Decisions | JobComplexity.CharacterDepth;
 
     private static void RequireAdmin(ClaimsPrincipal user)
     {

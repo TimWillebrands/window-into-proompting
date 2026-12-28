@@ -31,7 +31,9 @@ public sealed record Percept(
     [property: Id(16)] int Own = 0,
     [property: Id(17)] int Recent = 0,
     [property: Id(18)] string? Thermostat = null,
-    [property: Id(19)] bool WindingDown = false);
+    [property: Id(19)] bool WindingDown = false,
+    [property: Id(20)] bool JustUs = false,
+    [property: Id(21)] bool OpenedUp = false);
 
 [GenerateSerializer, Alias("PartyTown.World.Reflex.ReflexVerdict")]
 public sealed record ReflexVerdict(

@@ -242,7 +242,8 @@ public sealed class PartyController(
         }
 
         var chatGroupGrain = grains.GetGrain<IChatGroupGrain>(chatGroupId);
-        var messages = await chatGroupGrain.GetMessagesAsync();
+        var viewer = await actors.ViewerAsync(User, id);
+        var messages = (await chatGroupGrain.GetMessagesAsync()).Select(m => AccessRules.Shown(viewer, m)).ToList();
         var skipped = await chatGroupGrain.GetSkippedTurnsAsync();
         var participants = await BuildRoomViewsAsync(chatGroupGrain);
 

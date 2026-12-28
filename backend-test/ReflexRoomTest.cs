@@ -34,8 +34,8 @@ public class ReflexRoomTest
         }).ToList();
     }
 
-    private static Percept Of(List<ChatMessage> history, string kind = ChatGroupKinds.Group, PartyTown.World.Self.ThermostatRead? thermostat = null, bool named = false)
-        => ResponsePipeline.PerceptOf(history[^1], Cast(kind), Me, history, new ResponseUrge(0.5, named ? 1 : 0, 0, 0, 0, 0), Guid.NewGuid(), thermostat);
+    private static Percept Of(List<ChatMessage> history, string kind = ChatGroupKinds.Group, PartyTown.World.Self.ThermostatRead? thermostat = null)
+        => ResponsePipeline.PerceptOf(history[^1], Cast(kind), Cast(kind).Speaker(Me)!.Value, history, Guid.NewGuid(), thermostat);
 
     [Fact]
     public void PerceptOf_CountsTheLinesTraded_AndWhoTradedThem_WhoeverTypedThem()
@@ -52,6 +52,41 @@ public class ReflexRoomTest
     }
 
     [Fact]
+    public void PerceptOf_SaidToThemAlone_IsAddressedWithoutClaimingTheirName()
+    {
+        var alone = Talk((Me, "zeg het maar"), (Ada, "ik heb je toen laten zitten."));
+        alone[^1] = alone[^1] with { HeardBy = new List<Guid> { Ada, Me } };
+        var p = Of(alone, ChatGroupKinds.Place);
+
+        Assert.True(p.JustUs);
+        Assert.False(p.Named);
+        Assert.True(ReflexMath.Addressed(p));
+        Assert.StartsWith("Ada says to Mara, with nobody else near:", ReflexWeighing.Event(p, "Mara"));
+
+        alone[^1] = alone[^1] with { HeardBy = new List<Guid> { Ada, Me, Bo } };
+        var among = Of(alone, ChatGroupKinds.Place);
+        Assert.False(among.JustUs);
+        Assert.False(ReflexMath.Addressed(among));
+        Assert.StartsWith("Ada says out loud, close to Mara:", ReflexWeighing.Event(among, "Mara"));
+    }
+
+    [Theory]
+    [InlineData(ChatGroupKinds.Place, "Ada says to Mara, with others near:")]
+    [InlineData(ChatGroupKinds.Group, "In a group chat, Ada writes to Mara:")]
+    public void PerceptOf_WhatWasOpenedToThemAmongOthers_IsSaidToThem_AndToNobodyElse(string kind, string reads)
+    {
+        var talk = Talk((Bo, "nog wat drinken?"), (Ada, "ik heb je toen laten zitten."));
+        talk[^1] = talk[^1] with { OpenedTo = Me };
+        var p = Of(talk, kind);
+
+        Assert.True(ReflexMath.Addressed(p));
+        Assert.StartsWith(reads, ReflexWeighing.Event(p, "Mara"));
+
+        talk[^1] = talk[^1] with { OpenedTo = Bo };
+        Assert.False(ReflexMath.Addressed(Of(talk, kind)));
+    }
+
+    [Fact]
     public void PerceptOf_ATypedLine_IsTradedLikeAnyOther()
     {
         var p = Of(Talk((Ada, "hi"), (Sam, "goedemorgen allemaal")));
@@ -63,7 +98,7 @@ public class ReflexRoomTest
     [Fact]
     public void PerceptOf_CarriesTheThermostatsReadAndTheName()
     {
-        var p = Of(Talk((Ada, "Mara, saturday then?")), thermostat: new PartyTown.World.Self.ThermostatRead(0, 0, 0.9, 0, true), named: true);
+        var p = Of(Talk((Ada, "Mara, saturday then?")), thermostat: new PartyTown.World.Self.ThermostatRead(0, 0, 0.9, 0, true));
 
         Assert.True(p.Named);
         Assert.True(p.WindingDown);
@@ -81,7 +116,7 @@ public class ReflexRoomTest
 
     [Fact]
     public void PerceptOf_InADm_NamingIsntAFact()
-        => Assert.False(Of(Talk((Ada, "Mara?")), ChatGroupKinds.Direct, named: true).Named);
+        => Assert.False(Of(Talk((Ada, "Mara?")), ChatGroupKinds.Direct).Named);
 
     private static readonly Sense Mara = new("Mara", "Works the counter.", "working", "good", 0.2, 0.9, new Bond(30, 0.2, 1), Array.Empty<string>());
 

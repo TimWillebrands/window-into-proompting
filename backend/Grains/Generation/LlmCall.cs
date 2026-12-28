@@ -125,8 +125,9 @@ public static class LlmTiers
 {
     public static readonly JobComplexity[] General = { JobComplexity.General };
     public static readonly JobComplexity[] Voice = { JobComplexity.CharacterVoice, JobComplexity.General };
+    public static readonly JobComplexity[] Depth = { JobComplexity.CharacterDepth, JobComplexity.CharacterVoice, JobComplexity.General };
     public static readonly JobComplexity[] Thoughts = { JobComplexity.CharacterThoughts, JobComplexity.General };
     public static readonly JobComplexity[] ThoughtsOnly = { JobComplexity.CharacterThoughts };
     public static readonly JobComplexity[] All =
-        { JobComplexity.General, JobComplexity.CharacterVoice, JobComplexity.CharacterThoughts, JobComplexity.Decisions };
+        { JobComplexity.General, JobComplexity.CharacterVoice, JobComplexity.CharacterThoughts, JobComplexity.Decisions, JobComplexity.CharacterDepth };
 }

@@ -288,7 +288,7 @@ public static class RoomSpeechProbes
             t.LagMs = (long)ReflexMath.ReplyLag(kind, 0, Random.Shared.NextDouble(), Random.Shared.NextDouble()).TotalMilliseconds;
             return null;
         }
-        var percept = ResponsePipeline.PerceptOf(c.Trigger, RoomOf(c.Scene), self.Id, c.History, urge, c.Room, c.Scene.WindingDown ? Fizzling : null);
+        var percept = ResponsePipeline.PerceptOf(c.Trigger, RoomOf(c.Scene), self, c.History, c.Room, c.Scene.WindingDown ? Fizzling : null);
         var bond = BondOf(c.Scene, c.Trigger.SenderId);
         var sense = new Sense(self.Name, Gravity.Bio(self, null), c.Scene.Place ? m.PlaceDoing : m.Doing, m.Mood, load, 0.8, bond, Array.Empty<string>());
         var strength = ReflexMath.Strength(percept, bond, 0);

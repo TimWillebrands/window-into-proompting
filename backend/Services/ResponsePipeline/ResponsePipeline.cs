@@ -28,7 +28,6 @@ public sealed class ResponsePipeline(
     World.Self.Carrying? carrying = null)
 {
     private static readonly JsonSerializerOptions WebOptions = new(JsonSerializerDefaults.Web);
-    private const int MaxDirectAiRounds = 6;
     private static readonly TimeSpan ThermostatBound = TimeSpan.FromMilliseconds(300);
 
     public async Task HandleAsync(
@@ -66,10 +65,9 @@ public sealed class ResponsePipeline(
             persona.Name, triggeringMessage.MessageId, chatGroupId);
 
         var preHistory = UpTo(await chatGroupGrain.GetMessagesUntilAsync(int.MaxValue, listener: persona.Id), triggeringMessage);
-        var preRounds = await chatGroupGrain.CountTrailingAssistantMessagesAsync();
-
         var isDirect = roomCast.IsDirect;
-        var preUrge = UrgeMath.CalculateResponseUrge(self, preHistory, preRounds, directlyAddressed: isDirect);
+        var preRounds = UrgeMath.RoundsBefore(triggeringMessage, isDirect, self.Id, preHistory);
+        var preUrge = UrgeMath.CalculateResponseUrge(self, preHistory, preRounds, directlyAddressed: UrgeMath.Addressed(triggeringMessage, isDirect, self.Id, preRounds));
         var preRecentSelf = UrgeMath.CountRecentSelfMessages(preHistory, persona.Id);
         turnSpan?.SetTag("urge.total", preUrge.Total);
         turnSpan?.SetTag("urge.mention", preUrge.MentionScore);
@@ -79,12 +77,12 @@ public sealed class ResponsePipeline(
         turnSpan?.SetTag("rounds.total_assistant", preRounds);
         turnSpan?.SetTag("rounds.recent_self", preRecentSelf);
 
-        var dmExhausted = isDirect && preRounds >= MaxDirectAiRounds;
-        if (dmExhausted || UrgeMath.IsObviousSkip(preUrge, preRounds, preRecentSelf))
+        var capped = UrgeMath.Capped(triggeringMessage, isDirect, self.Id, preRounds);
+        if (capped || UrgeMath.IsObviousSkip(preUrge, preRounds, preRecentSelf))
         {
-            turnSpan?.SetTag("decision", dmExhausted ? "skip-dm-cap" : "skip-obvious");
-            var skipReason = dmExhausted
-                ? $"dm-cap (rounds={preRounds}, max={MaxDirectAiRounds})"
+            turnSpan?.SetTag("decision", capped ? "skip-cap" : "skip-obvious");
+            var skipReason = capped
+                ? $"{(isDirect ? "dm" : "alone")}-cap (rounds={preRounds}, max={UrgeMath.Rounds(isDirect)})"
                 : $"obvious-skip (rounds={preRounds}, recentSelf={preRecentSelf})";
             logger.LogDebug(
                 "Persona {PersonaName} silently skipped (urge={Urge:F2}, rounds={Rounds}, recentSelf={Self})",
@@ -93,11 +91,11 @@ public sealed class ResponsePipeline(
             return;
         }
 
-        var weighing = new Reply(Torn: false, Named: !isDirect && preUrge.MentionScore > 0, Note: null);
+        var weighing = new Reply(Torn: false, Named: UrgeMath.Addressed(triggeringMessage, isDirect, self.Id, preRounds) || UrgeMath.Names(self.Name, triggeringMessage.Content), Note: null);
         if (reflex is not null)
         {
             var thermostat = await ThermostatAsync(chatGroupId);
-            var verdict = await reflex.PerceiveAsync(partyId, persona.Id, PerceptOf(triggeringMessage, roomCast, persona.Id, preHistory, preUrge, chatGroupId, thermostat));
+            var verdict = await reflex.PerceiveAsync(partyId, persona.Id, PerceptOf(triggeringMessage, roomCast, self, preHistory, chatGroupId, thermostat));
             turnSpan?.SetTag("reflex.proceed", verdict.Proceed);
             turnSpan?.SetTag("reflex.note", verdict.Note);
             if (!verdict.Proceed)
@@ -259,7 +257,7 @@ public sealed class ResponsePipeline(
                 recall = recallLog
             }, WebOptions);
             await chatGroupGrain.EndTurnAsync(messageId, new TurnOutcome.Spoke(
-                result.Message ?? string.Empty, result.Reasoning, appraisalJson, result.Metadata));
+                result.Message ?? string.Empty, result.Reasoning, appraisalJson, result.Metadata, result.Aside, spoken.OpenedTo));
             spoken.Remember?.Invoke();
             if (reflex is not null) await reflex.NoteSpokeAsync(partyId, persona.Id, chatGroupId, messageId, initiated: false);
             followThrough?.Consider(partyId, chatGroupId, persona.Id);
@@ -429,7 +427,7 @@ public sealed class ResponsePipeline(
             }
 
             await chatGroupGrain.EndTurnAsync(messageId, new TurnOutcome.Spoke(
-                result.Message ?? string.Empty, result.Reasoning, appraisalJson, result.Metadata));
+                result.Message ?? string.Empty, result.Reasoning, appraisalJson, result.Metadata, result.Aside, spoken.OpenedTo));
             spoken.Remember?.Invoke();
             if (reflex is not null) await reflex.NoteSpokeAsync(partyId, persona.Id, chatGroupId, messageId, initiated: true);
             followThrough?.Consider(partyId, chatGroupId, persona.Id, initiated: true);
@@ -468,7 +466,7 @@ public sealed class ResponsePipeline(
     public const int RecentLines = 8;
 
     public static World.Reflex.Percept PerceptOf(
-        ChatMessage m, RoomCast cast, Guid selfId, IReadOnlyList<ChatMessage> history, ResponseUrge urge, Guid roomId, ThermostatRead? thermostat = null)
+        ChatMessage m, RoomCast cast, SelfView self, IReadOnlyList<ChatMessage> history, Guid roomId, ThermostatRead? thermostat = null)
     {
         var views = cast.Views();
         string Name(Guid id) => views.Where(v => v.Id == id).Select(v => v.Name).FirstOrDefault() ?? "Someone";
@@ -482,10 +480,10 @@ public sealed class ResponsePipeline(
         var traders = said.TakeLast(traded).Select(h => Name(h.SenderId)).Distinct().ToList();
         var recent = said.TakeLast(RecentLines).ToList();
         return new World.Reflex.Percept(kind, m.SenderId, Name(m.SenderId),
-            m.Content ?? string.Empty, roomId, Named: !cast.IsDirect && urge.MentionScore > 0, Context: context,
-            Traded: traded, Traders: traders, Own: recent.Count(h => h.SenderId == selfId), Recent: recent.Count,
+            m.Content ?? string.Empty, roomId, Named: !cast.IsDirect && UrgeMath.Names(self.Name, m.Content), Context: context,
+            Traded: traded, Traders: traders, Own: recent.Count(h => h.SenderId == self.Id), Recent: recent.Count,
             Thermostat: thermostat is { } read ? Thermostat.Cue(read.HeavyStreak, read.Circling, read.Fizzling, read.Reconfirming) : null,
-            WindingDown: thermostat?.Stale == true);
+            WindingDown: thermostat?.Stale == true, JustUs: UrgeMath.JustUs(m, cast.IsDirect, self.Id), OpenedUp: m.OpenedTo == self.Id);
     }
 
     private async Task<ThermostatRead?> ThermostatAsync(Guid chatGroupId)
@@ -518,7 +516,7 @@ public sealed class ResponsePipeline(
         }
     }
 
-    private sealed record Spoken(SpeakingResult Result, RecalledMemory? Memory, bool AutoDeployed, Action? Remember = null);
+    private sealed record Spoken(SpeakingResult Result, RecalledMemory? Memory, bool AutoDeployed, Action? Remember = null, Guid? OpenedTo = null);
 
     private async Task<Spoken> RunSpeakingPhaseAsync(
         IChatGroupGrain chatGroupGrain,
@@ -551,14 +549,15 @@ public sealed class ResponsePipeline(
         var knot = Knots.Of(self.Id);
         var held = carrying is null ? CarriedSnapshot.None : await carrying.ReadAsync(carriedPartyId, self.Id);
         var pressable = carrying is null
-            ? Array.Empty<LettingOn.Item>()
-            : (IReadOnlyList<LettingOn.Item>)LettingOn.Items(knot?.Knot, held, fullParticipants, self.Id);
+            ? new List<LettingOn.Item>()
+            : LettingOn.Items(knot?.Knot, held, fullParticipants, self.Id)
+                .Concat(Crossing.Items(answering is null ? Array.Empty<Want>() : await carrying.WantsAsync(carriedPartyId, self.Id, fullParticipants), held)).ToList();
         var company = pressable.Count == 0 ? null : await CompanyAsync(carriedPartyId, self.Id, fullParticipants);
         var weighing = Gravity.WeighAsync(judge.For(self.Id), self.Name,
             Gravity.State(self.Name, Gravity.Bio(self, livedSheet), self.Id, fullParticipants, history, answering, turnInstruction, inPerson,
                 bent?.Standpoint, LettingOn.State(self.Name, knot?.Knot, pressable, DateTimeOffset.UtcNow, company), gone),
             recalled.Select(r => r.Snippet).ToList(), logger, ct, axes: Bents.Axes(self.Id),
-            carrying: new Gravity.Carrying(knot?.Knot, pressable, held.Give));
+            carrying: new Gravity.Carrying(knot?.Knot, pressable, held.Give, held.Spent));
         var skill = await KnowHowAsync(chatGroupGrain, self.Id, history);
         var presence = await PresenceAsync(chatGroupGrain, self, fullParticipants, World.Skills.SkillRules.Render(skill));
         if (livedSheet is { } lived)
@@ -569,9 +568,9 @@ public sealed class ResponsePipeline(
         var gravity = weighed.Gravity;
         var stirred = weighed.Stirred;
         if (stirred is not null)
-            logger.LogInformation("Persona {PersonaName} is pressed on {What} and {Outcome} (odds {Odds:F2}, give {Give:F2})",
-                personaName, stirred.IsKnot ? "the sore place" : $"something unsaid to {stirred.What.Toward}", stirred.Show ? "lets it show" : "covers it",
-                stirred.Odds, held.Give);
+            logger.LogInformation("Persona {PersonaName} is pressed on {What} and {Outcome} (odds {Odds:F2}, give {Give:F2}, spent {Spent:F2})",
+                personaName, stirred.Kind == CarriedKind.Unsaid ? $"something unsaid to {stirred.What.Toward}" : LettingOn.Name(stirred.Kind),
+                stirred.Show ? "lets it show" : "covers it", stirred.Odds, held.Give, held.Spent);
         var mind = await minding;
         var (turns, intentIsTheirs) = Woven(mind, chatGroupId, window, turnInstruction);
 
@@ -651,6 +650,7 @@ public sealed class ResponsePipeline(
                     intentIsTheirs: intentIsTheirs,
                     mayThink: mayThink,
                     stirred: stirred is null ? null : LettingOn.Cue(stirred, knot?.Knot),
+                    shows: stirred is { Show: true },
                     lens: knot?.Lens);
                 logger.LogInformation("Persona {PersonaName} speaks with gravity {Gravity} and drew a {Length} line for message {MessageId}{Passed}",
                     personaName, gravity is { } g ? g.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "unweighed", result.Length, messageId,
@@ -695,6 +695,7 @@ public sealed class ResponsePipeline(
         }
 
         Action? remember = null;
+        Guid? openedTo = null;
         if (result is { Passed: false } && !string.IsNullOrWhiteSpace(result.Message))
         {
             var effort = bent is { Tack: not Bent.Unset } && skill?.Id == World.Skills.TackSkills.Id(bent.Tack)
@@ -703,6 +704,7 @@ public sealed class ResponsePipeline(
             var at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var said = result;
             var towardId = Carrying.Toward(self.Id, answering, fullParticipants);
+            if (stirred is { Show: true }) openedTo = stirred.What.Unsaid?.TowardId ?? towardId;
             var towardName = fullParticipants.Where(p => p.Id == towardId).Select(p => p.Name).FirstOrDefault();
             remember = () =>
             {
@@ -711,7 +713,7 @@ public sealed class ResponsePipeline(
                 carrying?.After(carriedPartyId, self.Id, self.Name, towardId, towardName, stirred, said.Message!, said.Aside);
             };
         }
-        return new Spoken(result!, memory, autoDeployed, remember);
+        return new Spoken(result!, memory, autoDeployed, remember, openedTo);
     }
 
     private async Task<IReadOnlyDictionary<Guid, string>?> GoneAsync(IChatGroupGrain chatGroupGrain, IReadOnlyList<ParticipantView> present, IReadOnlyList<ChatMessage> history)

@@ -82,7 +82,8 @@ Baseline, Wereld Twee, 2026-12-05 19:37 to 23:02 UTC, 224 Life turns of 13 Perso
 - **A thought before a line, when the moment weighs.** When Gravity draws the longest line, the voice is asked for
   a sentence or two of their inner voice first, inside `<aside>…</aside>`, the way a novel would give it.
   Whatever the voice writes inside those tags, invited or not, is taken out of the line. An invited one is kept in
-  the Mind as an Aside and stored as the message's `Reasoning`; an uninvited one is dropped and logged, so that
+  the Mind as an Aside and stored on the message (as its `Reasoning` until ADR 0082, since then as its `Aside`, which
+  only an author sees); an uninvited one is dropped and logged, so that
   when a Persona stops to think stays System One's call and the habit can't feed itself. A voice that only thought
   and wrote no line is asked again, for the line only.
 - **A line Claude declines is asked again without the Mind.** The Mind may cost a Persona a retry, never a reply.

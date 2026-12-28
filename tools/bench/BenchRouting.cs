@@ -6,9 +6,9 @@ public static class BenchRouting
 {
     public const string ModelVariable = "BENCH_ANTHROPIC_MODEL";
 
-    private const JobComplexity Tiers = JobComplexity.General | JobComplexity.CharacterVoice | JobComplexity.CharacterThoughts;
+    private const JobComplexity Tiers = JobComplexity.General | JobComplexity.CharacterVoice | JobComplexity.CharacterThoughts | JobComplexity.CharacterDepth;
 
-    private static readonly JobComplexity[] Shown = { JobComplexity.General, JobComplexity.CharacterVoice, JobComplexity.CharacterThoughts };
+    private static readonly JobComplexity[] Shown = { JobComplexity.General, JobComplexity.CharacterVoice, JobComplexity.CharacterThoughts, JobComplexity.CharacterDepth };
 
     public static string? AnthropicModel()
         => Environment.GetEnvironmentVariable(ModelVariable) is { Length: > 0 } model ? model.Trim() : null;

@@ -47,7 +47,7 @@ public partial class WorldLifeTest
         var grain = CarriedOf(partyId, denise);
         var held = await grain.HoldAsync(Guid.NewGuid(), "I told him the release was fine when it wasn't.", kept: true);
 
-        await grain.PressedAsync(held!.Id, show: false);
+        await grain.PressedAsync(CarriedKind.Unsaid, held!.Id, show: false);
 
         var after = Assert.Single((await grain.GetAsync()).Unsaid);
         Assert.Equal(1, after.Covered);
@@ -62,13 +62,13 @@ public partial class WorldLifeTest
 
         Assert.Null(await grain.AppraisedAsync(1));
 
-        await grain.PressedAsync(null, show: false);
+        await grain.PressedAsync(CarriedKind.Knot, null, show: false);
         Assert.Null(await grain.AppraisedAsync(1));
 
-        await grain.PressedAsync(null, show: true);
+        await grain.PressedAsync(CarriedKind.Knot, null, show: true);
         var moved = await grain.AppraisedAsync(1);
 
-        Assert.Equal(CarriedRules.StartGive + CarriedRules.GiveStep, moved!.Value, 6);
+        Assert.Equal(CarriedRules.Moved(CarriedRules.StartGive, 1), moved!.Value, 4);
         Assert.Null(await grain.AppraisedAsync(1));
 
         var carried = await grain.GetAsync();
@@ -83,10 +83,43 @@ public partial class WorldLifeTest
         var (partyId, denise) = await _fx.CreateWorldAsync();
         var grain = CarriedOf(partyId, denise);
 
-        await grain.PressedAsync(null, show: true);
+        await grain.PressedAsync(CarriedKind.Knot, null, show: true);
         var moved = await grain.AppraisedAsync(0);
 
-        Assert.Equal(CarriedRules.StartGive - CarriedRules.GiveStep, moved!.Value, 6);
+        Assert.Equal(CarriedRules.Moved(CarriedRules.StartGive, 0), moved!.Value, 4);
+    }
+
+    [Fact]
+    public async Task Carried_ShowingSpendsMoreThanCovering_AndAnAuthorsGiveIsWhereItLives()
+    {
+        var (partyId, denise) = await _fx.CreateWorldAsync();
+        var grain = CarriedOf(partyId, denise);
+        Assert.Equal(0, (await grain.GetAsync()).Spent);
+
+        await grain.PressedAsync(CarriedKind.Want, null, show: false);
+        Assert.Equal(CarriedRules.CoveredCosts, (await grain.GetAsync()).Spent, 3);
+        await grain.PressedAsync(CarriedKind.Knot, null, show: true);
+        await grain.SetGiveAsync(0.8);
+
+        var carried = await grain.GetAsync();
+        Assert.Equal(CarriedRules.CoveredCosts + CarriedRules.ShownCosts, carried.Spent, 3);
+        Assert.True(carried.WantPressedAt > 0);
+        Assert.Equal(0.8, carried.Give, 3);
+        Assert.Equal(1, carried.Shown);
+        Assert.Equal(0, carried.Covered);
+    }
+
+    [Fact]
+    public async Task Carrying_NothingIsHeldBackRightAfterSomethingWasShown()
+    {
+        var (partyId, denise) = await _fx.CreateWorldAsync();
+        var judge = new CarryingJudge(kept: 1);
+        var drawn = new LettingOn.Stirred(new LettingOn.Item(LettingOn.KnotOption, null, null, 0), Show: true, Odds: 0.7);
+
+        await CarryingWith(judge).AfterAsync(partyId, denise, "Denise", Guid.NewGuid(), "Anne", drawn, "I would have come back.", HeldBack);
+
+        Assert.Equal(0, judge.Asked);
+        Assert.Empty((await CarriedOf(partyId, denise).GetAsync()).Unsaid);
     }
 
     [Fact]

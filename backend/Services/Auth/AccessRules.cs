@@ -3,7 +3,7 @@ using PartyTown.World;
 
 namespace PartyTown.Services.Auth;
 
-public sealed record Viewer(Guid? PlayerId, bool SignedIn = true)
+public sealed record Viewer(Guid? PlayerId, bool SignedIn = true, bool Admin = false)
 {
     public static readonly Viewer Anonymous = new(null, false);
 }
@@ -26,6 +26,11 @@ public static class AccessRules
 
     public static bool CanSeeRoom(Viewer viewer, IReadOnlyCollection<Guid>? privateMembers)
         => privateMembers is null || (viewer.PlayerId is { } id && privateMembers.Contains(id));
+
+    public static bool CanSeeMinds(Viewer viewer) => viewer.Admin;
+
+    public static ChatMessage Shown(Viewer viewer, ChatMessage message)
+        => CanSeeMinds(viewer) ? message : message with { Aside = null, Reasoning = null, OpenedTo = null };
 
     public static bool CanSeeActivity(Viewer viewer, WorldActivity activity, IReadOnlySet<Guid> humans) => activity.App switch
     {

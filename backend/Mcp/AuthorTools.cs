@@ -64,7 +64,7 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
         var carried = await CarriedOf(participantId).GetAsync();
         var names = (await grains.GetGrain<IPartyGrain>(World).GetCastAsync()).ToDictionary(c => c.Id, c => c.Name);
         var now = DateTimeOffset.UtcNow;
-        var lines = new List<string> { $"{persona.Name}: give {carried.Give:F2} · the sore place shown {carried.Shown}×, covered {carried.Covered}×" };
+        var lines = new List<string> { $"{persona.Name}: give {carried.Give:F2} · the sore place shown {carried.Shown}×, covered {carried.Covered}× · {CarriedRules.Worn(carried.Spent)}" };
         if (carried.Unsaid.Count == 0) lines.Add("Nothing unsaid.");
         lines.AddRange(carried.Unsaid.Select(u =>
             $"Not said to {names.GetValueOrDefault(u.TowardId, "someone gone")}, {CarriedRules.For(u.Since, now)}{(u.Kept ? ", authored" : string.Empty)}{(u.Covered > 0 ? $", kept back {u.Covered}×" : string.Empty)}: \"{u.Text}\" (id {u.Id})"));
@@ -96,7 +96,7 @@ public sealed class AuthorTools(IGrainFactory grains, IOptions<McpOptions> mcp)
         return "Gone.";
     });
 
-    [McpServerTool(Name = "set_give"), Description("Admins: set someone's Give in this World, 0 to 1: how far their Knot has loosened. It starts at 0.2 and moves by itself when letting something show goes well or badly.")]
+    [McpServerTool(Name = "set_give"), Description("Admins: set someone's Give in this World, 0 to 1: how far their Knot has loosened. It starts at 0.2, moves a little when letting something show goes well and more when it goes badly, and drifts back over days to what you set here.")]
     public Task<string> SetGiveAsync(ClaimsPrincipal user, [Description(Whom)] Guid participantId, [Description("0 guarded, 1 open.")] double give) => Guard(async () =>
     {
         RequireAdmin(user);

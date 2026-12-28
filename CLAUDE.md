@@ -20,7 +20,7 @@ A Persona's first-person calls (the Life voicing, a spoken line, a mull) continu
 
 What gets to a Persona is their Bent, with a Tack on top (ADR 0075): `backend/World/Self/Bent.cs`. An author sets Leanings, six numbers the Bent and Tack are read off (ADR 0078): `backend/World/Self/Leanings.cs`. It reaches a model only as a Standpoint, a sentence with no label, in the state of what weighs for them; never in a prompt that speaks or thinks as them.
 
-What a Persona carries is weighed, not always on (ADR 0080): a Knot (sore, cover, want) and a Lens are Nature, an Unsaid and Give are per World, in `backend/World/Self/` (`Knot.cs`, `Carried.cs`, `LettingOn.cs`, `Carrying.cs`). The Knot is state for System One in the Gravity call and reaches the voice only as a cue when Letting on draws it; never put it in the lived sheet or describe it to the voice. A line in a Place may carry one Gesture (`Gesture.cs`).
+What a Persona carries is weighed, not always on (ADR 0080): a Knot (sore, cover, want) and a Lens are Nature, an Unsaid and Give are per World, in `backend/World/Self/` (`Knot.cs`, `Carried.cs`, `LettingOn.cs`, `Crossing.cs`, `Carrying.cs`). Opening up spends something, so depth stays rare, and a want can be crossed too (ADR 0082). An Aside, the thought before a line, goes to admins only. The Knot is state for System One in the Gravity call and reaches the voice only as a cue when Letting on draws it; never put it in the lived sheet or describe it to the voice. A line in a Place may carry one Gesture (`Gesture.cs`).
 
 Domain terminology and architecture overview: `CONTEXT.md`. Design decisions: `docs/adr/`.
 

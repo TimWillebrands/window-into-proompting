@@ -89,7 +89,7 @@ public sealed class ChatGroupGrain(ILogger<ChatGroupGrain> logger)
         switch (outcome)
         {
             case TurnOutcome.Spoke s:
-                await AppendMessageAsync(turnId, s.Content, s.Reasoning, s.Appraisal, s.Metadata, trigger);
+                await AppendMessageAsync(turnId, s, trigger);
                 break;
             case TurnOutcome.Declined d:
                 await MarkGenerationStoppedAsync(turnId, d.Appraisal, trigger);
@@ -191,10 +191,7 @@ public sealed class ChatGroupGrain(ILogger<ChatGroupGrain> logger)
 
     private async Task AppendMessageAsync(
         int messageId,
-        string content,
-        string? reasoning,
-        string? appraisal,
-        ChatMessageMetadata? metadata,
+        TurnOutcome.Spoke spoke,
         int? triggeredByMessageId)
     {
 
@@ -206,14 +203,16 @@ public sealed class ChatGroupGrain(ILogger<ChatGroupGrain> logger)
         RaiseEvent(new ChatGroupGenerationCompletedEvent
         {
             MessageId = messageId,
-            Content = content,
-            Reasoning = reasoning,
-            Appraisal = appraisal,
+            Content = spoke.Content,
+            Reasoning = spoke.Reasoning,
+            Appraisal = spoke.Appraisal,
             SenderId = senderId,
             HeardBy = earshot?.HeardBy,
             Volume = earshot?.Volume,
+            Aside = spoke.Aside,
+            OpenedTo = spoke.OpenedTo,
             SendAt = sendAt,
-            Metadata = metadata,
+            Metadata = spoke.Metadata,
             TriggeredByMessageId = triggeredByMessageId
         });
         await ConfirmEvents();
@@ -442,9 +441,6 @@ public sealed class ChatGroupGrain(ILogger<ChatGroupGrain> logger)
     public Task<IReadOnlyList<RaceEvaluation>> GetRaceEvaluationsAsync()
         => Task.FromResult<IReadOnlyList<RaceEvaluation>>(State.RaceEvaluations.ToList());
 
-    public Task<int> CountTrailingAssistantMessagesAsync()
-        => Task.FromResult(Services.ResponsePipeline.UrgeMath.CountExchangeRounds(State.Messages));
-
     private Task NotifyAllParticipantsAsync(ChatMessage triggeringMessage, CancellationToken ct = default)
     {
         var chatGroupId = this.GetPrimaryKey();
@@ -561,9 +557,6 @@ public interface IChatGroupGrain : IGrainWithGuidKey
 
     [Alias("GetMessagesUntilAsync")]
     Task<List<ChatMessage>> GetMessagesUntilAsync(int messageId, Guid? listener = null);
-
-    [Alias("CountTrailingAssistantMessagesAsync")]
-    Task<int> CountTrailingAssistantMessagesAsync();
 }
 
 [GenerateSerializer, Alias(nameof(ChatGroupState))]
@@ -666,6 +659,8 @@ public sealed record class ChatGroupState
             target.TriggeredByMessageId = @event.TriggeredByMessageId;
         target.HeardBy = @event.HeardBy;
         target.Volume = @event.Volume;
+        target.Aside = @event.Aside;
+        target.OpenedTo = @event.OpenedTo;
     }
 
     public void Apply(ChatGroupGenerationStoppedEvent @event)
@@ -844,6 +839,8 @@ public sealed record class ChatGroupGenerationCompletedEvent : ChatGroupEvent
     [Id(7)] public int? TriggeredByMessageId { get; set; }
     [Id(8)] public List<Guid>? HeardBy { get; set; }
     [Id(9)] public string? Volume { get; set; }
+    [Id(10)] public string? Aside { get; set; }
+    [Id(11)] public Guid? OpenedTo { get; set; }
 }
 
 [GenerateSerializer, Alias(nameof(ChatGroupGenerationStoppedEvent))]

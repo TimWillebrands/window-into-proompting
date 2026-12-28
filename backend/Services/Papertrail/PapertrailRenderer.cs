@@ -81,6 +81,7 @@ public static class PapertrailRenderer
             SenderName = senderName,
             Content = message.Content,
             Reasoning = message.Reasoning,
+            Aside = message.Aside,
             Appraisal = TryParseAppraisal(message.Appraisal),
             Provider = message.Metadata?.Provider,
             Model = message.Metadata?.ModelName,
@@ -218,6 +219,7 @@ public sealed class PapertrailEntry
     public string SenderName { get; init; } = "";
     public string? Content { get; init; }
     public string? Reasoning { get; init; }
+    public string? Aside { get; init; }
     public AppraisalSummary? Appraisal { get; init; }
     public string? Provider { get; init; }
     public string? Model { get; init; }

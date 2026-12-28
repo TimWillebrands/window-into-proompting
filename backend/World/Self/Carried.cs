@@ -23,6 +23,19 @@ public sealed class CarriedState
     [Id(4)] public bool ShownOpen { get; set; }
     [Id(5)] public int Shown { get; set; }
     [Id(6)] public int Covered { get; set; }
+    [Id(7)] public double Spent { get; set; }
+    [Id(8)] public long SpentAt { get; set; }
+    [Id(9)] public double GiveHome { get; set; } = CarriedRules.StartGive;
+    [Id(10)] public long GiveAt { get; set; }
+    [Id(11)] public long WantPressedAt { get; set; }
+}
+
+[GenerateSerializer, Alias("PartyTown.World.Self.CarriedKind")]
+public enum CarriedKind
+{
+    Knot = 0,
+    Unsaid = 1,
+    Want = 2,
 }
 
 [GenerateSerializer, Alias("PartyTown.World.Self.CarriedSnapshot")]
@@ -33,6 +46,8 @@ public sealed record class CarriedSnapshot
     [Id(2)] public long KnotPressedAt { get; init; }
     [Id(3)] public int Shown { get; init; }
     [Id(4)] public int Covered { get; init; }
+    [Id(5)] public double Spent { get; init; }
+    [Id(6)] public long WantPressedAt { get; init; }
 
     public static readonly CarriedSnapshot None = new();
 }
@@ -40,17 +55,39 @@ public sealed record class CarriedSnapshot
 public static class CarriedRules
 {
     public const double StartGive = 0.2;
-    public const double GiveStep = 0.08;
+    public const double GiveUp = 0.15;
+    public const double GiveDown = 0.5;
+    public static readonly TimeSpan GiveHalfLife = TimeSpan.FromDays(4);
     public const double GiveLean = 0.5;
-    public const int MaxPerPerson = 2;
-    public const int MaxTotal = 6;
+    public const int MaxTotal = 3;
     public const int UnsaidMax = 220;
     public const double SameAt = 0.5;
     public static readonly TimeSpan KnotExpected = TimeSpan.FromMinutes(45);
     public static readonly TimeSpan UnsaidExpected = TimeSpan.FromMinutes(20);
-    public static readonly TimeSpan FadesAfter = TimeSpan.FromDays(14);
+    public static readonly TimeSpan WantExpected = TimeSpan.FromMinutes(45);
+    public static readonly TimeSpan FadesAfter = TimeSpan.FromDays(7);
+    public static readonly TimeSpan StandsFor = TimeSpan.FromDays(1);
     public static readonly TimeSpan ShownFor = TimeSpan.FromMinutes(45);
     public const double ExpectedFloor = 0.15;
+
+    public const double ShownCosts = 1;
+    public const double CoveredCosts = 0.5;
+    public const double SpentDamp = 0.45;
+    public static readonly TimeSpan SpentHalfLife = TimeSpan.FromHours(3);
+
+    public static double Spent(double spent, long spentAt, DateTimeOffset now) => Math.Max(0, spent) * Left(spentAt, now, SpentHalfLife);
+
+    public static string Worn(double spent) => spent switch
+    {
+        < 0.25 => "nothing opened lately",
+        < 1 => "opened a little today",
+        _ => "worn out from opening up",
+    } + $" (spent {spent.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)})";
+
+    public static double Willing(double spent) => Math.Pow(SpentDamp, Math.Max(0, spent));
+
+    private static double Left(long at, DateTimeOffset now, TimeSpan halfLife)
+        => Math.Pow(0.5, Math.Max(0, now.ToUnixTimeMilliseconds() - at) / halfLife.TotalMilliseconds);
 
     public static double Expected(long pressedAt, DateTimeOffset now, TimeSpan window)
     {
@@ -61,12 +98,28 @@ public static class CarriedRules
 
     public static double Lean(double give) => GiveLean + Math.Clamp(give, 0, 1);
 
-    public static double Moved(double give, double better) => Math.Clamp(give + GiveStep * (Math.Clamp(better, 0, 1) - 0.5) * 2, 0, 1);
+    public static double Moved(double give, double better)
+    {
+        var went = (Math.Clamp(better, 0, 1) - 0.5) * 2;
+        return Math.Clamp(give + (went > 0 ? GiveUp * went * (1 - give) : GiveDown * went * give), 0, 1);
+    }
+
+    public static double Give(double give, double home, long giveAt, DateTimeOffset now) => home + (give - home) * Left(giveAt, now, GiveHalfLife);
+
+    private static long Last(Unsaid u) => Math.Max(u.TouchedAt, u.PressedAt);
 
     public static bool Faded(Unsaid unsaid, DateTimeOffset now)
-        => !unsaid.Kept && now.ToUnixTimeMilliseconds() - Math.Max(unsaid.TouchedAt, unsaid.PressedAt) > FadesAfter.TotalMilliseconds;
+        => !unsaid.Kept && now.ToUnixTimeMilliseconds() - Last(unsaid) > FadesAfter.TotalMilliseconds;
 
-    public static List<Unsaid> Live(IEnumerable<Unsaid> unsaid, DateTimeOffset now) => unsaid.Where(u => !Faded(u, now)).ToList();
+    public static List<Unsaid> Live(IEnumerable<Unsaid> unsaid, DateTimeOffset now)
+    {
+        var there = unsaid.Where(u => !Faded(u, now)).ToList();
+        var authored = there.Where(u => u.Kept).ToList();
+        var own = there.Where(u => !u.Kept && authored.All(a => a.TowardId != u.TowardId))
+            .GroupBy(u => u.TowardId).Select(g => g.MaxBy(Last)!)
+            .OrderByDescending(Last).Take(Math.Max(0, MaxTotal - authored.Count)).ToHashSet();
+        return there.Where(u => u.Kept || own.Contains(u)).ToList();
+    }
 
     public static bool Same(string a, string b) => TakingStock.Overlap(a, b) >= SameAt;
 
@@ -87,12 +140,13 @@ public static class CarriedRules
             result = live[same];
             return live;
         }
+        if (!kept && live.Any(u => u.TowardId == towardId && (u.Kept || at - Last(u) < StandsFor.TotalMilliseconds))) return live;
         var added = new Unsaid { TowardId = towardId, Text = clean, Since = at, TouchedAt = at, Kept = kept };
         result = added;
+        live.RemoveAll(u => u.TowardId == towardId && !u.Kept);
         live.Add(added);
-        Unsaid? Oldest(IEnumerable<Unsaid> among) => among.Where(u => !u.Kept && u.Id != added.Id).OrderBy(u => Math.Max(u.TouchedAt, u.PressedAt)).FirstOrDefault();
-        while (live.Count(u => u.TowardId == towardId) > MaxPerPerson && Oldest(live.Where(u => u.TowardId == towardId)) is { } one) live.Remove(one);
-        while (live.Count > MaxTotal && Oldest(live) is { } any) live.Remove(any);
+        live = Live(live, now);
+        if (!live.Contains(added)) result = null;
         return live;
     }
 
@@ -122,12 +176,16 @@ public sealed class PersonaCarriedGrain(
         return Task.FromResult(new CarriedSnapshot
         {
             Unsaid = CarriedRules.Live(state.State.Unsaid, now),
-            Give = state.State.Give,
+            Give = GiveNow(now),
             KnotPressedAt = state.State.KnotPressedAt,
+            WantPressedAt = state.State.WantPressedAt,
             Shown = state.State.Shown,
             Covered = state.State.Covered,
+            Spent = CarriedRules.Spent(state.State.Spent, state.State.SpentAt, now),
         });
     }
+
+    private double GiveNow(DateTimeOffset now) => CarriedRules.Give(state.State.Give, state.State.GiveHome, state.State.GiveAt, now);
 
     public async Task<Unsaid?> HoldAsync(Guid towardId, string text, bool kept)
     {
@@ -143,16 +201,18 @@ public sealed class PersonaCarriedGrain(
         return true;
     }
 
-    public async Task PressedAsync(Guid? unsaidId, bool show)
+    public async Task PressedAsync(CarriedKind kind, Guid? unsaidId, bool show)
     {
-        var at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        if (unsaidId is { } id)
+        var now = DateTimeOffset.UtcNow;
+        var at = now.ToUnixTimeMilliseconds();
+        if (kind == CarriedKind.Unsaid)
         {
-            var i = state.State.Unsaid.FindIndex(u => u.Id == id);
+            var i = state.State.Unsaid.FindIndex(u => u.Id == unsaidId);
             if (i < 0) return;
             var u = state.State.Unsaid[i];
             state.State.Unsaid[i] = u with { PressedAt = at, Covered = show ? u.Covered : u.Covered + 1 };
         }
+        else if (kind == CarriedKind.Want) state.State.WantPressedAt = at;
         else
         {
             state.State.KnotPressedAt = at;
@@ -164,6 +224,8 @@ public sealed class PersonaCarriedGrain(
             }
             else state.State.Covered++;
         }
+        state.State.Spent = CarriedRules.Spent(state.State.Spent, state.State.SpentAt, now) + (show ? CarriedRules.ShownCosts : CarriedRules.CoveredCosts);
+        state.State.SpentAt = at;
         await state.WriteStateAsync();
     }
 
@@ -171,15 +233,21 @@ public sealed class PersonaCarriedGrain(
     {
         if (!state.State.ShownOpen) return null;
         state.State.ShownOpen = false;
-        var fresh = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - state.State.ShownAt <= CarriedRules.ShownFor.TotalMilliseconds;
-        if (fresh) state.State.Give = CarriedRules.Moved(state.State.Give, better);
+        var now = DateTimeOffset.UtcNow;
+        var fresh = now.ToUnixTimeMilliseconds() - state.State.ShownAt <= CarriedRules.ShownFor.TotalMilliseconds;
+        if (fresh)
+        {
+            state.State.Give = CarriedRules.Moved(GiveNow(now), better);
+            state.State.GiveAt = now.ToUnixTimeMilliseconds();
+        }
         await state.WriteStateAsync();
         return fresh ? state.State.Give : null;
     }
 
     public async Task SetGiveAsync(double give)
     {
-        state.State.Give = Math.Clamp(give, 0, 1);
+        state.State.Give = state.State.GiveHome = Math.Clamp(give, 0, 1);
+        state.State.GiveAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         await state.WriteStateAsync();
     }
 
@@ -197,7 +265,7 @@ public interface IPersonaCarriedGrain : IGrainWithStringKey
     [Alias("GetAsync")] Task<CarriedSnapshot> GetAsync();
     [Alias("HoldAsync")] Task<Unsaid?> HoldAsync(Guid towardId, string text, bool kept);
     [Alias("DropAsync")] Task<bool> DropAsync(Guid unsaidId);
-    [Alias("PressedAsync")] Task PressedAsync(Guid? unsaidId, bool show);
+    [Alias("PressedAsync")] Task PressedAsync(CarriedKind kind, Guid? unsaidId, bool show);
     [Alias("AppraisedAsync")] Task<double?> AppraisedAsync(double better);
     [Alias("SetGiveAsync")] Task SetGiveAsync(double give);
     [Alias("ForgetAsync")] Task ForgetAsync(Guid towardId);

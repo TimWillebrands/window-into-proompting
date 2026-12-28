@@ -44,6 +44,12 @@ public record class ChatMessage
 
     [Id(13)]
     public string? Volume { get; set; }
+
+    [Id(14)]
+    public string? Aside { get; set; }
+
+    [Id(15)]
+    public Guid? OpenedTo { get; set; }
 }
 
 [GenerateSerializer, Alias(nameof(ChatMessageMetadata))]

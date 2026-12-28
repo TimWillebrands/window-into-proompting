@@ -194,7 +194,6 @@ public class ExchangeRoundsTest
         chatGroup.Setup(g => g.GetCastAsync()).ReturnsAsync(RoomCast.Create(
             cast, new HashSet<Guid> { Alice, Bob }, ChatGroupKinds.Direct));
         chatGroup.Setup(g => g.GetMessagesUntilAsync(It.IsAny<int>(), It.IsAny<Guid?>())).ReturnsAsync(history);
-        chatGroup.Setup(g => g.CountTrailingAssistantMessagesAsync()).ReturnsAsync(UrgeMath.CountExchangeRounds(history));
         chatGroup.Setup(g => g.RecordSkippedTurnAsync(
             It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<string>())).Returns(Task.CompletedTask);
         chatGroup.Setup(g => g.BeginTurnAsync(It.IsAny<Guid>(), It.IsAny<int?>())).ReturnsAsync(999);

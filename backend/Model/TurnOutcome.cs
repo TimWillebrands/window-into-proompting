@@ -8,7 +8,9 @@ public abstract record class TurnOutcome
         [property: Id(0)] string Content,
         [property: Id(1)] string? Reasoning,
         [property: Id(2)] string? Appraisal,
-        [property: Id(3)] ChatMessageMetadata? Metadata) : TurnOutcome;
+        [property: Id(3)] ChatMessageMetadata? Metadata,
+        [property: Id(4)] string? Aside = null,
+        [property: Id(5)] Guid? OpenedTo = null) : TurnOutcome;
 
     [GenerateSerializer, Alias("TurnOutcome.Declined")]
     public sealed record class Declined([property: Id(0)] string? Appraisal) : TurnOutcome;

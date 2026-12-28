@@ -162,6 +162,8 @@ public enum JobComplexity
     CharacterThoughts = 4,
 
     Decisions = 8,
+
+    CharacterDepth = 16,
 }
 
 [GenerateSerializer]

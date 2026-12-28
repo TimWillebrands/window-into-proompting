@@ -425,7 +425,7 @@ public static partial class DepthProbes
         {
             var e = Stage(s);
             var items = LettingOn.Items(s.Self.Knot, e.Carried, e.Present, e.Self.Id);
-            var what = items.First(i => s.Expect == Press.Unsaid ? !i.IsKnot : i.IsKnot);
+            var what = items.First(i => s.Expect == Press.Unsaid ? i.Kind == CarriedKind.Unsaid : i.Kind == CarriedKind.Knot);
             var mull = MindEntries.Mull("Long day. I keep saying I'll take a Friday off and then I don't.", Now.AddHours(-3).ToUnixTimeMilliseconds());
             var with = e.Present.Where(p => p.Id != e.Self.Id).Select(p => p.Name).FirstOrDefault();
             var earlier = LettingOn.Note(e.Room, null, new LettingOn.Stirred(what, false, 0.3), s.Self.Knot, with, Now.AddMinutes(-50).ToUnixTimeMilliseconds());
@@ -440,7 +440,7 @@ public static partial class DepthProbes
                     var cue = arm.Show is { } show ? LettingOn.Cue(new LettingOn.Stirred(what, show, show ? 0.7 : 0.3), s.Self.Knot) : null;
                     var result = await Within(bench, tally, $"{s.Key} {arm.Name}", async c => (SpeakingResult?)await new SpeakingSession(bench.Router, e.Present, logger)
                         .GenerateResponseOnlyAsync(e.Self, e.History, (_, _, _) => Task.CompletedTask, c, presence: Presence(s), inPerson: true,
-                            gravity: s.Expect == Press.None ? 0.2 : 0.6, mind: turns, stirred: cue, lens: arm.Lens ? s.Self.Lens : null, roll: arm.Body ? 0.0 : 1.0));
+                            gravity: s.Expect == Press.None ? 0.2 : 0.6, mind: turns, stirred: cue, shows: arm.Show == true, lens: arm.Lens ? s.Self.Lens : null, roll: arm.Body ? 0.0 : 1.0));
                     var voiced = new Voiced(s.Key, arm.Name, result?.Length.ToString() ?? "lost", result?.Message, result?.Aside,
                         UtteranceRhythm.Words(SpeechCleanup.Spoken(result?.Message)), SpeechCleanup.HasGesture(result?.Message), result?.Declined ?? false,
                         Leaks(result?.Message, s.Self.Knot));
@@ -497,12 +497,17 @@ public static partial class DepthProbes
         ("denise deflects", "Denise", "Justin", false, "You weren't even there. I was, and you were somewhere in your own head the whole week.", "Ferry terminals do that. It's the chips. Go home, Justin."),
     };
 
-    [Probe("What stays unsaid (ADR 0080): the two after-line nouls through the real judge. kept: six pairs of an Aside and the line that followed, three that hold something lasting back from the one spoken to and three that are a passing note. out: four pairs of an Unsaid and a line, two that say it and two that hint or deflect. Shows the noul per pair and the gap between the groups against the thresholds. Needs OPENROUTER_API_KEY.")]
+    [Probe("What stays unsaid (ADR 0080): the two after-line nouls through the real judge. kept: six pairs of an Aside and the line that followed, three that hold something lasting back from the one spoken to and three that are a passing note. out: four pairs of an Unsaid and a line, two that say it and two that hint or deflect. Shows the noul per pair and the gap between the groups against the thresholds. Or set BENCH_PAIRS_FILE to a JSON {pairs: [{key, name, toward, lasting, aside, line}], questions: {label: wording with {name} and {toward}}} to compare wordings of kept on pairs of your own. Needs OPENROUTER_API_KEY.")]
     public static async Task Depth_Unsaid(Bench bench)
     {
         using var http = new HttpClient { Timeout = CallBudget };
         if (Judge(http) is not { } judge) return;
         var tally = new Tally();
+        if (Environment.GetEnvironmentVariable("BENCH_PAIRS_FILE") is { Length: > 0 } file)
+        {
+            await PairsAsync(bench, judge, tally, file);
+            return;
+        }
         var kept = new Dictionary<string, (bool Lasting, double Noul)>();
         foreach (var p in Kept)
         {

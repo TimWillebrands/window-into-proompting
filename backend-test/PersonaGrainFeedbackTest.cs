@@ -68,7 +68,6 @@ public class PersonaGrainFeedbackTest : TestKitBase
             partyGrain.Object.GetCastAsync().Result,
             new HashSet<Guid> { _personaId },
             ChatGroupKinds.Group));
-        chatGroup.Setup(g => g.CountTrailingAssistantMessagesAsync()).ReturnsAsync(2);
         chatGroup.Setup(g => g.NotifyStreamChunkAsync(It.IsAny<int>(), It.IsAny<MessageStreamEvent>()))
             .Returns(Task.CompletedTask);
         var outcomes = new List<TurnOutcome>();

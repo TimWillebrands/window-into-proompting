@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
 using PartyTown.Controllers;
+using PartyTown.Grains.Generation;
 using PartyTown.Model;
 using PartyTown.Services.Auth;
 using PartyTown.Services.Realtime;
@@ -190,6 +191,41 @@ public class AccessRulesTest
         Assert.False(FeedPrivacy.CanSee(Viewer.Anonymous, message, members, Humans));
         Assert.True(FeedPrivacy.CanSee(new Viewer(Me), message, members, Humans));
         Assert.True(FeedPrivacy.CanSee(Viewer.Anonymous, message, null, Humans));
+    }
+
+    [Fact]
+    public void AnAside_ReachesOnlyAnAdmin_AndTheLineReachesEveryone()
+    {
+        var said = new ChatMessage { MessageId = 3, SenderId = PersonaA, Content = "Ik zit naast je.", Aside = "Die ficus ziet er gezonder uit dan ik.", Reasoning = "provider notes", OpenedTo = Me };
+        var room = Guid.NewGuid();
+        var created = new RealtimeFrame("party.message.created", new PartyMessageCreatedData(Guid.Empty, room, said));
+        var snapshot = new RealtimeFrame("party.snapshot", new PartySnapshotData(Guid.Empty, room, new[] { said }, Array.Empty<PartyTown.Grains.SkippedTurn>(), Array.Empty<PartyTown.Grains.RaceEvaluation>()));
+        var admin = new Viewer(Me, Admin: true);
+
+        foreach (var frame in new[] { created, snapshot })
+        {
+            Assert.True(FeedPrivacy.HoldsMinds(frame));
+            Assert.Same(frame.Data, FeedPrivacy.Shown(admin, frame).Data);
+            foreach (var viewer in new[] { Viewer.Anonymous, new Viewer(Me), new Viewer(null) })
+            {
+                var sent = System.Text.Json.JsonSerializer.Serialize(FeedPrivacy.Shown(viewer, frame).Data, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+                Assert.Contains("Ik zit naast je.", sent);
+                Assert.DoesNotContain("ficus", sent);
+                Assert.DoesNotContain("provider notes", sent);
+                Assert.Contains("\"openedTo\":null", sent);
+            }
+        }
+        Assert.Equal("Die ficus ziet er gezonder uit dan ik.", said.Aside);
+    }
+
+    [Fact]
+    public void ReasoningWhileItIsWritten_ReachesOnlyAnAdmin()
+    {
+        RealtimeFrame Delta(string kind) => new("party.generation.delta", new PartyGenerationDeltaData(Guid.Empty, Guid.NewGuid(), 4, kind, "hm", false));
+
+        Assert.False(FeedPrivacy.CanSee(new Viewer(Me), Delta(LlmGenerationEvent.ReasoningChunk), null, Humans));
+        Assert.True(FeedPrivacy.CanSee(new Viewer(Me, Admin: true), Delta(LlmGenerationEvent.ReasoningChunk), null, Humans));
+        Assert.True(FeedPrivacy.CanSee(Viewer.Anonymous, Delta(LlmGenerationEvent.ContentChunk), null, Humans));
     }
 
     [Fact]

@@ -38,7 +38,7 @@ public static partial class MindProbes
                     Content = string.Join("\n", MindSpeech.InTheirHead(name),
                         UtteranceRhythm.Cue(full ? UtteranceRhythm.Length.Full : UtteranceRhythm.Length.Short),
                         SpeakingSession.OnlyTheLine(name, inPerson: false),
-                        full ? MindSpeech.MayThinkFirst(name, inPerson: false) : MindSpeech.LineOnly),
+                        full ? MindSpeech.MayThinkFirst(name, inPerson: false, Angle.Picture) : MindSpeech.LineOnly),
                 });
                 cases.Add(new ReplayCase(scene, stayed ? "with residue" : "without residue", messages));
             }
@@ -77,7 +77,7 @@ public static partial class MindProbes
                     JobComplexity = JobComplexity.CharacterVoice,
                 };
                 var text = await endpoint.CompleteOneShotAsync(job, bench.Cancellation);
-                return new ReplayRun(c.Trace, c.Variant, false, false, text.Length <= 160 ? text : text[..160] + "…");
+                return new ReplayRun(c.Trace, c.Variant, false, false, text.Length <= 700 ? text : text[..700] + "…");
             }
             catch (Exception ex) when (!bench.Cancellation.IsCancellationRequested)
             {

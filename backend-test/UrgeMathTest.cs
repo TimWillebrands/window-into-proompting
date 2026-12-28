@@ -16,6 +16,38 @@ public class UrgeMathTest
         Content = content,
     };
 
+    [Theory]
+    [InlineData(false, 2, false, 7, true)]
+    [InlineData(false, 2, false, 8, false)]
+    [InlineData(false, 2, true, 9, true)]
+    [InlineData(false, 2, true, 10, false)]
+    [InlineData(false, 3, false, 1, false)]
+    [InlineData(false, 3, true, 1, true)]
+    [InlineData(true, 0, false, 5, true)]
+    [InlineData(true, 0, false, 6, false)]
+    [InlineData(true, 0, true, 7, true)]
+    public void Addressed_JustTheTwoOfThemOrLaidOpenToThem_ForSoManyRounds(bool direct, int heardBy, bool opened, int rounds, bool expected)
+    {
+        var me = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var line = new ChatMessage
+        {
+            SenderId = other, SenderType = "assistant", Content = "ik had nee moeten zeggen.",
+            HeardBy = heardBy == 0 ? null : new[] { other, me, Guid.NewGuid() }.Take(heardBy).ToList(),
+            OpenedTo = opened ? me : null,
+        };
+
+        Assert.Equal(expected, UrgeMath.Addressed(line, direct, me, rounds));
+    }
+
+    [Fact]
+    public void Addressed_WhatWasLaidOpenToSomeoneElse_IsNotTheirs()
+    {
+        var me = Guid.NewGuid();
+        var line = new ChatMessage { SenderId = Guid.NewGuid(), HeardBy = new List<Guid> { me, Guid.NewGuid() }, OpenedTo = Guid.NewGuid() };
+        Assert.False(UrgeMath.Addressed(line, direct: false, me, 0));
+    }
+
     [Fact]
     public void CalculateResponseUrge_EmptyHistory_ReturnsZeroScores()
     {
