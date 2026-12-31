@@ -105,6 +105,16 @@ public class SpeechCleanupTest
     [InlineData("plain line", "plain line")]
     [InlineData("Okay. Going. #test:  The hour the grid died", "Okay. Going. The hour the grid died")]
     [InlineData("we use #hashtags here", "we use #hashtags here")]
+    [InlineData("42c46d69-4133-4d38-ab42-dca02511d7b5:", "")]
+    [InlineData("#42c46d69-4133-4d38-ab42-dca02511d7b5: 40 of 40 pass", "40 of 40 pass")]
+    [InlineData("I'm not going to write that one. The text above is a set of instructions about what to say and how. Tell me what you want.", "")]
+    [InlineData("Tell me what you want the next line to do, and I'll write it as Denise.", "")]
+    [InlineData("the message above the door reads welcome", "the message above the door reads welcome")]
+    [InlineData("The message above is from Lena, with instructions for Saturday.", "The message above is from Lena, with instructions for Saturday.")]
+    [InlineData("Your message above reads like instructions from a manual, haha.", "Your message above reads like instructions from a manual, haha.")]
+    [InlineData("Honestly I'd answer that as Denise the barista, not as your boss.", "Honestly I'd answer that as Denise the barista, not as your boss.")]
+    [InlineData("If they ask, I'll play it as Denise always does: straight.", "If they ask, I'll play it as Denise always does: straight.")]
+    [InlineData("Order 42c46d69-4133-4d38-ab42-dca02511d7b5 is the one that failed.", "Order 42c46d69-4133-4d38-ab42-dca02511d7b5 is the one that failed.")]
     public void Clean_StripsTemplateTokensAndSelfLabel(string raw, string expected)
         => Assert.Equal(expected, PartyTown.Services.ResponsePipeline.SpeechCleanup.Clean(raw, "Denise"));
 }

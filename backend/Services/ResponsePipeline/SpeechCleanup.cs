@@ -13,6 +13,16 @@ public static partial class SpeechCleanup
     [GeneratedRegex(@"^\s*(?:ERROR|Error|error)\s*:")]
     private static partial Regex ErrorPrefix();
 
+    [GeneratedRegex(@"^[ \t]*#?[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?::[ \t]*|[ \t]*$)", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    private static partial Regex SpeakerId();
+
+    [GeneratedRegex(@"(?:^|[.!?]\s+|\n\s*)(?:the|this) (?:text|prompt) above is (?:a (?:set|list|series) of |a prompt with |just |the )?instructions?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex TalksOfThePrompt();
+
+    private static bool StepsOut(string text, string? selfName)
+        => TalksOfThePrompt().IsMatch(text)
+            || (!string.IsNullOrWhiteSpace(selfName) && Regex.IsMatch(text, $@"\bI(?:['’]ll| will| can) (?:write|voice) (?:it|this|that|one|a line|the (?:next )?line) as {Regex.Escape(selfName.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0])}\s*(?:[.!?]|$)", RegexOptions.IgnoreCase));
+
     public static bool IsFailureMarker(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return false;
@@ -172,7 +182,8 @@ public static partial class SpeechCleanup
         var s = DropPlanningNote(Regex.Replace(Passing.StripToken(TemplateToken().Replace(text, " ")), @"[ \t]{2,}", " ").Trim());
         if (IsFailureMarker(s)) return string.Empty;
         if (s.StartsWith("private ", StringComparison.Ordinal) && text.Contains("<|channel|>")) s = s[8..].TrimStart();
-        s = Regex.Replace(s, @"(^|\s)#[A-Za-z][\w-]*:\s*", "$1").Trim();
+        s = SpeakerId().Replace(Regex.Replace(s, @"(^|\s)#[A-Za-z][\w-]*:\s*", "$1"), string.Empty).Trim();
+        if (StepsOut(s, selfName)) return string.Empty;
         if (!string.IsNullOrWhiteSpace(selfName))
         {
             var prefix = new Regex($@"^\**{Regex.Escape(selfName)}\**\s*:\s*{(gestures ? @"(?:\*\*)?" : @"\**")}\s*", RegexOptions.IgnoreCase);
