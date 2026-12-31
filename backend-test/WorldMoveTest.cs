@@ -9,7 +9,7 @@ using PartyTown.World.Work.Companies;
 
 namespace BackendTest;
 
-public partial class CduWorldTest
+public partial class WorksWorldTest
 {
     private IPartyRootGrain Root => _fx.GrainFactory.GetGrain<IPartyRootGrain>(Guid.Empty);
 
@@ -102,6 +102,18 @@ public partial class CduWorldTest
         Assert.Equal(denise, Assert.Single(await _fx.Service<Desks>().StaffAsync(to, company.Id)).Id);
         var job = (await _fx.GrainFactory.GetGrain<IOccupationGrain>(WorldKeys.Life(to, denise)).GetAsync()).Job!;
         Assert.Equal(("Cytheurgist", Shifts.EveryDay, company.Id), (job.Title, job.Days, job.CompanyId));
+    }
+
+    [Fact]
+    public async Task Move_CarriesTheTicketsNobodyBuiltYet()
+    {
+        var (from, _, _, _, _, _) = await LivedInAsync();
+        await FileAsync(from);
+
+        var to = (await MoveAsync(from, null))!.Value;
+
+        var ticket = Assert.Single((await Tracker(to).GetAsync()).Tickets);
+        Assert.Equal((1, "The café door stays open at night", TicketStatus.Ready), (ticket.Number, ticket.Title, ticket.Status));
     }
 
     [Fact]

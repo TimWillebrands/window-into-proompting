@@ -75,13 +75,13 @@ if (builder.Configuration["CDU_UPSTREAM_URL"] is { Length: > 0 } cduUpstream)
         .WithEnvironment("CDU_TOKEN", cduToken)
         .WithEnvironment("CDU_METER_TAB", cduTab)
         .WithEnvironment("CDU_METER_URL", "http://cdu-meter:8788/v1")
-        .WithEnvironment("CDU_DATABASE_URL", ReferenceExpression.Create($"postgresql://{pgUser}:{pgPass}@age-db:5432/partytown"))
+        .WithEnvironment("CDU_DATABASE_URL", ReferenceExpression.Create($"postgresql://{pgUser}:{pgPass}@age-db:5432/partytown?options=-c%20default_transaction_read_only%3Don"))
         .WithEnvironment("PARTYTOWN_TEST_CONN", "Host=cdu-db;Port=5432;Database=partytown;Username=partytown;Password=postgresPW")
         .WithContainerRuntimeArgs("--cpus", "6", "--memory", "12g")
         .WaitFor(cduMeter)
         .WaitFor(cduDb)
         .WaitFor(postgres);
-    foreach (var name in new[] { "CDU_MODEL", "CDU_ORIGIN", "CDU_GITHUB_REPO", "CDU_BASE", "CDU_THINKING" })
+    foreach (var name in new[] { "CDU_BENCHES", "CDU_ORIGIN", "CDU_GITHUB_REPO", "CDU_BASE" })
     {
         if (builder.Configuration[name] is { Length: > 0 } value) cdu.WithEnvironment(name, value);
     }

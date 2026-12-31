@@ -152,7 +152,7 @@ public sealed class PartyGrain(
     public Task<List<ChatGroupInfo>> GetChatGroups()
         => Task.FromResult(State.ChatGroups.Select(g => g.Scenario is null ? g : g with { Scenario = null }).ToList());
 
-    public async Task<ChatGroupInfo> CreateChatGroup(string name, List<Guid>? memberIds = null, Guid? createdBy = null)
+    public async Task<ChatGroupInfo> CreateChatGroup(string name, List<Guid>? memberIds = null, Guid? createdBy = null, Guid? companyId = null)
     {
         var members = (memberIds ?? State.Participants.Select(p => p.Id).ToList()).Where(id => id != Guid.Empty).Distinct().ToList();
         var chatGroup = new ChatGroupInfo
@@ -163,6 +163,7 @@ public sealed class PartyGrain(
             Kind = ChatGroupKinds.Group,
             MemberIds = members,
             CreatedBy = createdBy,
+            CompanyId = companyId,
         };
 
         RaiseEvent(new ChatGroupCreatedEvent { ChatGroup = chatGroup });
@@ -317,7 +318,7 @@ public interface IPartyGrain : IGrainWithGuidKey
     Task<List<ChatGroupInfo>> GetChatGroups();
 
     [Alias("CreateChatGroup")]
-    Task<ChatGroupInfo> CreateChatGroup(string name, List<Guid>? memberIds = null, Guid? createdBy = null);
+    Task<ChatGroupInfo> CreateChatGroup(string name, List<Guid>? memberIds = null, Guid? createdBy = null, Guid? companyId = null);
 
     [Alias("SetGroupMembersAsync")]
     Task<ChatGroupInfo?> SetGroupMembersAsync(Guid chatGroupId, List<Guid> memberIds);

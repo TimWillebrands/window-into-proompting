@@ -1,4 +1,4 @@
-# The CDU (ADR 0039): Pi in a Node service, with what it needs to build, test and open PRs on this repo.
+# The CDU (ADR 0039): the bench service of The Works, with opencode and what engineers need to build and test this repo.
 # Context is the repo root; build from a clean checkout (Kamal does) so no untracked secret reaches the image.
 ARG SDK=mcr.microsoft.com/dotnet/nightly/sdk:11.0-preview
 FROM node:24-bookworm-slim AS node
@@ -15,29 +15,29 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && curl -fsSL https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz \
        | tar -xz -C /usr/local --strip-components=1 gh_${GH_VERSION}_linux_amd64/bin/gh \
     && apt-get update && apt-get install -y --no-install-recommends postgresql-client ripgrep jq && rm -rf /var/lib/apt/lists/* \
-    && curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh \
-    && UV_TOOL_DIR=/opt/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install postgres-mcp
+    && useradd --create-home --shell /bin/bash bench
 
 ENV NUGET_PACKAGES=/opt/nuget \
     npm_config_store_dir=/opt/pnpm-store \
     DOTNET_NOLOGO=1 \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
-    GIT_COMMITTER_NAME=CDU \
-    GIT_COMMITTER_EMAIL=cdu@proompting.party \
+    CDU_BENCH_USER=bench \
     CDU_HOME=/cdu
 
-# Warm caches so a first build doesn't wait on the network; the CDU can still add packages.
+# Warm caches so a first build doesn't wait on the network; the benches can still add packages.
 COPY . /bake
 RUN cd /bake && dotnet restore backend-test/backend-test.csproj \
     && cd frontend && pnpm fetch --frozen-lockfile \
-    && rm -rf /bake
+    && rm -rf /bake \
+    && chown -R bench:bench /opt/nuget /opt/pnpm-store
 
 WORKDIR /app
 COPY tools/cdu/package.json tools/cdu/package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts
+# The postinstall puts the binary for this machine in place; the other builds of it are 270 MB each.
+RUN npm ci --omit=dev \
+    && node_modules/.bin/opencode --version \
+    && rm -rf node_modules/@opencode/cli-linux-*
 COPY tools/cdu/src ./src
-COPY tools/cdu/book ./book
-COPY tools/cdu/soul ./soul
 COPY --chmod=755 tools/cdu/cdu-entry /usr/local/bin/cdu-entry
 
 VOLUME /cdu

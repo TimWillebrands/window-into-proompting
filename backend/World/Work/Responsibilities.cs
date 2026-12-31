@@ -87,6 +87,9 @@ public sealed class Responsibilities(IGrainFactory grains, ILogger<Responsibilit
             here ??= ResponsibilityRules.AtHome(snapshot, personaId) ? Self.PromiseRules.AtHome : null;
             owed.AddRange(ResponsibilityRules.FromGuests(snapshot, personaId, NameOf, now));
             owed.AddRange(ResponsibilityRules.FromGatherings(await grains.GetGrain<ICalendarGrain>(partyId).GetGatheringsAsync(), personaId, now));
+            if (job.Job?.CompanyId is { } employer && await grains.GetGrain<Companies.ICompaniesGrain>(partyId).GetAsync(employer) is { } company && Companies.CompanyKinds.IsCdu(company.Kind)
+                && Cdu.WorksScreen.Owes(await grains.GetGrain<Cdu.ITrackerGrain>(partyId).GetAsync(), company, personaId, now.ToUnixTimeMilliseconds()) is { } ticket)
+                owed.Add(new Owed(ticket, now.ToUnixTimeMilliseconds()));
             var practice = grains.GetGrain<Practices.ISessionsGrain>(partyId);
             owed.AddRange(Practices.PracticeRules.Owed(await practice.GetSessionsAsync(), await practice.GetHomeworkAsync(), personaId, NameOf, now, job.Job?.Practice?.Approach));
             owed.AddRange(Self.PromiseRules.Owed((await grains.GetGrain<Desires.IDesiresGrain>(WorldKeys.Life(partyId, personaId)).GetAsync()).Acquired, NameOf, now.ToLocalTime(), here));

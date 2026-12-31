@@ -25,7 +25,8 @@ public sealed class ResponsePipeline(
     World.Reflex.ReflexGate? reflex = null,
     SpeakingBackoff? backoff = null,
     World.Mind.Minds? minds = null,
-    World.Self.Carrying? carrying = null)
+    World.Self.Carrying? carrying = null,
+    World.Work.Cdu.WorksSite? works = null)
 {
     private static readonly JsonSerializerOptions WebOptions = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan ThermostatBound = TimeSpan.FromMilliseconds(300);
@@ -451,6 +452,29 @@ public sealed class ResponsePipeline(
         }
     }
 
+    public async Task<bool> SayAsync(Persona persona, Guid chatGroupId, IChatGroupGrain chatGroupGrain, string line)
+    {
+        var partyId = await chatGroupGrain.GetPartyIdAsync();
+        var roomCast = await chatGroupGrain.GetCastAsync();
+        if (roomCast.Speaker(persona.Id) is null) return false;
+        var messageId = await chatGroupGrain.BeginTurnAsync(persona.Id);
+        try
+        {
+            await chatGroupGrain.EndTurnAsync(messageId, new TurnOutcome.Spoke(line, null, null, null));
+        }
+        catch (Exception ex)
+        {
+            await chatGroupGrain.EndTurnAsync(messageId, new TurnOutcome.Failed(ex.Message));
+            throw;
+        }
+        if (minds is not null)
+            await minds.NoteAsync(partyId, persona.Id, MindSpeech.Left(
+                chatGroupId, MindSpeech.Where(roomCast.Kind, persona.Id, roomCast.Views(), null), line, null, null, null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+        if (reflex is not null) await reflex.NoteSpokeAsync(partyId, persona.Id, chatGroupId, messageId, initiated: true);
+        followThrough?.Consider(partyId, chatGroupId, persona.Id, initiated: true);
+        return true;
+    }
+
     private async Task RecordSkipAsync(IChatGroupGrain chatGroupGrain, Persona persona, ChatMessage trigger, double urge, string reason)
     {
         try
@@ -842,6 +866,7 @@ public sealed class ResponsePipeline(
                 presence += await responsibilities.RoleAsync(partyId, self.Id) + await responsibilities.RenderAsync(partyId, self.Id, DateTimeOffset.UtcNow);
             var block = string.IsNullOrWhiteSpace(ties) ? presence : $"{presence}\n{ties}";
             if (reflex is not null) block += await reflex.MindAsync(partyId, self.Id);
+            if (works is not null) block += await works.ChannelFactsAsync(partyId, chatGroupGrain.GetPrimaryKey(), self.Id, self.Name, DateTimeOffset.UtcNow, CancellationToken.None);
             block += knowHow;
             return string.IsNullOrWhiteSpace(cue) ? block : $"{block}\n# The conversation\n{cue}\n";
         }

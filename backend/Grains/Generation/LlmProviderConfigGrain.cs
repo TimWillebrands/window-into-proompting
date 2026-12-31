@@ -5,11 +5,13 @@ using PartyTown.Configuration;
 namespace PartyTown.Grains.Generation;
 
 public sealed class LlmProviderConfigGrain(
-    [PersistentState(stateName: "llm-providers", storageName: "parties")] IPersistentState<LlmProviderConfigState> state,
+    [PersistentState(stateName: LlmProviderConfigGrain.StateName, storageName: "parties")] IPersistentState<LlmProviderConfigState> state,
     IOptions<LlmOptions> seedOptions,
     ILogger<LlmProviderConfigGrain> logger)
     : Grain, ILlmProviderConfigGrain
 {
+    public const string StateName = "llm-providers";
+
     public override async Task OnActivateAsync(CancellationToken cancellationToken)
     {
         await base.OnActivateAsync(cancellationToken);

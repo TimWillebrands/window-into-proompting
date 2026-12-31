@@ -103,9 +103,8 @@ if (!openApiBuild)
     builder.Services.AddSingleton<PartyTown.World.Work.Markets.MarketFeeds>();
     builder.Services.AddSingleton<PartyTown.World.Work.Companies.Desks>();
     builder.Services.AddSingleton<PartyTown.World.Work.Cdu.ICdu, PartyTown.World.Work.Cdu.HttpCdu>();
-    builder.Services.AddSingleton<PartyTown.World.Work.Cdu.Cytheurgy>();
-    builder.Services.AddSingleton<PartyTown.World.Apps.IWorldApp, PartyTown.World.Work.Cdu.CduApp>();
-    builder.Services.AddSingleton<PartyTown.World.Apps.IWorldApp, PartyTown.World.Desk.SharedDeskApp>();
+    builder.Services.AddSingleton<PartyTown.World.Work.Cdu.WorksSite>();
+    builder.Services.AddSingleton<PartyTown.World.Apps.IWorldApp, PartyTown.World.Work.Cdu.WorksApp>();
     builder.Services.AddSingleton<PartyTown.World.Work.Practices.Sessions>();
     builder.Services.AddSingleton<PartyTown.World.Apps.IWorldApp, PartyTown.World.Work.Companies.DeskApp>();
     builder.Services.AddSingleton<PartyTown.World.Apps.IWorldApp, PartyTown.World.Work.Practices.PracticeApp>();

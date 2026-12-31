@@ -121,6 +121,24 @@ const companies: CompanySummary[] = [
             },
         ],
     },
+    {
+        id: 'company-works',
+        name: 'The Works',
+        kind: 'cdu',
+        mandate: 'Keeps this World running and makes it better.',
+        market: 'predictions',
+        focus: null,
+        workplace: 'place-office',
+        capital: 0,
+        cash: 0,
+        value: 0,
+        brier: null,
+        markedAt: null,
+        staff: [{ participantId: 'persona-hedy', name: 'Hedy', brier: null }],
+        positions: [],
+        watchlist: [],
+        trades: [],
+    },
 ];
 
 const practices: PracticeSummary[] = [
@@ -197,6 +215,10 @@ export const Everyone: Story = {};
 export const Person: Story = { args: { page: 'person', id: 'persona-ada' } };
 
 export const Company: Story = { args: { page: 'company', id: 'company-1' } };
+
+export const TheWorks: Story = {
+    args: { page: 'company', id: 'company-works' },
+};
 
 export const Practices: Story = { args: { page: 'practices' } };
 

@@ -76,28 +76,14 @@ public static partial class WorkProbes
 
     internal static readonly Company Works = new() { Id = Guid.NewGuid(), Name = "The Works", Mandate = "builds small software that works", Kind = CompanyKinds.Cdu };
 
-    private static CduExchange Asked(Guid who, string name, string kind, string text, string reply, int commits = 0) => new()
-    {
-        TurnId = Guid.NewGuid().ToString("N"), CompanyId = Works.Id, SpeakerId = who, SpeakerName = name, Kind = kind, Text = text, Reply = reply,
-        Status = CduRules.Done, Commits = commits, At = 100, DoneAt = 110,
-    };
-
     [Probe("Shift memory: what a shift leaves behind, 3 samples each. A barista's ordinary day, a quiet day (should mostly be none), and a Cytheurgist's shift with and without the calling and its lens; counts plumbing (shas, PR numbers, file names) against world words.")]
     public static async Task Work_ShiftMemory(Bench bench)
     {
         var ct = bench.Cancellation;
         var llm = new WorldLlm(bench.Grains, bench.LoggerFactory.CreateLogger<WorldLlm>());
         var denise = Guid.NewGuid();
-        var justin = Guid.NewGuid();
-        const string deniseIs = "You are Denise.\nYou are 34 and CTO of The Works, the small software company you run with Justin in Amsterdam. Eldest of five from Brabant, pink hair, band shirts. You judge people by what they've made. You keep a small Shinto shrine shelf at home and take it more seriously than almost anything. You talk fast and lowercase, and you swear.";
-        const string maraIs = "You are Mara.\nYou are 29 and work the counter at the Café. You notice everyone, remember their orders, and say what you think a beat too soon.";
-        var desk = CduScreen.ShiftFacts(new[]
-        {
-            Asked(denise, "Denise", CduRules.Ask, "The stairwell vents at our building have rattled for a week and a lift hangs open with a cable loose. Lena nearly lost the register to a leak. Where do these come from, and why does nobody own them?",
-                "They come from the Form that tells what happens around people: WorldClockGrain writes a happening every so often from what was said lately, and nothing in it remembers that a thing was left broken, so each telling adds a new fault and none is ever mended. Nobody owns them because no Form gives anyone a way to fix one. That is a lack, not a bug: 14 happenings this week named the building, 0 named a repair."),
-            Asked(justin, "Justin", CduRules.Talk, "Give people a way to mend what a happening broke: when one names something broken at a Place, let whoever is there take it on, and let the next telling know it was mended.",
-                "Built: a happening that breaks something now leaves it on the Place, anyone there can take the repair on, and the teller is told what was mended. Tests pass. 3 commits on the trunk (a1f09c2, 77be310, c41d2aa), touching Happenings.cs and PlacesApp.cs.", 3),
-        }, Works.Id, denise, 0, 200);
+                const string maraIs = "You are Mara.\nYou are 29 and work the counter at the Café. You notice everyone, remember their orders, and say what you think a beat too soon.";
+        var desk = WorksScreen.ShiftFacts(WorksScene(denise, WorksStand.InHand, DateTimeOffset.UtcNow).State, denise, 0, long.MaxValue);
 
         var cases = new (string Name, string Identity, WorkDay Day)[]
         {
@@ -110,8 +96,8 @@ public static partial class WorkProbes
             {
                 Beats = new[] { "09:00 opens up, wipes the counter", "12:30 quick lunch behind the counter", "16:00 restocks the cups" },
             }),
-            ("Cytheurgist, calling and lens", deniseIs, new WorkDay("CTO", "The Works") { Frame = CduScreen.Calling(Works), Lens = CduScreen.Lens, Desk = desk }),
-            ("Cytheurgist, no frame", deniseIs, new WorkDay("CTO", "The Works") { Desk = desk }),
+            ("Cytheurgist, calling and lens", DeniseIs, new WorkDay("CTO", "The Works") { Frame = WorksScreen.Calling(Works), Lens = WorksScreen.Lens, Desk = desk }),
+            ("Cytheurgist, no frame", DeniseIs, new WorkDay("CTO", "The Works") { Desk = desk }),
         };
 
         var totals = new Dictionary<string, object>();

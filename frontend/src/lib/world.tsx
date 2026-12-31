@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { create } from 'zustand';
 import {
+    getGetPartyIdChatGroupsQueryKey,
     getGetWorldsPartyIdLivesQueryKey,
     getGetWorldsPartyIdMessengerQueryKey,
     getGetWorldsPartyIdMessengerQueryOptions,
@@ -334,6 +335,9 @@ export function WorldRealtimeBridge() {
     useWorldEvents((envelope) => {
         if (envelope.type === 'party.conversation') {
             invalidatePrefix(worldPrefix('/messenger'));
+            queryClient.invalidateQueries({
+                queryKey: getGetPartyIdChatGroupsQueryKey(WORLD_ID),
+            });
             return;
         }
         if (envelope.type === 'party.message.created') {
@@ -377,8 +381,9 @@ export function WorldRealtimeBridge() {
                     void refreshNotifications();
                 break;
             }
-            case 'cdu':
-                invalidatePrefix(worldPrefix('/cdu'));
+            case 'works':
+                if (!(payload as { lines?: unknown }).lines)
+                    invalidatePrefix(worldPrefix('/works'));
                 break;
             case 'body': {
                 const body = payload as Body;

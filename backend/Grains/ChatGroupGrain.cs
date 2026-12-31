@@ -308,7 +308,7 @@ public sealed class ChatGroupGrain(ILogger<ChatGroupGrain> logger)
         }
     }
 
-    public async Task<ChatMessage> WarnEveryoneAsync(string text)
+    public async Task<ChatMessage> NoticeAsync(string text)
     {
         var chatGroupId = this.GetPrimaryKey();
         var messageId = await ReserveSlotAsync(Narrator.PersonaId, "system");
@@ -487,8 +487,8 @@ public interface IChatGroupGrain : IGrainWithGuidKey
     [Alias("GetRecentMessagesAsync")]
     Task<List<ChatMessage>> GetRecentMessagesAsync(int count);
 
-    [Alias("WarnEveryoneAsync")]
-    Task<ChatMessage> WarnEveryoneAsync(string text);
+    [Alias("NoticeAsync")]
+    Task<ChatMessage> NoticeAsync(string text);
 
     [Alias("GetPartyIdAsync")]
     Task<Guid> GetPartyIdAsync();

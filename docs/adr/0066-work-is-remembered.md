@@ -1,6 +1,6 @@
 # Work is remembered, and Cytheurgy is work on the world
 
-> Status: accepted. Builds on ADR 0026 (Occupations), 0030 (real work) and 0039 (the
+> Status: accepted; its notes on the Book and the Forms go with ADR 0083 (2026-12-30), the Shift memory stays. Builds on ADR 0026 (Occupations), 0030 (real work) and 0039 (the
 > CDU); changes 0039's points 2 and 10. Vocabulary in `CONTEXT.md`.
 
 Asked about her job, Denise said she makes an agenda tool. She had 259 work memories and not one of them said what

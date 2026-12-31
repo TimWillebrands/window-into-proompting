@@ -54,6 +54,7 @@ public static class Shifts
 {
     public const int Weekdays = 0b0111110;
     public const int EveryDay = 0b1111111;
+    private const int Weekend = 0b1000001;
     public const int GraceMinutes = 10;
 
     private static readonly string[] Short = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
@@ -82,7 +83,7 @@ public static class Shifts
 
     public static int Damping(Apps.Affordance a, bool onShift) => a.Meets is null ? Damping(a.AppId, onShift) : 0;
 
-    public static bool IsWork(string appId) => appId is WorkApp.AppId or Companies.DeskApp.AppId or Practices.PracticeApp.AppId or Cdu.CduScreen.AppId or Desk.SharedDesk.AppId;
+    public static bool IsWork(string appId) => appId is WorkApp.AppId or Companies.DeskApp.AppId or Practices.PracticeApp.AppId or Cdu.WorksScreen.AppId;
 
     public static double HourlyRate(string? means) => Money.DailyPay(means) * 7 / 40.0;
 
@@ -95,7 +96,7 @@ public static class Shifts
     {
         if (days == EveryDay) return "every day";
         if (days == Weekdays) return "Mon–Fri";
-        if (days == 0b1000001) return "weekends";
+        if (days == Weekend) return "weekends";
         return string.Join(", ", Enumerable.Range(0, 7).Select(d => (d + 1) % 7).Where(d => (days & (1 << d)) != 0).Select(d => Short[d]));
     }
 
@@ -125,26 +126,19 @@ public static class Shifts
         return line;
     }
 
+    private const string DayName = @"\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*";
+
     public static int ParseDays(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return Weekdays;
-        var t = text.Trim().ToLowerInvariant();
-        if (t.Contains("every") || t.Contains("daily") || t.Contains("7")) return EveryDay;
-        if (t.Contains("weekend")) return 0b1000001;
-        if (t.Contains("weekday")) return Weekdays;
-        var found = Regex.Matches(t, "sun|mon|tue|wed|thu|fri|sat").Select(m => Array.FindIndex(Short, s => s.Equals(m.Value, StringComparison.OrdinalIgnoreCase))).ToList();
-        if (found.Count == 0) return Weekdays;
-        if (found.Count == 2 && Regex.IsMatch(t, "[a-z]{3}\\w*\\s*[-–to]+\\s*[a-z]{3}"))
-        {
-            var mask = 0;
-            for (var d = found[0]; ; d = (d + 1) % 7)
-            {
-                mask |= 1 << d;
-                if (d == found[1]) break;
-            }
-            return mask;
-        }
-        return found.Aggregate(0, (m, d) => m | (1 << d));
+        var t = text.ToLowerInvariant();
+        static int Of(Group day) => Array.FindIndex(Short, s => s.Equals(day.Value, StringComparison.OrdinalIgnoreCase));
+        var days = (t.Contains("weekday") ? Weekdays : 0) | (t.Contains("weekend") ? Weekend : 0);
+        foreach (Match day in Regex.Matches(t, DayName)) days |= 1 << Of(day.Groups[1]);
+        foreach (Match range in Regex.Matches(t, $@"{DayName}\s*(?:-|–|to\b|through\b)\s*{DayName}"))
+            for (var d = Of(range.Groups[1]); d != Of(range.Groups[2]); d = (d + 1) % 7) days |= 1 << d;
+        if (days != 0) return days;
+        return Regex.IsMatch(t, @"every|daily|\b7\b") ? EveryDay : Weekdays;
     }
 
     public static (int Start, int End)? ParseHours(string? text)

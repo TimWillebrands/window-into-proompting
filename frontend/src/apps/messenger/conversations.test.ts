@@ -5,6 +5,7 @@ import {
     conversationName,
     conversationTitle,
     hasOwnName,
+    mayChangeMembers,
     names,
     othersIn,
     refusal,
@@ -88,5 +89,24 @@ describe('refusal', () => {
         });
         expect(refusal(e, 'nope')).toBe('A group holds at most 8 people.');
         expect(refusal(new Error('x'), 'nope')).toBe('nope');
+    });
+});
+
+describe('who may invite or leave', () => {
+    const rooms = [
+        { id: 'g-1', companyId: null },
+        { id: 'team', companyId: 'company' },
+    ];
+    const team = { ...group, chatGroupId: 'team' };
+
+    it('is nobody in a room a Company keeps', () => {
+        expect(mayChangeMembers(group, rooms)).toBe(true);
+        expect(mayChangeMembers(team, rooms)).toBe(false);
+    });
+
+    it('waits until the rooms are known, except in a conversation of two', () => {
+        expect(mayChangeMembers(group, undefined)).toBe(false);
+        expect(mayChangeMembers(dm, undefined)).toBe(true);
+        expect(mayChangeMembers(group, [])).toBe(true);
     });
 });

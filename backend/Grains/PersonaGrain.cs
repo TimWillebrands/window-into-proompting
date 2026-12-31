@@ -123,6 +123,9 @@ public sealed class PersonaGrain(
         return await pipeline.InitiateAsync(persona, chatGroupId, chatGroup, _store, intent, feeling, CancellationToken.None);
     }
 
+    public async Task<bool> SayAsync(Guid chatGroupId, string line)
+        => await pipeline.SayAsync(state.State with { Id = this.GetPrimaryKey() }, chatGroupId, GrainFactory.GetGrain<IChatGroupGrain>(chatGroupId), line);
+
     private async Task UpdateStateAsync(Func<Persona, Persona> update)
     {
         var current = state.State ?? new Persona();
@@ -173,4 +176,7 @@ public interface IPersonaGrain : IGrainWithGuidKey
 
     [Alias("InitiateAsync")]
     Task<string?> InitiateAsync(Guid chatGroupId, string intent, string? feeling);
+
+    [Alias("SayAsync")]
+    Task<bool> SayAsync(Guid chatGroupId, string line);
 }

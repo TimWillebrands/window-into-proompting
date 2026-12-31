@@ -1,57 +1,70 @@
+import { timingSafeEqual } from 'node:crypto';
 import http from 'node:http';
-import type { Cdu, TurnKind } from './cdu.ts';
+import { readJson, send } from './http.ts';
+import { parseOrder } from './order.ts';
+import type { Works } from './works.ts';
 
-const MaxBody = 64 * 1024;
+const MostWaitSeconds = 25;
 
-const send = (res: http.ServerResponse, status: number, body: unknown) => {
-    res.writeHead(status, { 'content-type': 'application/json' });
-    res.end(JSON.stringify(body));
-};
-
-async function readJson(req: http.IncomingMessage): Promise<Record<string, unknown> | null> {
-    let raw = '';
-    for await (const chunk of req) {
-        raw += chunk;
-        if (raw.length > MaxBody) return null;
-    }
-    try {
-        return raw ? JSON.parse(raw) : {};
-    } catch {
-        return null;
-    }
+function same(a: string, b: string): boolean {
+    const [left, right] = [Buffer.from(a), Buffer.from(b)];
+    return left.length === right.length && timingSafeEqual(left, right);
 }
 
-export function createApi(cdu: Cdu, token: string) {
-    return http.createServer(async (req, res) => {
-        try {
-            if (req.headers.authorization !== `Bearer ${token}`) return send(res, 401, { error: 'who are you' });
-            const url = new URL(req.url ?? '/', 'http://cdu');
-            const after = Number(url.searchParams.get('after') ?? 0);
-            const route = `${req.method} ${url.pathname}`;
-            if (route === 'GET /status') return send(res, 200, await cdu.status());
-            if (route === 'GET /lines') return send(res, 200, cdu.lines.after(after));
-            if (route === 'GET /news') return send(res, 200, cdu.news.after(after));
-            if (route === 'POST /talk') {
+export function createApi(works: Works, token: string) {
+    const route = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+        if (!same(req.headers.authorization ?? '', `Bearer ${token}`)) return send(res, 401, { error: 'who are you' });
+        const url = new URL(req.url ?? '/', 'http://cdu');
+        const number = (name: string, fallback: number) => {
+            const value = Number(url.searchParams.get(name) ?? fallback);
+            return Number.isFinite(value) ? value : fallback;
+        };
+        const [what, id, action, ...rest] = url.pathname.slice(1).split('/');
+        const at = `${req.method} ${what}${id ? '/:id' : ''}${action ? `/${action}` : ''}${rest.length > 0 ? '/…' : ''}`;
+        switch (at) {
+            case 'GET status':
+                return send(res, 200, await works.status());
+            case 'GET feed': {
+                const world = url.searchParams.get('world');
+                if (!world) return send(res, 400, { error: 'which world' });
+                const gone = new AbortController();
+                res.on('close', () => gone.abort());
+                const waitMs = Math.min(MostWaitSeconds, Math.max(0, number('wait', 0))) * 1000;
+                return send(res, 200, await works.feed({ world, news: number('news', 0), lines: number('lines', -1), waitMs, running: url.searchParams.get('running') }, gone.signal));
+            }
+            case 'POST stints': {
+                const order = parseOrder(await readJson(req));
+                if (typeof order === 'string') return send(res, 400, { error: order });
+                const { status, ...taken } = await works.take(order);
+                return send(res, status, 'stint' in taken ? taken.stint : taken);
+            }
+            case 'POST stints/:id/say': {
                 const body = await readJson(req);
-                const from = body?.from as { id?: unknown; name?: unknown } | undefined;
-                const text = typeof body?.text === 'string' ? body.text.trim() : '';
-                if (!from || typeof from.id !== 'string' || typeof from.name !== 'string' || !text) return send(res, 400, { error: 'from {id, name} and text' });
-                const kind: TurnKind = body?.kind === 'answer' || body?.kind === 'ask' ? body.kind : 'talk';
-                const model = typeof body?.model === 'string' ? body.model : undefined;
-                return send(res, 202, cdu.talk({ id: from.id, name: from.name }, text, kind, model));
+                if (typeof body?.from !== 'string' || typeof body.text !== 'string' || !body.from.trim() || !body.text.trim()) return send(res, 400, { error: 'from and text' });
+                const status = await works.say(id, body.from.trim(), body.text.trim());
+                return send(res, status, status === 202 ? {} : { error: status === 404 ? 'no such stint' : 'they are not at the bench' });
             }
-            if (req.method === 'GET' && url.pathname.startsWith('/turns/')) {
-                const turn = cdu.turn(url.pathname.slice('/turns/'.length));
-                return turn ? send(res, 200, turn) : send(res, 404, { error: 'no such turn' });
+            case 'POST stints/:id/stop': {
+                const status = works.stop(id);
+                return send(res, status, status === 202 ? {} : { error: 'no such stint' });
             }
-            if (route === 'POST /tide/in' || route === 'POST /tide/out') {
-                const job = route.endsWith('in') ? cdu.tideIn() : cdu.tideOut();
-                job.catch((error) => cdu.news.push('tide-failed', String(error instanceof Error ? error.message : error).slice(0, 600)));
-                return send(res, 202, { queued: true });
+            case 'GET stints/:id/lines':
+                return send(res, 200, works.linesOf(id, number('after', 0)));
+            case 'POST calls/:id': {
+                const body = await readJson(req);
+                if (typeof body?.text !== 'string') return send(res, 400, { error: 'text' });
+                const status = works.answer(id, body.text, body.refused === true);
+                if (status === 204) return void res.writeHead(204).end();
+                return send(res, status, { error: status === 410 ? 'its time ran out' : 'no such call' });
             }
-            return send(res, 404, { error: 'nothing here' });
-        } catch (error) {
-            if (!res.headersSent) send(res, 500, { error: String(error) });
+            default:
+                return send(res, 404, { error: 'nothing here' });
         }
+    };
+    return http.createServer((req, res) => {
+        route(req, res).catch((error) => {
+            console.error(`${req.method} ${req.url}:`, error);
+            if (!res.headersSent) send(res, 500, { error: 'it broke; see the log' });
+        });
     });
 }

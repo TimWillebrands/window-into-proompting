@@ -1,4 +1,6 @@
-export type LineKind = 'heard' | 'say' | 'thought' | 'tool' | 'failed' | 'status';
+import type { Fault, Message, Part } from './opencode.ts';
+
+export type LineKind = 'say' | 'thought' | 'tool' | 'failed' | 'status' | 'heard';
 
 export interface Line {
     kind: LineKind;
@@ -6,81 +8,73 @@ export interface Line {
 }
 
 const MaxLine = 400;
-const clip = (text: string) => (text.length > MaxLine ? `${text.slice(0, MaxLine)}…` : text);
+const MaxSaid = 2000;
 
-type Args = Record<string, unknown> | undefined;
+export const clip = (text: string, max = MaxLine) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
-export function describe(tool: string, args: Args, root = ''): string {
-    const strip = (p: string) => (root && p.startsWith(`${root}/`) ? p.slice(root.length + 1) : p);
-    const target = args?.command ?? args?.path ?? args?.file_path ?? args?.pattern;
-    if (typeof target === 'string') return `${tool} ${strip(target)}`.trim();
-    return args && Object.keys(args).length > 0 ? `${tool} ${JSON.stringify(args)}` : tool;
+function describe(part: Part, root: string): string {
+    const tool = (part.name ?? 'tool').replace(/^works_/, '');
+    const args = (part.state?.input ?? {}) as Record<string, unknown>;
+    const target = args.command ?? args.path ?? args.filePath ?? args.pattern;
+    if (typeof target === 'string') return `${tool} ${target.replaceAll(`${root}/`, '').replaceAll(root, '.')}`;
+    return Object.keys(args).length > 0 ? `${tool} ${JSON.stringify(args)}` : tool;
 }
 
+const faultText = (fault: Fault | undefined) => fault?.message ?? 'it failed';
+
 export class Transcript {
-    private buffer = '';
-    private bufferKind: LineKind = 'say';
-    private thinking = false;
+    said: string | null = null;
+    private readonly told = new Set<string>();
+    private readonly closed = new Set<string>();
     private readonly root: string;
 
-    constructor(root = '') {
+    constructor(root: string) {
         this.root = root;
     }
 
-    feed(event: Record<string, unknown>): Line[] {
-        switch (event.type) {
-            case 'message_update': {
-                const delta = event.assistantMessageEvent as { type?: string; delta?: string } | undefined;
-                if (delta?.type !== 'text_delta' && delta?.type !== 'thinking_delta') return [];
-                const kind: LineKind = delta.type === 'text_delta' ? 'say' : 'thought';
-                const lines = kind === this.bufferKind ? [] : this.flush();
-                this.bufferKind = kind;
-                this.buffer += delta.delta ?? '';
-                return lines.concat(this.drain());
-            }
-            case 'message_end':
-                return this.flush();
-            case 'tool_execution_start':
-                return [...this.flush(), { kind: 'tool', text: clip(describe(String(event.toolName), event.args as Args, this.root)) }];
-            case 'tool_execution_end':
-                return event.isError ? [{ kind: 'failed', text: clip(`${event.toolName} failed`) }] : [];
-            case 'auto_retry_start':
-                return [{ kind: 'status', text: clip(`trying again: ${event.errorMessage ?? 'the model failed'}`) }];
-            case 'compaction_start':
-                return [{ kind: 'status', text: 'folding older memory away' }];
-            case 'compaction_end':
-                return typeof event.errorMessage === 'string' && event.aborted !== true ? [{ kind: 'failed', text: clip(`folding failed: ${event.errorMessage}`) }] : [];
-            default:
-                return [];
-        }
+    skip(id: string) {
+        this.closed.add(id);
     }
 
-    private drain(): Line[] {
-        const parts = this.buffer.split('\n');
-        this.buffer = parts.pop() ?? '';
-        return parts.flatMap((p) => this.line(p));
+    knows(id: string) {
+        return this.closed.has(id);
     }
 
-    private line(raw: string): Line[] {
-        let text = raw;
-        let kind = this.thinking ? 'thought' : this.bufferKind;
-        if (text.includes('<think>')) {
-            this.thinking = true;
-            kind = 'thought';
-            text = text.replace('<think>', '');
-        }
-        if (text.includes('</think>')) {
-            this.thinking = false;
-            text = text.replace('</think>', '');
-        }
-        return text.trim() ? [{ kind: kind as LineKind, text: clip(text.trim()) }] : [];
+    read(message: Message): Line[] {
+        const done = message.type !== 'assistant' || message.time.completed !== undefined;
+        const lines = message.type === 'assistant' ? this.assistant(message, done) : message.type === 'compaction' ? this.once(message.id, 'status', 'folding older memory away') : [];
+        if (done) this.closed.add(message.id);
+        return lines;
     }
 
-    flush(): Line[] {
-        const text = this.buffer;
-        this.buffer = '';
-        return this.line(text);
+    private assistant(message: Message, done: boolean): Line[] {
+        const parts = message.content ?? [];
+        const lines = parts.flatMap((part, at) => {
+            const key = `${message.id}:${at}`;
+            if (part.type === 'tool') return this.tool(key, part);
+            if (!done && at === parts.length - 1) return [];
+            const text = part.text?.trim();
+            if (!text || (part.type !== 'text' && part.type !== 'reasoning')) return [];
+            if (part.type === 'text') this.said = clip(text, MaxSaid);
+            return this.once(key, part.type === 'text' ? 'say' : 'thought', text);
+        });
+        if (message.retry) lines.push(...this.once(`${message.id}:retry${message.retry.attempt}`, 'status', `trying again: ${faultText(message.retry.error)}`));
+        if (message.error && done) lines.push(...this.once(`${message.id}:error`, 'failed', faultText(message.error)));
+        return lines;
+    }
+
+    private tool(key: string, part: Part): Line[] {
+        const status = part.state?.status;
+        if (status !== 'running' && status !== 'completed' && status !== 'error') return [];
+        const lines = this.once(key, 'tool', describe(part, this.root));
+        if (status === 'error') lines.push(...this.once(`${key}:error`, 'failed', faultText(part.state?.error)));
+        return lines;
+    }
+
+    private once(key: string, kind: LineKind, text: string): Line[] {
+        if (this.told.has(key)) return [];
+        this.told.add(key);
+        if (kind === 'tool' || kind === 'failed') return [{ kind, text: clip(text.replace(/\s+/g, ' ')) }];
+        return text.split('\n').filter((l) => l.trim()).map((l) => ({ kind, text: clip(l.trim()) }));
     }
 }
-
-export const spoken = (reply: string) => reply.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim();

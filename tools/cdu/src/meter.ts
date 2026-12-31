@@ -6,6 +6,7 @@ export interface Model {
     label: string;
     in: number;
     out: number;
+    cacheRead?: number;
     context: number;
     output: number;
 }
@@ -20,14 +21,21 @@ export interface Tab {
     calls: number;
     daily?: boolean;
     day?: string;
+    stints?: Record<string, number>;
+}
+
+export interface Refusal {
+    status: number;
+    text: string;
+    since: number;
 }
 
 interface Usage {
     prompt_tokens?: number;
     completion_tokens?: number;
     total_tokens?: number;
+    prompt_tokens_details?: { cached_tokens?: number };
     cost?: number;
-    opencode?: { allowance?: number; list_cost?: number };
 }
 
 export interface MeterOptions {
@@ -42,6 +50,14 @@ export interface MeterOptions {
 }
 
 const MaxBody = 32 * 1024 * 1024;
+const MaxRefusal = 300;
+const KeptStints = 200;
+const Lasting = new Set([401, 402, 403, 404, 410]);
+const BytesPerToken = 3;
+const Passed = new Set([
+    'model', 'messages', 'tools', 'tool_choice', 'parallel_tool_calls', 'stream', 'max_tokens', 'max_completion_tokens',
+    'temperature', 'top_p', 'stop', 'seed', 'response_format', 'reasoning', 'reasoning_effort',
+]);
 
 export const overCap = (tab: Tab) => tab.usd >= tab.capUsd || tab.tokens >= tab.capTokens;
 
@@ -57,16 +73,16 @@ export function restore(declared: Tab[], kept: Tab[]): Map<string, Tab> {
     const before = new Map(kept.map((t) => [t.token, t]));
     for (const tab of declared) {
         const was = before.get(tab.token);
-        tabs.set(tab.token, { ...tab, ...(was && { usd: was.usd, tokens: was.tokens, calls: was.calls, day: was.day }) });
+        tabs.set(tab.token, { ...tab, ...(was && { usd: was.usd, tokens: was.tokens, calls: was.calls, day: was.day, stints: was.stints }) });
     }
     return tabs;
 }
 
 export function costOf(usage: Usage, model: Model): number {
-    const opencode = usage.opencode?.allowance ?? usage.opencode?.list_cost;
-    if (typeof opencode === 'number') return opencode;
     if (typeof usage.cost === 'number') return usage.cost;
-    return ((usage.prompt_tokens ?? 0) * model.in + (usage.completion_tokens ?? 0) * model.out) / 1_000_000;
+    const cached = usage.prompt_tokens_details?.cached_tokens ?? 0;
+    const fresh = (usage.prompt_tokens ?? 0) - cached;
+    return (fresh * model.in + cached * (model.cacheRead ?? model.in) + (usage.completion_tokens ?? 0) * model.out) / 1_000_000;
 }
 
 export function outputCap(tab: Tab, model: Model): number {
@@ -75,8 +91,18 @@ export function outputCap(tab: Tab, model: Model): number {
     return Math.max(1, Math.floor(Math.min(byTokens, byMoney, model.output)));
 }
 
-export function tally(tab: Tab, usage: Usage, model: Model) {
-    tab.usd += costOf(usage, model);
+export const guessOf = (bytesIn: number, bytesOut: number): Usage => ({
+    prompt_tokens: Math.ceil(bytesIn / BytesPerToken),
+    completion_tokens: Math.ceil(bytesOut / BytesPerToken),
+});
+
+export function tally(tab: Tab, usage: Usage, model: Model, stint?: string) {
+    const usd = costOf(usage, model);
+    tab.usd += usd;
+    if (stint) {
+        const { [stint]: before = 0, ...others } = tab.stints ?? {};
+        tab.stints = Object.fromEntries([...Object.entries(others).slice(1 - KeptStints), [stint, before + usd]]);
+    }
     tab.tokens += usage.total_tokens ?? (usage.prompt_tokens ?? 0) + (usage.completion_tokens ?? 0);
     tab.calls += 1;
 }
@@ -90,10 +116,19 @@ export function usageIn(line: string): Usage | null {
     }
 }
 
-const Passed = ['x-opencode-session'];
+export function refusalText(raw: string, key: string): string {
+    let text = raw;
+    try {
+        const { error } = JSON.parse(raw) as { error?: string | { message?: string } };
+        text = (typeof error === 'string' ? error : error?.message) ?? raw;
+    } catch {}
+    return (key ? text.replaceAll(key, '…') : text).replace(/\s+/g, ' ').trim().slice(0, MaxRefusal);
+}
 
-const passed = (req: http.IncomingMessage) =>
-    Object.fromEntries(Passed.flatMap((h) => (typeof req.headers[h] === 'string' ? [[h, req.headers[h] as string]] : [])));
+const header = (req: http.IncomingMessage, name: string) => {
+    const value = req.headers[name];
+    return typeof value === 'string' && value ? value : undefined;
+};
 
 function load(path?: string): Tab[] {
     if (!path) return [];
@@ -126,6 +161,8 @@ export function createMeter(options: MeterOptions) {
     const now = options.now ?? Date.now;
     const tabs = restore(options.tabs ?? [], load(options.statePath));
     const models = new Map(options.models.map((m) => [m.id, m]));
+    const held = new Map<string, number>();
+    let refused: Refusal | null = null;
     const save = () => {
         if (!options.statePath) return;
         writeFileSync(`${options.statePath}.tmp`, JSON.stringify([...tabs.values()]));
@@ -145,7 +182,7 @@ export function createMeter(options: MeterOptions) {
         if (!raw) return refuse(res, 413, 'too large');
         let body: Record<string, unknown>;
         try {
-            body = JSON.parse(raw.toString());
+            body = Object.fromEntries(Object.entries(JSON.parse(raw.toString())).filter(([field]) => Passed.has(field)));
         } catch {
             return refuse(res, 400, 'not json');
         }
@@ -153,48 +190,70 @@ export function createMeter(options: MeterOptions) {
         if (!model) return refuse(res, 403, `model not allowed: ${body.model}`);
         if (body.stream) body.stream_options = { include_usage: true };
         if (options.upstream.includes('openrouter.ai')) body.usage = { include: true };
-        const cap = outputCap(tab, model);
+        const holding = held.get(tab.token) ?? 0;
+        const asks = costOf(guessOf(raw.length, 0), model);
+        if (holding > 0 && tab.usd + holding + asks >= tab.capUsd) {
+            res.setHeader('retry-after', '5');
+            return refuse(res, 429, 'what is left of the allowance is in use');
+        }
+        const cap = outputCap({ ...tab, usd: tab.usd + holding }, model);
+        const hold = asks + (cap * model.out) / 1_000_000;
+        held.set(tab.token, holding + hold);
+        try {
+            await pass(req, res, { tab, model, body, raw, cap });
+        } finally {
+            held.set(tab.token, (held.get(tab.token) ?? hold) - hold);
+        }
+    };
+
+    const pass = async (req: http.IncomingMessage, res: http.ServerResponse, { tab, model, body, raw, cap }: { tab: Tab; model: Model; body: Record<string, unknown>; raw: Buffer; cap: number }) => {
         for (const field of ['max_tokens', 'max_completion_tokens']) {
             if (typeof body[field] === 'number') body[field] = Math.min(body[field] as number, cap);
         }
         if (body.max_tokens === undefined && body.max_completion_tokens === undefined) body.max_tokens = cap;
 
+        const session = header(req, 'x-session-id');
         const upstream = await fetch(`${options.upstream}/chat/completions`, {
             method: 'POST',
-            headers: { ...passed(req), 'content-type': 'application/json', authorization: `Bearer ${options.key}` },
+            headers: { ...(session && { 'x-session-id': session }), 'content-type': 'application/json', authorization: `Bearer ${options.key}` },
             body: JSON.stringify(body),
         });
+        if (!upstream.ok) {
+            const said = await upstream.text();
+            if (Lasting.has(upstream.status)) refused = { status: upstream.status, text: refusalText(said, options.key), since: refused?.since ?? now() };
+            const retry = upstream.headers.get('retry-after');
+            if (retry) res.setHeader('retry-after', retry);
+            return refuse(res, upstream.status, refusalText(said, options.key));
+        }
+        refused = null;
         res.writeHead(upstream.status, { 'content-type': upstream.headers.get('content-type') ?? 'application/json' });
         if (!upstream.body) return res.end();
 
         const decoder = new TextDecoder();
         let tail = '';
         let usage: Usage | null = null;
-        for await (const chunk of upstream.body) {
-            res.write(chunk);
-            const lines = (tail + decoder.decode(chunk, { stream: true })).split('\n');
-            tail = lines.pop() ?? '';
-            for (const line of lines) usage = usageIn(line) ?? usage;
-        }
-        if (!usage && tail) {
-            try {
-                usage = JSON.parse(tail).usage ?? null;
-            } catch {
-                usage = null;
+        let came = 0;
+        try {
+            for await (const chunk of upstream.body) {
+                came += chunk.length;
+                res.write(chunk);
+                const lines = (tail + decoder.decode(chunk, { stream: true })).split('\n');
+                tail = lines.pop() ?? '';
+                for (const line of lines) usage = usageIn(line) ?? usage;
             }
-        }
-        res.end();
-        if (usage) {
-            tally(tab, usage, model);
+            if (!usage && tail) usage = usageIn(`data:${tail}`);
+        } finally {
+            tally(tab, usage ?? guessOf(raw.length, came), model, header(req, 'x-cdu-stint'));
             save();
         }
+        res.end();
     };
 
     const proxy = http.createServer((req, res) => {
         if (req.method === 'GET' && (req.url === '/v1/tab' || req.url === '/v1/models')) {
             const tab = tabFor(req);
             if (!tab) return refuse(res, 401, 'unknown run');
-            return send(res, 200, req.url === '/v1/tab' ? { ...tab, token: undefined } : { data: options.models });
+            return send(res, 200, req.url === '/v1/tab' ? { ...tab, token: undefined, trouble: refused } : { data: options.models });
         }
         if (req.method !== 'POST' || req.url !== '/v1/chat/completions') return refuse(res, 404, 'nothing else here');
         forward(req, res).catch((error) => {

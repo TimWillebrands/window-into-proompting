@@ -23,8 +23,7 @@ public class WorkDayTest
             Act(WorkApp.AppId, "work", "is busy at work (barista, the Café)", 110),
             Act(WorkApp.AppId, "greet", "greeted someone at the Café: \"morning\"", 120),
             Act(DeskApp.AppId, "trade", "bought 5,000 credits of Rain for Fonds", 130),
-            Act(CduScreen.AppId, "look", "You looked at what the CDU did.", 135),
-            Act(CduScreen.AppId, "park", "wrote to the CDU, but its allowance was spent", 138),
+            Act(WorksScreen.AppId, "ended", "handed in #3, \"The door\"", 138),
             Act("board", "post", "posted about the ferry", 140),
             Act(WorkApp.AppId, "greet", "greeted someone at the Café: \"late\"", 300),
             Act(WorkApp.AppId, "greet", "greeted someone at the Café: \"hi\"", 150, who: Guid.NewGuid()),
@@ -34,18 +33,17 @@ public class WorkDayTest
         {
             "You greeted someone at the Café: \"morning\"",
             "You bought 5,000 credits of Rain for Fonds",
-            "You wrote to the CDU, but its allowance was spent",
+            "You handed in #3, \"The door\"",
         }, did);
     }
 
     [Fact]
-    public void News_IsWhatReachedTheCompanyThisShift_NotAReplyMeantForOnePerson()
+    public void News_IsWhatReachedTheCompanyThisShift()
     {
         var news = WorkDayRules.News(new[]
         {
             Act(DeskApp.AppId, "result", "Rain settled for Fonds: +400 credits.", 120, Guid.Empty, Shop),
-            Act(CduScreen.AppId, "replied", "The CDU answered you: done.", 130, Guid.Empty, Shop),
-            Act(CduScreen.AppId, "merged", "The One merged PR #4.", 140, Guid.Empty, Shop),
+            Act(WorksScreen.AppId, "merged", "The One merged PR #4.", 140, Guid.Empty, Shop),
             Act(DeskApp.AppId, "result", "Old news.", 50, Guid.Empty, Shop),
             Act(DeskApp.AppId, "result", "Another company.", 150, Guid.Empty, Guid.NewGuid()),
         }, Shop, 100, 200);
@@ -98,14 +96,14 @@ public class WorkDayTest
         var works = new Company { Id = Shop, Name = "Vormwerk", Mandate = "keeps the Forms", Kind = CompanyKinds.Cdu };
         var day = new WorkDay("CTO", "Vormwerk")
         {
-            Frame = CduScreen.Calling(works), Lens = CduScreen.Lens,
-            Desk = "With the CDU this shift:\n- You asked it: \"why does nobody sleep well\" It said: beds give no rest.",
+            Frame = WorksScreen.Calling(works), Lens = WorksScreen.Lens,
+            Desk = "At your bench this shift:\n- on \"beds give no rest\": handed in",
         };
         var brief = WorkDayRules.Brief("You are Denise.", day);
 
-        Assert.Contains("Your work is the Forms: the order this world runs by", brief);
+        Assert.Contains("you build the world you live in", brief);
         Assert.Contains("what today showed you about how this world works or fails the people in it", brief);
-        Assert.Contains("leave them at the desk", brief);
+        Assert.Contains("stay at the bench", brief);
         Assert.DoesNotContain("allowance", brief);
         Assert.False(day.Empty);
         Assert.True(new WorkDay("CTO", "Vormwerk") { Frame = "x", Lens = "y" }.Empty);

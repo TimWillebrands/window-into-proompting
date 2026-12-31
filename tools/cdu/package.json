@@ -12,10 +12,13 @@
         "check": "tsc && node ../lint/no-comments.mjs . && node ../lint/no-markdown.mjs"
     },
     "dependencies": {
-        "@earendil-works/pi-coding-agent": "1.5.0"
+        "@opencode/cli": "2.7.0"
     },
     "devDependencies": {
         "@types/node": "^24.19.2",
         "typescript": "^5.9.3"
+    },
+    "allowScripts": {
+        "@opencode/cli@2.7.0": true
     }
 }

@@ -8,7 +8,7 @@ Proompting (aka Partytown): Windows XP-themed AI chat where multiple AI personas
 
 The World (ADR 0018) lives in `backend/World/`. It contains the World clock, Persona Life (Initiative) and the `IWorldApp` modes (Rooms, Messenger, Board, Diary). Messenger DMs are two-person Rooms. Frontend apps are in `frontend/src/apps/{world,messenger,board,diary}`; the realtime/World plumbing is in `frontend/src/lib/world.tsx`.
 
-The CDU (ADR 0039) is a persistent coding agent whose product is this repo: Cytheurgists (Personas on its Company's staff) move it, and its work reaches `master` as one PR. `backend/World/Work/Cdu/` holds the World's side, `tools/cdu/` the service, Meter, soul and image (its own Node tests, `npm test` and `npm run check`).
+The Works (ADR 0083) is a Company whose product is this repo, and its staff, the Cytheurgists, are the coding agents: a Persona sits down at a bench (opencode as themselves, in their own clone) for one stint: build or review one ticket, sort what came in, or look something up. One ticket is one PR, reviewed by a colleague before the One merges it. `backend/World/Work/Cdu/` holds the World's side: `TrackerGrain.cs` (tickets, stints, the team channel), `WorksScreen.cs` (what they see and may pick), `WorksSite.cs` (the feed and the tools the World answers). `tools/cdu/` is the bench service with the Meter and the image (its own Node tests, `npm test` and `npm run check`). The window is `frontend/src/apps/works/`.
 
 People in Places are Figures: JSON docs an LLM writes, compiled to skinned meshes in `frontend/src/apps/places/figure/` (ADR 0028). Keep `figure/doc.ts`, `backend/World/Places/FigureDesign.cs` and its prompt in step.
 

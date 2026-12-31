@@ -124,7 +124,7 @@ public sealed class MessengerApp(IGrainFactory grains) : IWorldApp
     private async Task<List<Group>> GroupsOfAsync(LifeContext ctx)
     {
         var mine = new List<Group>();
-        foreach (var group in ctx.Threads.Where(t => t.Kind == ChatGroupKinds.Group))
+        foreach (var group in ctx.Threads.Where(t => t is { Kind: ChatGroupKinds.Group, CompanyId: null }))
         {
             var grain = grains.GetGrain<IChatGroupGrain>(group.Id);
             var members = (await grain.GetParticipantIdsAsync()).ToList();

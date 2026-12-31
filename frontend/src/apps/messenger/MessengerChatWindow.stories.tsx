@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { getGetPartyIdChatGroupsQueryKey } from '#api/party-zone';
 import {
     useActiveGenerationPhases,
     useChatGroupGenerationState,
@@ -9,6 +10,7 @@ import {
     STORY_GROUP,
     STORY_PLAYER,
     seeded,
+    storyRooms,
     withStoryLives,
 } from '../../components/chat/story-seed';
 import StoryWindow from '../../components/desktop/StoryWindow';
@@ -18,6 +20,7 @@ import {
     gappyTranscript,
     showVariant,
 } from '../../lib/time-gaps.prototype.stories-data';
+import { WORLD_ID } from '../../lib/world';
 import MessengerChatWindow from './MessengerChatWindow';
 import { useMessengerSeen } from './msn-ui';
 
@@ -140,6 +143,21 @@ export const Group: Story = {
 };
 
 export const GroupNoir: Story = { ...Group, globals: { scheme: 'noir' } };
+
+const teamChannel = seeded([
+    [
+        getGetPartyIdChatGroupsQueryKey(WORLD_ID),
+        storyRooms.map((r) =>
+            r.id === STORY_GROUP ? { ...r, companyId: 'company-works' } : r,
+        ),
+    ],
+]);
+
+export const TeamChannel: Story = { ...Group, decorators: [teamChannel] };
+export const TeamChannelNoir: Story = {
+    ...TeamChannel,
+    globals: { scheme: 'noir' },
+};
 
 export const GroupNarrow: Story = {
     ...Group,

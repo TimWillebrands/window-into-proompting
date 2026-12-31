@@ -66,6 +66,7 @@ import {
     statusOf,
     useMessengerSeen,
 } from './msn-ui';
+import { useMayChangeMembers } from './use-company-rooms';
 
 interface MessengerChatWindowProps {
     chatGroupId?: string;
@@ -396,28 +397,31 @@ function Conversation({
         </Stack>
     );
 
-    const actions = spectate ? null : (
-        <Toolbar key="actions" labels="below" aria-label="Conversation">
-            <ToolbarButton
-                icon={<Icon name="users" size={32} />}
-                title="Invite someone to this conversation"
-                disabled={!summary}
-                onClick={() => setInviting(true)}
-            >
-                Invite
-            </ToolbarButton>
-            {group && (
+    const mayChange = useMayChangeMembers();
+    const fixed = !!summary && !mayChange(summary);
+    const actions =
+        spectate || fixed ? null : (
+            <Toolbar key="actions" labels="below" aria-label="Conversation">
                 <ToolbarButton
-                    icon={<Icon name="door" size={32} />}
-                    title="Leave this conversation"
-                    disabled={leave.isPending}
-                    onClick={() => void leaveConversation()}
+                    icon={<Icon name="users" size={32} />}
+                    title="Invite someone to this conversation"
+                    disabled={!summary}
+                    onClick={() => setInviting(true)}
                 >
-                    Leave
+                    Invite
                 </ToolbarButton>
-            )}
-        </Toolbar>
-    );
+                {group && (
+                    <ToolbarButton
+                        icon={<Icon name="door" size={32} />}
+                        title="Leave this conversation"
+                        disabled={leave.isPending}
+                        onClick={() => void leaveConversation()}
+                    >
+                        Leave
+                    </ToolbarButton>
+                )}
+            </Toolbar>
+        );
 
     const toLine = group ? (
         <Stack

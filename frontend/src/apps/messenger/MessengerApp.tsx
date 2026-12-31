@@ -58,6 +58,7 @@ import {
     toMillis,
     useMessengerSeen,
 } from './msn-ui';
+import { useMayChangeMembers } from './use-company-rooms';
 
 const CHAT = 'chat:';
 
@@ -109,6 +110,7 @@ export default function MessengerApp() {
     const [problem, setProblem] = useState<string | null>(null);
     const [menuFor, setMenuFor] = useState<string | null>(null);
     const menu = useContextMenu();
+    const mayChangeMembers = useMayChangeMembers();
 
     const refresh = () =>
         queryClient.invalidateQueries({
@@ -356,7 +358,7 @@ export default function MessengerApp() {
                     icon: <Icon name="chat" />,
                     onSelect: () => openChat(chat),
                 },
-                ...(isGroup(chat)
+                ...(isGroup(chat) && mayChangeMembers(chat)
                     ? [
                           { type: 'separator' as const },
                           {

@@ -1,6 +1,6 @@
 # The desk is a window and a brief
 
-> Status: accepted. Amends ADR 0039, decisions 5, 6 and 10. Builds on 0047 (Lack).
+> Status: superseded by ADR 0083 (2026-12-30): there is no CDU to brief any more. Amends ADR 0039, decisions 5, 6 and 10. Builds on 0047 (Lack).
 
 Under 0039 a Cytheurgist "wished" and the CDU decided what to build. Staff arrived at the desk with a want already formed and no way to find out what exists, so they invented: a support greeting, staging boxes, a vesting schema. The CDU audited the absence, and the audit went to the Agora as PR #125. A supplicant is a role with no craft in the weights; an engineer directing a coding agent is one with a great deal.
 

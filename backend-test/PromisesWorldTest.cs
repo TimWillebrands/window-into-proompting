@@ -7,11 +7,11 @@ using PartyTown.World.Self;
 
 namespace BackendTest;
 
-public class PromisesWorldTest : IClassFixture<CduWorldTest.Fixture>
+public class PromisesWorldTest : IClassFixture<WorksWorldTest.Fixture>
 {
-    private readonly CduWorldTest.Fixture _fx;
+    private readonly WorksWorldTest.Fixture _fx;
 
-    public PromisesWorldTest(CduWorldTest.Fixture fx) => _fx = fx;
+    public PromisesWorldTest(WorksWorldTest.Fixture fx) => _fx = fx;
 
     private IDesiresGrain DesiresOf(Guid partyId, Guid who) => _fx.GrainFactory.GetGrain<IDesiresGrain>(WorldKeys.Life(partyId, who));
 

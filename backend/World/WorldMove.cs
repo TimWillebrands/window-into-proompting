@@ -9,7 +9,7 @@ using PartyTown.World.Work.Companies;
 
 namespace PartyTown.World;
 
-public sealed class WorldMove(IGrainFactory grains, PlayerAuto auto, Desks desks, Cytheurgy cdu, ILogger<WorldMove> logger)
+public sealed class WorldMove(IGrainFactory grains, PlayerAuto auto, Desks desks, WorksSite works, ILogger<WorldMove> logger)
 {
     public async Task<Guid?> MoveAsync(Guid fromId, MovePlan plan)
     {
@@ -51,7 +51,7 @@ public sealed class WorldMove(IGrainFactory grains, PlayerAuto auto, Desks desks
             .ToList();
         await grains.GetGrain<IRelationsGrain>(toId).AdoptAsync(relations);
 
-        await CarryCduAsync(fromId, toId, carried);
+        await CarryWorksAsync(fromId, toId, carried);
 
         foreach (var player in cast.Where(p => p.Driver == DriverKind.LLM && players.ContainsValue(p.Id)))
             await auto.SetAsync(toId, player.Id, true, await auto.MissionAsync(fromId, player.Id));
@@ -127,18 +127,19 @@ public sealed class WorldMove(IGrainFactory grains, PlayerAuto auto, Desks desks
 
     private static Dictionary<Guid, string> Names(PartyInfo party) => party.Participants.ToDictionary(p => p.Id, p => p.Name);
 
-    private async Task CarryCduAsync(Guid fromId, Guid toId, HashSet<Guid> carried)
+    private async Task CarryWorksAsync(Guid fromId, Guid toId, HashSet<Guid> carried)
     {
         foreach (var company in (await grains.GetGrain<ICompaniesGrain>(fromId).GetAllAsync()).Where(c => CompanyKinds.IsCdu(c.Kind)))
         {
-            if (await cdu.FoundAsync(toId, company.Name, company.Mandate) is not { } moved) continue;
+            if (await works.FoundAsync(toId, company.Name, company.Mandate) is not { } moved) continue;
             foreach (var staff in (await desks.StaffAsync(fromId, company.Id)).Where(s => carried.Contains(s.Id)))
             {
                 if ((await grains.GetGrain<IOccupationGrain>(WorldKeys.Life(fromId, staff.Id)).GetAsync()).Job is not { } job) continue;
                 await desks.HireAsync(toId, moved.Id, staff.Id, job.Title, job.Days, job.Start, job.End);
-                await cdu.KnowAsync(toId, moved, staff.Id, CancellationToken.None);
             }
         }
+        var left = TicketRules.Carried(await grains.GetGrain<ITrackerGrain>(fromId).GetAsync(), carried);
+        if (left.Count > 0) await grains.GetGrain<ITrackerGrain>(toId).AdoptAsync(left);
     }
 }
 

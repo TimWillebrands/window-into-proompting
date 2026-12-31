@@ -29,7 +29,7 @@ public sealed partial class PlacesGrain
         {
             await SyncTalkRoomAsync(placeId);
             if (place.TalkRoomId is { } room)
-                await GrainFactory.GetGrain<IChatGroupGrain>(room).WarnEveryoneAsync(LeakWarningText);
+                await GrainFactory.GetGrain<IChatGroupGrain>(room).NoticeAsync(LeakWarningText);
         }
         catch (Exception ex) { logger.LogDebug(ex, "Leak warning chat failed for {Place}", placeId); }
 

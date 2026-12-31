@@ -26,9 +26,8 @@ public static class WorkDayRules
     private const int LineMax = 200;
     private const int MemoryMax = 400;
 
-    private static readonly HashSet<string> Apps = new(StringComparer.Ordinal) { WorkApp.AppId, DeskApp.AppId, CduScreen.AppId };
+    private static readonly HashSet<string> Apps = new(StringComparer.Ordinal) { WorkApp.AppId, DeskApp.AppId, WorksScreen.AppId };
     private static readonly HashSet<string> Routine = new(StringComparer.Ordinal) { "start", "finish", "work", "return", "look", "error", "fizzle" };
-    private static readonly HashSet<string> OwnNews = new(StringComparer.Ordinal) { "replied", "failed" };
 
     public static List<string> Did(IEnumerable<WorldActivity> activities, Guid who, long from, long to)
         => activities.Where(a => a.PersonaId == who && a.Ts >= from && a.Ts <= to && Apps.Contains(a.App) && !Routine.Contains(a.Action))
@@ -37,7 +36,7 @@ public static class WorkDayRules
 
     public static List<string> News(IEnumerable<WorldActivity> activities, Guid? company, long from, long to)
         => company is not { } id ? new List<string>()
-            : activities.Where(a => a.PersonaId == Guid.Empty && a.TargetId == id && a.Ts >= from && a.Ts <= to && !OwnNews.Contains(a.Action))
+            : activities.Where(a => a.PersonaId == Guid.Empty && a.TargetId == id && a.Ts >= from && a.Ts <= to)
                 .Select(a => WorldStream.Clip(a.Summary, LineMax)).Distinct().TakeLast(MaxLines).ToList();
 
     public static List<string> Beats(IEnumerable<Self.DayBeat> beats, DateTimeOffset from, DateTimeOffset to)
@@ -129,12 +128,12 @@ public sealed class WorkDays(IGrainFactory grains, IWorldLlm llm, WorldMemory me
             Frame = company is { Mandate.Length: > 0 } ? $"{company.Name} {company.Mandate}." : null,
         };
         if (company is null || !CompanyKinds.IsCdu(company.Kind)) return day;
-        var cdu = await grains.GetGrain<ICduGrain>(partyId).GetAsync();
+        var tracker = await grains.GetGrain<ITrackerGrain>(partyId).GetAsync();
         return day with
         {
-            Frame = CduScreen.Calling(company),
-            Lens = CduScreen.Lens,
-            Desk = CduScreen.ShiftFacts(cdu.Exchanges, company.Id, self.Id, from, to),
+            Frame = WorksScreen.Calling(company),
+            Lens = WorksScreen.Lens,
+            Desk = WorksScreen.ShiftFacts(tracker, self.Id, from, to),
         };
     }
 }

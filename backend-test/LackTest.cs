@@ -77,11 +77,11 @@ public class LackTest
     }
 
     [Fact]
-    public void Desk_ShowsWhatPeopleFoundNoWayTo()
+    public void Works_ShowsWhatPeopleFoundNoWayTo()
     {
         var shop = new Company { Id = Guid.NewGuid(), Name = "Vormwerk", Mandate = "keeps the Forms", Kind = CompanyKinds.Cdu };
         var acts = new[] { new WorldActivity { PersonaId = Guid.NewGuid(), PersonaName = "Mara", App = "life", Action = Lack.Action, Summary = "sell a painting to Pieter", Ts = Now.ToUnixTimeMilliseconds() } };
-        var text = CduScreen.Render(new CduDesk(shop, new CduState(), null, CduScreen.Health(acts, Now), Guid.NewGuid()));
-        Assert.Contains("found no way to here:\n- Mara: sell a painting to Pieter", text);
+        var text = WorksScreen.Render(new WorksDesk(shop, new TrackerState(), Guid.NewGuid(), "Denise", Now) { Up = true, Signals = WorksScreen.Signals(acts, Now) });
+        Assert.Contains("- Mara wanted to, and found no way: sell a painting to Pieter", text);
     }
 }

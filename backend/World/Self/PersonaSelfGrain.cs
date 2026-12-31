@@ -15,7 +15,7 @@ public sealed partial class PersonaSelfGrain(
     ISystemOneJudge judge,
     ILogger<PersonaSelfGrain> logger,
     Services.Memory.IMemoryRepository? memory = null,
-    Work.Cdu.Cytheurgy? cytheurgy = null)
+    Work.Cdu.WorksSite? works = null)
     : Grain, IPersonaSelfGrain
 {
     private const int AvailabilityVersion = 1;
@@ -345,14 +345,13 @@ public sealed partial class PersonaSelfGrain(
 
     private async Task<string> AtWorkAsync(Guid partyId, Guid personaId)
     {
-        if (cytheurgy is null) return string.Empty;
+        if (works is null) return string.Empty;
         try
         {
             if (await GrainFactory.GetGrain<Work.IOccupationGrain>(WorldKeys.Life(partyId, personaId)).CompanyAsync() is not { } companyId
                 || await GrainFactory.GetGrain<Work.Companies.ICompaniesGrain>(partyId).GetAsync(companyId) is not { } company
                 || !Work.Companies.CompanyKinds.IsCdu(company.Kind)) return string.Empty;
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            return $"\n{await cytheurgy.DayFactsAsync(partyId, company, cts.Token)}";
+            return $"\n{await works.DayFactsAsync(partyId, company, personaId)}";
         }
         catch (Exception ex)
         {

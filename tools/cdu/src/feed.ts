@@ -1,27 +1,34 @@
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 
 export interface Entry {
     n: number;
     at: number;
     kind: string;
     text: string;
+    world?: string;
     data?: Record<string, unknown>;
 }
 
+export interface Page {
+    entries: Entry[];
+    last: number;
+}
+
+const PageSize = 500;
+
 export class Feed {
     private entries: Entry[] = [];
+    private written = 0;
     private n = 0;
-    private readonly path?: string;
+    private readonly path: string;
     private readonly keep: number;
-    private readonly now: () => number;
+    private readonly listeners = new Set<() => void>();
 
-    constructor(path?: string, keep = 2000, now: () => number = Date.now) {
+    constructor(path: string, keep: number) {
         this.path = path;
         this.keep = keep;
-        this.now = now;
-        if (!path || !existsSync(path)) return;
-        const lines = readFileSync(path, 'utf8').split('\n').filter(Boolean);
-        this.entries = lines.slice(-keep).flatMap((l) => {
+        if (!existsSync(path)) return;
+        this.entries = readFileSync(path, 'utf8').split('\n').filter(Boolean).slice(-keep).flatMap((l) => {
             try {
                 return [JSON.parse(l) as Entry];
             } catch {
@@ -29,26 +36,44 @@ export class Feed {
             }
         });
         this.n = this.entries.at(-1)?.n ?? 0;
-        writeFileSync(path, this.entries.map((e) => `${JSON.stringify(e)}\n`).join(''));
+        this.compact();
     }
 
     get last() {
         return this.n;
     }
 
-    push(kind: string, text: string, data?: Record<string, unknown>): Entry {
-        const entry: Entry = { n: ++this.n, at: this.now(), kind, text, ...(data && { data }) };
+    push(kind: string, text: string, data: Record<string, unknown>, world?: string): Entry {
+        const entry: Entry = { n: ++this.n, at: Date.now(), kind, text, ...(world && { world }), data: structuredClone(data) };
         this.entries.push(entry);
         if (this.entries.length > this.keep) this.entries.splice(0, this.entries.length - this.keep);
-        if (this.path) appendFileSync(this.path, `${JSON.stringify(entry)}\n`);
+        if (this.written >= this.keep * 2) this.compact();
+        else {
+            appendFileSync(this.path, `${JSON.stringify(entry)}\n`);
+            this.written++;
+        }
+        for (const tell of this.listeners) tell();
         return entry;
     }
 
-    after(n: number, limit = 500): Entry[] {
-        return this.entries.filter((e) => e.n > n).slice(0, limit);
+    after(n: number, wanted: (entry: Entry) => boolean): Page {
+        const found = this.entries.filter((e) => e.n > n && wanted(e));
+        const entries = found.slice(0, PageSize);
+        return { entries, last: found.length > entries.length ? entries[entries.length - 1].n : this.n };
     }
 
-    tail(count: number): Entry[] {
-        return this.entries.slice(-count);
+    find(wanted: (entry: Entry) => boolean): Entry | undefined {
+        return this.entries.findLast(wanted);
+    }
+
+    listen(tell: () => void): () => void {
+        this.listeners.add(tell);
+        return () => this.listeners.delete(tell);
+    }
+
+    private compact() {
+        writeFileSync(`${this.path}.tmp`, this.entries.map((e) => `${JSON.stringify(e)}\n`).join(''));
+        renameSync(`${this.path}.tmp`, this.path);
+        this.written = this.entries.length;
     }
 }

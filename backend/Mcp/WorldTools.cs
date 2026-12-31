@@ -9,6 +9,7 @@ using PartyTown.Model;
 using PartyTown.Services.Auth;
 using PartyTown.World;
 using PartyTown.World.Apps;
+using PartyTown.World.Mind;
 using PartyTown.World.Places;
 using PartyTown.World.Work;
 using PartyTown.World.Work.Cdu;
@@ -18,12 +19,13 @@ using PartyTown.World.Work.Markets;
 namespace PartyTown.Mcp;
 
 [McpServerToolType]
-public sealed class WorldTools(IGrainFactory grains, Actors actors, IOptions<McpOptions> mcp, IEnumerable<IWorldApp> apps, Cytheurgy cdu, Desks desks, World.Notifications.PlayerInbox inbox)
+public sealed class WorldTools(IGrainFactory grains, Actors actors, IOptions<McpOptions> mcp, IEnumerable<IWorldApp> apps, WorksSite works, Desks desks, World.Notifications.PlayerInbox inbox)
 {
     private const string Whom = "Participant id; only admins may name someone else. Default: your own Player.";
     private Guid World { get; set; }
     private IPlacesGrain Places => grains.GetGrain<IPlacesGrain>(World);
     private IPartyGrain Party => grains.GetGrain<IPartyGrain>(World);
+    private ITrackerGrain Tracker => grains.GetGrain<ITrackerGrain>(World);
     private BoardApp Board => apps.OfType<BoardApp>().Single();
 
     [McpServerTool(Name = "go"), Description("Walk to a Place (id from list_places, optional spot) or over to someone. Walking takes a while; get_situation says when you're there.")]
@@ -331,20 +333,66 @@ public sealed class WorldTools(IGrainFactory grains, Actors actors, IOptions<Mcp
         return $"{after.Name} now focuses on {after.Focus ?? "the default"}; watching {watching}.";
     });
 
-    [McpServerTool(Name = "get_cdu", ReadOnly = true), Description("The CDU as spectators see it: up or dark, its allowance, trunk, PR, and who said what to it lately.")]
-    public Task<string> GetCduAsync([Description("How many exchanges, up to 20.")] int count = 6) => Guard(async () =>
+    [McpServerTool(Name = "get_works", ReadOnly = true), Description("The Works: whether the benches are up and why not, today's allowance, who sits at a bench on what, and the whole tracker, ticket by ticket.")]
+    public Task<string> GetWorksAsync() => Guard(async () =>
     {
-        var status = await cdu.StatusAsync(CancellationToken.None, fresh: true);
-        var state = await grains.GetGrain<ICduGrain>(World).GetAsync();
+        var now = DateTimeOffset.UtcNow;
+        var company = await works.CompanyAsync(World) ?? throw new McpException("There's no such workplace in this World.");
+        var status = await works.StatusAsync(CancellationToken.None, fresh: true);
+        var state = await Tracker.GetAsync();
         var sb = new StringBuilder();
-        sb.AppendLine(status is null ? "Dark: not answering." : $"Up, {(status.Awake ? $"awake (hearing {status.Hearing})" : "asleep")}, model {status.Model}.");
-        if (status?.Allowance is { } a) sb.AppendLine($"Spent ${a.Usd:0.00} of ${a.CapUsd:0.00} today.");
-        if (status?.Trunk?.Ahead is { Count: > 0 } ahead) sb.AppendLine($"Trunk: {string.Join("; ", ahead.Select(c => $"{c.Subject} ({c.Author})"))}");
-        if (status?.Pr is { } pr) sb.AppendLine($"Agora: #{pr.Number} {pr.Title} [{pr.State}, checks {pr.Checks}] {pr.Url}");
-        sb.AppendLine($"Staff on shift: {(state.OnShift ? "yes" : "no")}.");
-        foreach (var e in state.Exchanges.AsEnumerable().Reverse().Take(Math.Clamp(count, 1, 20)))
-            sb.AppendLine($"- {e.SpeakerName} ({e.Kind}, {e.Status}): {WorldStream.Clip(e.Text, 300)}\n  CDU: {WorldStream.Clip(e.Reply ?? "…", 400)}");
-        return sb.ToString();
+        sb.AppendLine(WorksScreen.Down(new WorksDesk(company, state, Guid.Empty, string.Empty, now) { Up = status is not null, Allowance = status?.Allowance }) ?? $"The benches are up, on {status!.Model}.");
+        if (status?.Allowance is { } a) sb.AppendLine($"Spent {WorksScreen.Money(a.Usd)} of {WorksScreen.Money(a.CapUsd)} today.");
+        foreach (var s in TicketRules.Sitting(state, now.ToUnixTimeMilliseconds()))
+            sb.AppendLine($"{s.Name} is at the bench ({s.Kind}{(s.Ticket is { } n ? $", #{n}" : string.Empty)}) since {MindRules.At(s.StartedAt, now)}.");
+        foreach (var s in state.Stints.Where(s => s.EndedAt is not null).TakeLast(5))
+            sb.AppendLine($"Earlier: {s.Name}, {s.Kind}{(s.Ticket is { } n ? $" #{n}" : string.Empty)}: {NewsRules.Line(s)}");
+        foreach (var stand in TicketStatus.InOrder.Where(stand => TicketRules.In(state, stand).Count > 0)) sb.AppendLine(WorksScreen.List(state, stand, Guid.Empty));
+        return sb.ToString().TrimEnd();
+    });
+
+    [McpServerTool(Name = "read_ticket", ReadOnly = true), Description("One ticket of The Works in full: what it asks, who has it, and its whole history.")]
+    public Task<string> ReadTicketAsync([Description("The ticket's number, from get_works.")] int number) => Guard(async () =>
+        TicketRules.Find(await Tracker.GetAsync(), number) is { } ticket
+            ? WorksScreen.Ticket(ticket, Guid.Empty, DateTimeOffset.UtcNow, int.MaxValue)
+            : throw new McpException($"There's no ticket #{number}."));
+
+    [McpServerTool(Name = "file_ticket"), Description("File a ticket at The Works as your Player: something in this World that's broken or missing. The people who work there sort it and may take it.")]
+    public Task<string> FileTicketAsync(ClaimsPrincipal user,
+        [Description("What's wrong or wanted, in a few words.")] string title,
+        [Description("What happened, to whom, where.")] string body,
+        [Description("How anyone can tell it's done.")] string? doneWhen = null,
+        [Description("bug, feature or chore.")] string kind = TicketKinds.Feature) => Guard(async () =>
+    {
+        var who = await actors.ActAsync(user, World, null);
+        var answer = await works.FileAsync(World, new TicketDraft(title, body, doneWhen, kind, who, (await NamesAsync()).GetValueOrDefault(who, "someone")));
+        return answer.Ticket is { } ticket ? $"Filed as {ticket.Name}; it's in the inbox." : throw new McpException(answer.Refusal ?? "The tracker didn't take it.");
+    });
+
+    [McpServerTool(Name = "comment_ticket"), Description("Comment on a ticket at The Works. Whoever is at the bench on it hears it at once. Admins may comment as the One, who merges the work: that answers a question put to the One.")]
+    public Task<string> CommentTicketAsync(ClaimsPrincipal user,
+        [Description("The ticket's number.")] int number,
+        [Description("The comment.")] string text,
+        [Description("Admins: say it as the One instead of as your Player.")] bool asTheOne = false) => Guard(async () =>
+    {
+        if (asTheOne && !Actors.IsAdmin(user)) throw new McpException("Only admins speak as the One.");
+        Guid? who = asTheOne ? null : await actors.ActAsync(user, World, null);
+        var name = who is { } id ? (await NamesAsync()).GetValueOrDefault(id, "someone") : TicketRules.TheOne;
+        var answer = await works.CommentAsync(World, number, who, name, text, CancellationToken.None);
+        return answer.Ticket is { } ticket ? $"It's on {ticket.Name}, which stands at {ticket.Status}." : throw new McpException(answer.Refusal ?? "The tracker didn't take it.");
+    });
+
+    [McpServerTool(Name = "move_ticket"), Description("Admins: put a ticket at The Works in the inbox, ready, doing (say for whom) or dropped. What follows from a pull request can't be set by hand.")]
+    public Task<string> MoveTicketAsync(ClaimsPrincipal user,
+        [Description("The ticket's number.")] int number,
+        [Description("inbox, ready, doing or dropped.")] string status,
+        [Description("For doing: who takes it, a Participant id of someone who sits at a bench there.")] Guid? assigneeId = null) => Guard(async () =>
+    {
+        if (!Actors.IsAdmin(user)) throw new McpException("Only admins may move a ticket.");
+        if (assigneeId is { } who && !(await Tracker.GetAsync()).Staff.Contains(who)) throw new McpException("Nobody by that id sits at a bench there.");
+        var name = assigneeId is { } id ? (await NamesAsync()).GetValueOrDefault(id, "someone") : null;
+        var answer = await Tracker.MoveAsync(number, status, assigneeId, name, TicketRules.TheOne);
+        return answer.Ticket is { } ticket ? $"{ticket.Name} stands at {ticket.Status}." : throw new McpException(answer.Refusal ?? "The tracker didn't take it.");
     });
 
     private async Task<(Guid Room, string Place)> RoomOfAsync(Guid who)

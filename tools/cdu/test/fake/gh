@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+const { execFileSync } = require('node:child_process');
+const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
+const { dirname, join } = require('node:path');
+
+const path = process.env.FAKE_GITHUB;
+const args = process.argv.slice(2);
+const hub = JSON.parse(readFileSync(path, 'utf8'));
+const save = () => writeFileSync(path, JSON.stringify(hub, null, 1));
+const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const fail = (text) => {
+    process.stderr.write(`${text}\n`);
+    process.exit(1);
+};
+const show = (value) => process.stdout.write(JSON.stringify(value));
+
+appendFileSync(`${path}.log`, `${args.join(' ').slice(0, 200).replaceAll('\n', ' ')}\n`);
+if (hub.down) fail('HTTP 503: GitHub is down');
+if (hub.hangs && args.join(' ').startsWith(hub.hangs)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60_000);
+const tipOf = (pr) => execFileSync('git', ['-C', join(dirname(path), 'origin.git'), 'rev-parse', `refs/heads/${pr.headRefName}`], { encoding: 'utf8' }).trim();
+if (args[0] === 'api') {
+    const route = args.at(-1);
+    const [, number] = route.match(/pulls\/(\d+)\/comments/) ?? [];
+    show([number ? (hub.prs[number].inline ?? []) : hub.issues]);
+} else if (args[0] === 'pr') {
+    const [, verb, number] = args;
+    const pr = hub.prs[number];
+    if (['view', 'edit', 'ready', 'comment'].includes(verb) && !pr) fail(`no pull request ${number}`);
+    if (verb === 'list') show(Object.values(hub.prs).filter((p) => p.headRefName === flag('--head') && p.state === 'OPEN').map((p) => ({ number: p.number, isCrossRepository: p.isCrossRepository ?? false })));
+    if (verb === 'view') show(Object.fromEntries(flag('--json').split(',').map((f) => [f, f === 'headRefOid' ? tipOf(pr) : (pr[f] ?? null)])));
+    if (verb === 'create') {
+        const next = 100 + Object.keys(hub.prs).length + 1;
+        hub.prs[next] = {
+            number: next, url: `https://example.test/pull/${next}`, title: flag('--title'), body: flag('--body'), state: 'OPEN', isDraft: args.includes('--draft'),
+            headRefName: flag('--head'), baseRefName: flag('--base'), statusCheckRollup: [], mergeable: 'MERGEABLE', mergeCommit: null, comments: [], reviews: [], inline: [],
+        };
+        save();
+        process.stdout.write(`${hub.prs[next].url}\n`);
+    }
+    if (verb === 'edit') Object.assign(pr, { title: flag('--title'), body: flag('--body') });
+    if (verb === 'ready') pr.isDraft = args.includes('--undo');
+    if (verb === 'comment') pr.comments.push({ id: `c${pr.comments.length + 1}`, author: { login: 'owner' }, authorAssociation: 'OWNER', body: flag('--body'), createdAt: new Date().toISOString() });
+    if (['edit', 'ready', 'comment'].includes(verb)) save();
+} else fail(`fake gh doesn't know ${args.join(' ')}`);

@@ -1,6 +1,6 @@
 # The shared desk: lists the Cytheurgists keep, with every change on record
 
-> Status: accepted, built on 2026-12-14. Unit- and integration-tested with a scripted LLM; **no probe has run**.
+> Status: superseded by ADR 0083 (2026-12-30): the lists were never used, and a tracker replaces them. Built on 2026-12-14. Unit- and integration-tested with a scripted LLM; **no probe has run**.
 > Amends ADR 0051 ("Considered: to-dos and a mission document per Company"). Builds on 0039. Vocabulary in `CONTEXT.md`.
 
 ## Context

@@ -261,7 +261,6 @@ public class MullingTest
 
         Assert.Equal(1, PartyTown.World.Apps.DiaryApp.Lived(new[] { mull, post }, null));
         Assert.False(TakingStock.Counts(mull));
-        Assert.Equal(2, PartyTown.World.Work.Cdu.CduScreen.Health(new[] { mull, new WorldActivity { Action = "rest", Ts = Ago(5) } }, Now).Resting);
     }
 }
 

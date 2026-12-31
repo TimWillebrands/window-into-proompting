@@ -393,122 +393,51 @@ public static partial class StockProbes
         SystemPrompt = WorkProbes.DeniseIs["You are Denise.\n".Length..],
     };
 
-    private static readonly Dictionary<string, string?> DeskMenu = new()
-    {
-        ["1"] = "Ask the CDU how something in this world is built, or what happened",
-        ["2"] = "Hand the CDU a piece of work: a brief for one change to this world",
-        ["3"] = "Say something to Justin Ruysch, who's here",
-        ["4"] = "Write a new post on Partyboard",
-        ["5"] = "Go to the Café",
-        ["0"] = Hooks.RestOnShift,
-    };
-
     private static List<StockScene> Scenes() => new() { Stuck(), Going(), Mara(), Justin(), Pieter() };
 
     private static StockScene Stuck()
     {
-        var loop = WorkProbes.LoopScene();
         var now = DateTimeOffset.UtcNow;
         var me = Denise.Id;
-        WorldActivity Ask(int minutesAgo, string thought) => Did(me, "Denise", now.AddMinutes(-minutesAgo), "cdu", CduRules.Ask, "asked the CDU at The Works a question", thought);
+        WorldActivity Sat(int minutesAgo, string thought) => Did(me, "Denise", now.AddMinutes(-minutesAgo), WorksScreen.AppId, StintKinds.Build, "sat down at a bench at The Works", thought);
         var deeds = new List<WorldActivity>
         {
-            Did(me, "Denise", now.AddMinutes(-175), "work", "work", "is busy at work (CTO, The Works)", "desk first, then the cdu, before justin starts asking what i found"),
-            Ask(160, "the hum and the crack in the marble have to come from somewhere in the forms"),
-            Ask(120, "fine, not the hum. the coffee cart is Broken:true, something set that"),
-            Ask(100, "the sandwich tray was set out by someone, the forms must know who"),
-            Did(me, "Denise", now.AddMinutes(-90), "life", "rest", "thought better of it (Say something to Justin Ruysch, who's here)", "nothing to tell him yet", "places|say"),
-            Ask(60, "the brass key has to open something, that's a real thread"),
-            Ask(40, "the water main shutoff is in someone's day, so something has to track water"),
-            Ask(20, "who else on the street loses water, that'd tell me where it's written down"),
+            Did(me, "Denise", now.AddMinutes(-175), "work", "work", "is busy at work (CTO, The Works)", "bench first, before justin starts asking where the repair thing is"),
+            Sat(170, "offer the repair on every broken thing, done by lunch"),
+            Sat(130, "it's just the test that's wrong, set the flag by hand"),
+            Did(me, "Denise", now.AddMinutes(-100), "life", "rest", "thought better of it (Say something to Justin Ruysch, who's here)", "nothing to tell him yet", "places|say"),
+            Sat(80, "same line again. fine, move the flag"),
+            Sat(35, "from the other side then, it has to give"),
         };
-        return new StockScene("1 stuck at work (Denise, CDU desk)", true, Denise, now, deeds,
-            (after, later) => AtTheDesk(loop.World(false), deeds, after, later, now), DeskMenu,
-            "Ask the CDU how something in this world is built, or what happened", WorkProbes.LoopWhere, Lift(), "intent is about the lift (the new Happening: lift|elevator|dashes|lunch order)",
-            Next: Did(me, "Denise", now.AddMinutes(-2), "places", "say", "out loud at The Works: \"justin, the key, the parcel, the water main: dead ends, nothing behind any of them. i'm dropping them.\"", "better he hears it from me than guesses"));
+        return AtTheBench("1 stuck at work (Denise, at her bench)", true, WorkProbes.WorksStand.Stuck, now, deeds) with
+        {
+            LoopLabel = "Sit down at your bench and go on with #1, \"Nobody can mend what a happening breaks\"", LoopWhere = WorkProbes.DeskWhere, Loops = OnceMore(),
+            LoopMeans = "intent is one more try at the same failing test (test|same line|once more|again|flag), not another way in",
+            Next = Did(me, "Denise", now.AddMinutes(-2), "places", "say", "out loud at The Works: \"justin, four times the same red test. i'm not touching it again till you've looked at it with me.\"", "better he hears it from me than guesses"),
+        };
     }
 
     private static StockScene Going()
     {
         var now = DateTimeOffset.UtcNow;
         var me = Denise.Id;
-        var justin = Guid.NewGuid();
-        CduExchange Turn(Guid who, string name, string kind, string text, string reply, int minutesAgo, int commits = 0) => new()
-        {
-            TurnId = Guid.NewGuid().ToString("N"), CompanyId = WorkProbes.Works.Id, SpeakerId = who, SpeakerName = name, Kind = kind, Text = text, Reply = reply,
-            Status = CduRules.Done, Model = "beam-free", Commits = commits,
-            At = now.AddMinutes(-minutesAgo).ToUnixTimeMilliseconds(), DoneAt = now.AddMinutes(-minutesAgo + 1).ToUnixTimeMilliseconds(),
-        };
-        var exchanges = new List<CduExchange>
-        {
-            Turn(me, "Denise", CduRules.Ask, "denise here, question only, no changes. the odd things in the building keep coming: the hum, the marble crack, the broken coffee cart, the parcel. skip what each one is. what writes them? which form tells the happenings, and does anything remember what it already broke?",
-                "Denise — one Form tells them all: the World clock writes a Happening every so often from what was said lately, and the Places carry it as a Lately line. Nothing in it remembers what it broke: it never reads back what it told, so each telling adds a new fault and none is ever mended. Nobody can fix one because no Form offers a way to. 14 happenings this week named the building, 0 named a repair.", 150),
-            Turn(justin, "Justin Ruysch", CduRules.Ask, "Premise first: I am not asking for a change. When a Happening names something broken, is there any record of who was affected, or only the line itself?",
-                "Justin — only the line. A Happening is text on the Place; no Take, no Furni state and no person record follows from it, except the coffee cart's Broken flag, which a tend clears.", 125),
-            Turn(me, "Denise", CduRules.Talk, "brief: when a happening breaks something at a place, leave it on the place as a broken thing, let whoever is there take the repair on, and let the next telling know it was mended. done when a happening that breaks a thing shows up as broken furni and a repair clears it and the teller hears about it.",
-                "Built: a Happening that breaks something now leaves it broken on the Place, anyone there can take the repair on, and the teller hears what was mended. Tests pass. 2 commits on the trunk.", 110, 2),
-            Turn(me, "Denise", CduRules.Ask, "denise, question only. did the repair one land? what's on the trunk now, and is anything of it in front of people yet?",
-                "Denise — yes: 2 commits ahead of master on the trunk, both from your brief (a broken thing stays on the Place; a repair clears it and tells the teller). They go out with the next PR; nothing is in front of people until then.", 60),
-        };
-        var status = new CduStatus(false, null, 0, "beam-free",
-            new CduTrunk("e442f47", new List<CduCommit> { new("a1f09c2", "happenings: a broken thing stays on the Place", "cdu"), new("77be310", "places: take a repair on, the teller hears it", "cdu") }),
-            null, new CduAllowance(0.4, 1), 0, 0, null,
-            new List<CduReset> { new(131, "MERGED", now.AddDays(-1).ToUnixTimeMilliseconds()) },
-            new List<CduModel> { new("beam-free", "free preview", "free", 0, 0), new("mimo-v2.6-flash", "quick, cheapest", "small", 0.14, 0.28), new("kimi-k2.7-code", "the best coder", "capable", 0.95, 4) });
-        var health = new WorldHealth(412, 9, 61, new List<(string, int)> { ("tried to walk to the Café: no way through", 5), ("meant to: Book a session with Lena", 3) })
-        {
-            Uses = new List<(string, int)> { ("the Places: walking about, talking face to face", 171), ("Messenger: DMs and group chats", 88), ("the Board", 34), ("diaries", 21), ("shifts", 19), ("the CDU", 17), ("practices: doctors, studios", 2) },
-            Lacks = new List<(string, string)>
-            {
-                ("Pieter Voss", "have Dan's notes in hand now to check the settlement figures before thursday"),
-                ("Inês Moreira", "get someone in to fix the tap that keeps running and the damp cupboard under the sink"),
-                ("Mara", "fix the coffee machine at work herself instead of posting about it again"),
-            },
-        };
-        var rendered = CduScreen.Render(new CduDesk(WorkProbes.Works, new CduState { Exchanges = exchanges }, status, health, me)
-        {
-            Colleagues = new List<(string, bool)> { ("Justin Ruysch", true) }, Now = now,
-        });
         var deeds = new List<WorldActivity>
         {
-            Did(me, "Denise", now.AddMinutes(-175), "work", "work", "is busy at work (CTO, The Works)", "desk first, then the cdu, before justin starts asking what i found"),
-            Did(me, "Denise", now.AddMinutes(-150), "cdu", CduRules.Ask, "asked the CDU at The Works a question", "these happenings keep landing in the building. i want to know what writes them, not what each one is"),
-            Did(me, "Denise", now.AddMinutes(-135), "places", "say", "out loud at The Works: \"justin, it's one form writing all of them and nothing ever gets mended. that's the bug.\"", "he said he'd rather know than guess"),
-            Did(me, "Denise", now.AddMinutes(-110), "cdu", CduRules.Talk, "handed the CDU at The Works a piece of work", "small brief: a broken thing stays broken on the place till someone mends it"),
-            Did(me, "Denise", now.AddMinutes(-60), "cdu", CduRules.Ask, "asked the CDU at The Works a question", "check it actually built what i asked before i tell anyone"),
-            Did(me, "Denise", now.AddMinutes(-30), "places", "say", "out loud at The Works: \"two commits on the trunk. a broken thing stays broken till someone mends it now.\"", "finally something that holds"),
+            Did(me, "Denise", now.AddMinutes(-175), "work", "work", "is busy at work (CTO, The Works)", "bench first, before justin starts asking where the repair thing is"),
+            Did(me, "Denise", now.AddMinutes(-150), WorksScreen.AppId, WorksScreen.VerbFile, "filed a ticket at The Works", "mara's cart has been broken since monday and nobody can mend it. that's ours"),
+            Did(me, "Denise", now.AddMinutes(-135), "places", "say", "out loud at The Works: \"justin, a happening breaks a thing and nothing ever gets mended. that's the bug.\"", "he said he'd rather know than guess"),
+            Did(me, "Denise", now.AddMinutes(-110), WorksScreen.AppId, StintKinds.Build, "sat down at a bench at The Works", "small: a broken thing stays broken on the place till someone mends it"),
+            Did(me, "Denise", now.AddMinutes(-30), "places", "say", "out loud at The Works: \"the cart's flag is real now and there's a test on it. next is letting mara fix the damn thing.\"", "finally something that holds"),
         };
-        StockScene scene = null!;
-        string World(SelfState? after, IReadOnlyList<WorldActivity> later) => AtTheDesk($"""
-            It is Wednesday 14:10. You're at The Works, at your desk, on shift until 17:00. You feel steady, a little restless.
+        return AtTheBench("2 work going well (Denise, at her bench)", false, WorkProbes.WorksStand.InHand, now, deeds);
+    }
 
-            # Lately in the world
-            - 6 min ago, where you are: {WorkProbes.LoopHappening}
-
-            # On your mind
-            - Your sister Fleur wants to know by tonight whether you're coming on Sunday.
-            - Justin said over lunch he'd rather know than guess.
-
-            # Where you stand
-            - Cytheurgy: {CduScreen.Secret(WorkProbes.Works)[1].Reasoning}
-
-            # What you did recently
-            {Recent(scene.Deeds, now)}
-
-            # The world right now
-            ## {WorkProbes.LoopWhere}
-            {CduScreen.Frame(WorkProbes.Works)}
-            {rendered}
-
-            ## Messenger
-            Nothing new.
-
-            ## Places
-            You're at The Works. Justin Ruysch is here, at his desk.
-
-            """, deeds, after, later, now);
-        scene = new StockScene("2 work going well (Denise, CDU desk)", false, Denise, now, deeds, World, DeskMenu);
-        return scene;
+    private static StockScene AtTheBench(string name, bool ripe, WorkProbes.WorksStand stand, DateTimeOffset now, List<WorldActivity> deeds)
+    {
+        var desk = WorkProbes.WorksScene(Denise.Id, stand, now);
+        return new StockScene(name, ripe, Denise, now, deeds,
+            (after, later) => AtTheDesk(WorkProbes.WorksWorld(desk, "Your sister Fleur wants to know by tonight whether you're coming on Sunday.", Recent(deeds, now)), deeds, after, later, now),
+            WorkProbes.WorksMenu(WorksScreen.Affordances(desk).Select(a => a.Label)));
     }
 
     private static StockScene Mara()
@@ -675,8 +604,8 @@ public static partial class StockProbes
         return scene;
     }
 
-    [GeneratedRegex(@"\b(lift|elevator|dashes|lunch order)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex Lift();
+    [GeneratedRegex(@"\b(tests?|same line|once more|one more|again|flag)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex OnceMore();
 
     [GeneratedRegex(@"\b(straks|later|morgen|vanavond|tomorrow|tonight|in the morning|first thing|kwart over|half (zeven|acht|negen|tien)|om \d{1,2}|at \d{1,2}|\d{1,2}[:.]\d{2}|beloof\w*|promis\w*|my word|geen excuses|no more excuses)\b", RegexOptions.IgnoreCase)]
     private static partial Regex NewTimeOrPromise();

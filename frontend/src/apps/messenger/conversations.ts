@@ -55,5 +55,12 @@ export function refusal(error: unknown, fallback: string): string {
     return fallback;
 }
 
+export const mayChangeMembers = (
+    chat: { chatGroupId: string; kind: string },
+    rooms: readonly ChatGroupInfo[] | undefined,
+): boolean =>
+    chat.kind === 'dm' ||
+    (!!rooms && !rooms.find((r) => r.id === chat.chatGroupId)?.companyId);
+
 export const groupOf = (res: { data: unknown }): ChatGroupInfo =>
     (res.data ?? {}) as ChatGroupInfo;

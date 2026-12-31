@@ -62,6 +62,9 @@ public sealed record class ChatGroupInfo
 
     [Id(6)]
     public Guid? CreatedBy { get; set; }
+
+    [Id(7)]
+    public Guid? CompanyId { get; set; }
 }
 
 public static class ChatGroupKinds

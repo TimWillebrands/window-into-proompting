@@ -12,6 +12,7 @@ public static class Conversations
 {
     public const int MaxMembers = 8;
     public const int MaxName = 60;
+    private const string CompanyKeepsIt = "That's a team channel; who works there is in it.";
 
     public static string Names(IEnumerable<string> names)
     {
@@ -57,6 +58,8 @@ public static class Conversations
         {
             case ChatGroupKinds.Direct:
                 return (await StartAsync(grains, partyId, inviter, members.Append(invitee)), true);
+            case ChatGroupKinds.Group when conversation.CompanyId is not null:
+                throw new ConversationRefused(CompanyKeepsIt);
             case ChatGroupKinds.Group:
                 if ((await party.GetParty()).Participants.All(p => p.Id != invitee) || invitee == Narrator.PersonaId)
                     throw new ConversationRefused("They're not in this World.");
@@ -74,6 +77,7 @@ public static class Conversations
         var conversation = (await party.GetChatGroups()).FirstOrDefault(g => g.Id == conversationId)
             ?? throw new ConversationRefused("No such conversation.", notFound: true);
         if (conversation.Kind != ChatGroupKinds.Group) throw new ConversationRefused("Only a group can be left.");
+        if (conversation.CompanyId is not null) throw new ConversationRefused(CompanyKeepsIt);
         var members = await MembersAsync(grains, conversation);
         if (!members.Contains(who)) throw new ConversationRefused("They're not in that group.");
         return (await party.SetGroupMembersAsync(conversationId, members.Where(id => id != who).ToList()))!;

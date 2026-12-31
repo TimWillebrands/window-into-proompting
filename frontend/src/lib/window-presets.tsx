@@ -3,7 +3,6 @@ import type { ComponentType } from 'react';
 import AutoApp from '../apps/auto/AutoApp';
 import BoardApp from '../apps/board/BoardApp';
 import CalendarApp from '../apps/calendar/CalendarApp';
-import CduApp from '../apps/cdu/CduApp';
 import ConfigPanelApp from '../apps/config-panel/ConfigPanelApp';
 import DiaryApp from '../apps/diary/DiaryApp';
 import DisplayApp from '../apps/display/DisplayApp';
@@ -16,6 +15,7 @@ import PlacesApp from '../apps/places/PlacesApp';
 import RelationsApp from '../apps/relations/RelationsApp';
 import StanceFloorApp from '../apps/stance-floor/StanceFloorApp';
 import WardrobeApp from '../apps/wardrobe/WardrobeApp';
+import WorksApp from '../apps/works/WorksApp';
 import WorldApp from '../apps/world/WorldApp';
 import ProgramHost from '../components/desktop/ProgramHost';
 
@@ -117,12 +117,12 @@ export const PROGRAMS: AppProgram[] = [
         shortcut: 'Work & Wants',
     },
     {
-        id: 'cdu',
-        title: 'C:\\CDU\\',
+        id: 'works',
+        title: 'The Works',
         icon: 'cdu',
-        component: CduApp,
-        defaultBounds: { x: 260, y: 90, width: 820, height: 560 },
-        shortcut: 'The CDU',
+        component: WorksApp,
+        defaultBounds: { x: 220, y: 70, width: 900, height: 600 },
+        shortcut: 'The Works',
     },
     {
         id: 'personas',

@@ -320,7 +320,8 @@ public sealed class WorldClockGrain(
         var cast = await GrainFactory.GetGrain<IPartyGrain>(PartyId).GetCastAsync();
         var asleep = (await GrainFactory.GetGrain<Places.IPlacesGrain>(PartyId).GetAsleepAsync()).ToHashSet();
         var personas = cast.Where(c => c.DefaultDriver == DriverKind.LLM && c.Id != Narrator.PersonaId).ToList();
-        var candidates = personas.Where(c => !IsBusy(c.Id, now) && !asleep.Contains(c.Id)).ToList();
+        var atBench = (await GrainFactory.GetGrain<Work.Cdu.ITrackerGrain>(PartyId).SittingAsync()).Select(s => s.Who).ToHashSet();
+        var candidates = personas.Where(c => !IsBusy(c.Id, now) && !asleep.Contains(c.Id) && !atBench.Contains(c.Id)).ToList();
         if (candidates.Count == 0) return null;
         var resting = forced ? 0 : ClockPolicy.Resting(personas.Where(c => asleep.Contains(c.Id)).Select(c => c.Chattiness));
 

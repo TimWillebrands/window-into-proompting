@@ -30,15 +30,15 @@ import type {
     AppendStanceRequest,
     AppendStanceResponse,
     ArrangeRequest,
+    BenchLine,
     BentCatalogue,
     BoardRespectRequest,
     BoardThread,
     BookSessionRequest,
     CastBentSummary,
-    CduLineSummary,
-    CduOverview,
     ChatGroupInfo,
     ClaimPlaceRequest,
+    CommentTicketRequest,
     CompanySummary,
     ConsolidationRunResponse,
     CreateBoardPostRequest,
@@ -52,15 +52,11 @@ import type {
     DesireRequest,
     DesireStatusRequest,
     DesireSummary,
-    DeskFormRequest,
-    DeskItemRequest,
-    DeskState,
-    DeskStatusRequest,
-    DeskTextRequest,
     DiaryEntry,
     DirectChatSummary,
     DismissNotificationsRequest,
     DoorRow,
+    FileTicketRequest,
     FoundCompanyRequest,
     FreePersona,
     FurniActionRequest,
@@ -92,6 +88,7 @@ import type {
     ModelAssignment,
     MovablePlace,
     MoveBodyRequest,
+    MoveTicketRequest,
     MoveWorldRequest,
     NewHomeRequest,
     NotificationFeed,
@@ -141,6 +138,7 @@ import type {
     TextRequest,
     ThingRefRequest,
     ThingRequest,
+    TicketDetail,
     TickRequest,
     TickResponse,
     TradeRequest,
@@ -153,6 +151,7 @@ import type {
     WardrobeRequest,
     WorkClothesRequest,
     WorkClothesView,
+    WorksOverview,
     WorldActivity,
     WorldList,
     WorldStatus,
@@ -404,654 +403,6 @@ export function useGetUpSuspense<
     queryKey: DataTag<QueryKey, TData, TError>;
 } {
     const queryOptions = getGetUpSuspenseQueryOptions(options);
-
-    const query = useSuspenseQuery(
-        queryOptions,
-        queryClient,
-    ) as UseSuspenseQueryResult<TData, TError> & {
-        queryKey: DataTag<QueryKey, TData, TError>;
-    };
-
-    return { ...query, queryKey: queryOptions.queryKey };
-}
-
-export type getWorldsPartyIdCduResponse200TextPlain = {
-    data: CduOverview;
-    status: 200;
-};
-
-export type getWorldsPartyIdCduResponse200ApplicationJson = {
-    data: CduOverview;
-    status: 200;
-};
-
-export type getWorldsPartyIdCduResponse200TextJson = {
-    data: CduOverview;
-    status: 200;
-};
-
-export type getWorldsPartyIdCduResponseSuccess = (
-    | getWorldsPartyIdCduResponse200TextPlain
-    | getWorldsPartyIdCduResponse200ApplicationJson
-    | getWorldsPartyIdCduResponse200TextJson
-) & {
-    headers: Headers;
-};
-
-export type getWorldsPartyIdCduResponse = getWorldsPartyIdCduResponseSuccess;
-
-export const getGetWorldsPartyIdCduUrl = (partyId: string) => {
-    return `/api/worlds/${partyId}/cdu`;
-};
-
-export const getWorldsPartyIdCdu = async (
-    partyId: string,
-    options?: RequestInit,
-): Promise<getWorldsPartyIdCduResponse> => {
-    return customFetch<getWorldsPartyIdCduResponse>(
-        getGetWorldsPartyIdCduUrl(partyId),
-        {
-            ...options,
-            method: 'GET',
-        },
-    );
-};
-
-export const getGetWorldsPartyIdCduQueryKey = (partyId: string) => {
-    return [`/api/worlds/${partyId}/cdu`] as const;
-};
-
-export const getGetWorldsPartyIdCduQueryOptions = <
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-) => {
-    const { query: queryOptions, request: requestOptions } = options ?? {};
-
-    const queryKey =
-        queryOptions?.queryKey ?? getGetWorldsPartyIdCduQueryKey(partyId);
-
-    const queryFn: QueryFunction<
-        Awaited<ReturnType<typeof getWorldsPartyIdCdu>>
-    > = ({ signal }) =>
-        getWorldsPartyIdCdu(partyId, { signal, ...requestOptions });
-
-    return {
-        queryKey,
-        queryFn,
-        enabled: !!partyId,
-        ...queryOptions,
-    } as UseQueryOptions<
-        Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-        TError,
-        TData
-    > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type GetWorldsPartyIdCduQueryResult = NonNullable<
-    Awaited<ReturnType<typeof getWorldsPartyIdCdu>>
->;
-export type GetWorldsPartyIdCduQueryError = unknown;
-
-export function useGetWorldsPartyIdCdu<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-    TError = unknown,
->(
-    partyId: string,
-    options: {
-        query: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-                TError,
-                TData
-            >
-        > &
-            Pick<
-                DefinedInitialDataOptions<
-                    Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-                    TError,
-                    Awaited<ReturnType<typeof getWorldsPartyIdCdu>>
-                >,
-                'initialData'
-            >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useGetWorldsPartyIdCdu<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-                TError,
-                TData
-            >
-        > &
-            Pick<
-                UndefinedInitialDataOptions<
-                    Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-                    TError,
-                    Awaited<ReturnType<typeof getWorldsPartyIdCdu>>
-                >,
-                'initialData'
-            >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useGetWorldsPartyIdCdu<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-
-export function useGetWorldsPartyIdCdu<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-} {
-    const queryOptions = getGetWorldsPartyIdCduQueryOptions(partyId, options);
-
-    const query = useQuery(queryOptions, queryClient) as UseQueryResult<
-        TData,
-        TError
-    > & { queryKey: DataTag<QueryKey, TData, TError> };
-
-    return { ...query, queryKey: queryOptions.queryKey };
-}
-
-export const getGetWorldsPartyIdCduSuspenseQueryOptions = <
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-) => {
-    const { query: queryOptions, request: requestOptions } = options ?? {};
-
-    const queryKey =
-        queryOptions?.queryKey ?? getGetWorldsPartyIdCduQueryKey(partyId);
-
-    const queryFn: QueryFunction<
-        Awaited<ReturnType<typeof getWorldsPartyIdCdu>>
-    > = ({ signal }) =>
-        getWorldsPartyIdCdu(partyId, { signal, ...requestOptions });
-
-    return { queryKey, queryFn, ...queryOptions } as UseSuspenseQueryOptions<
-        Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-        TError,
-        TData
-    > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type GetWorldsPartyIdCduSuspenseQueryResult = NonNullable<
-    Awaited<ReturnType<typeof getWorldsPartyIdCdu>>
->;
-export type GetWorldsPartyIdCduSuspenseQueryError = unknown;
-
-export function useGetWorldsPartyIdCduSuspense<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-    TError = unknown,
->(
-    partyId: string,
-    options: {
-        query: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseSuspenseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useGetWorldsPartyIdCduSuspense<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseSuspenseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useGetWorldsPartyIdCduSuspense<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseSuspenseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-
-export function useGetWorldsPartyIdCduSuspense<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCdu>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseSuspenseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-} {
-    const queryOptions = getGetWorldsPartyIdCduSuspenseQueryOptions(
-        partyId,
-        options,
-    );
-
-    const query = useSuspenseQuery(
-        queryOptions,
-        queryClient,
-    ) as UseSuspenseQueryResult<TData, TError> & {
-        queryKey: DataTag<QueryKey, TData, TError>;
-    };
-
-    return { ...query, queryKey: queryOptions.queryKey };
-}
-
-export type getWorldsPartyIdCduLinesResponse200TextPlain = {
-    data: CduLineSummary[];
-    status: 200;
-};
-
-export type getWorldsPartyIdCduLinesResponse200ApplicationJson = {
-    data: CduLineSummary[];
-    status: 200;
-};
-
-export type getWorldsPartyIdCduLinesResponse200TextJson = {
-    data: CduLineSummary[];
-    status: 200;
-};
-
-export type getWorldsPartyIdCduLinesResponseSuccess = (
-    | getWorldsPartyIdCduLinesResponse200TextPlain
-    | getWorldsPartyIdCduLinesResponse200ApplicationJson
-    | getWorldsPartyIdCduLinesResponse200TextJson
-) & {
-    headers: Headers;
-};
-
-export type getWorldsPartyIdCduLinesResponse =
-    getWorldsPartyIdCduLinesResponseSuccess;
-
-export const getGetWorldsPartyIdCduLinesUrl = (partyId: string) => {
-    return `/api/worlds/${partyId}/cdu/lines`;
-};
-
-export const getWorldsPartyIdCduLines = async (
-    partyId: string,
-    options?: RequestInit,
-): Promise<getWorldsPartyIdCduLinesResponse> => {
-    return customFetch<getWorldsPartyIdCduLinesResponse>(
-        getGetWorldsPartyIdCduLinesUrl(partyId),
-        {
-            ...options,
-            method: 'GET',
-        },
-    );
-};
-
-export const getGetWorldsPartyIdCduLinesQueryKey = (partyId: string) => {
-    return [`/api/worlds/${partyId}/cdu/lines`] as const;
-};
-
-export const getGetWorldsPartyIdCduLinesQueryOptions = <
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-) => {
-    const { query: queryOptions, request: requestOptions } = options ?? {};
-
-    const queryKey =
-        queryOptions?.queryKey ?? getGetWorldsPartyIdCduLinesQueryKey(partyId);
-
-    const queryFn: QueryFunction<
-        Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>
-    > = ({ signal }) =>
-        getWorldsPartyIdCduLines(partyId, { signal, ...requestOptions });
-
-    return {
-        queryKey,
-        queryFn,
-        enabled: !!partyId,
-        ...queryOptions,
-    } as UseQueryOptions<
-        Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-        TError,
-        TData
-    > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type GetWorldsPartyIdCduLinesQueryResult = NonNullable<
-    Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>
->;
-export type GetWorldsPartyIdCduLinesQueryError = unknown;
-
-export function useGetWorldsPartyIdCduLines<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-    TError = unknown,
->(
-    partyId: string,
-    options: {
-        query: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-                TError,
-                TData
-            >
-        > &
-            Pick<
-                DefinedInitialDataOptions<
-                    Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-                    TError,
-                    Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>
-                >,
-                'initialData'
-            >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useGetWorldsPartyIdCduLines<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-                TError,
-                TData
-            >
-        > &
-            Pick<
-                UndefinedInitialDataOptions<
-                    Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-                    TError,
-                    Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>
-                >,
-                'initialData'
-            >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useGetWorldsPartyIdCduLines<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-
-export function useGetWorldsPartyIdCduLines<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-} {
-    const queryOptions = getGetWorldsPartyIdCduLinesQueryOptions(
-        partyId,
-        options,
-    );
-
-    const query = useQuery(queryOptions, queryClient) as UseQueryResult<
-        TData,
-        TError
-    > & { queryKey: DataTag<QueryKey, TData, TError> };
-
-    return { ...query, queryKey: queryOptions.queryKey };
-}
-
-export const getGetWorldsPartyIdCduLinesSuspenseQueryOptions = <
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-) => {
-    const { query: queryOptions, request: requestOptions } = options ?? {};
-
-    const queryKey =
-        queryOptions?.queryKey ?? getGetWorldsPartyIdCduLinesQueryKey(partyId);
-
-    const queryFn: QueryFunction<
-        Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>
-    > = ({ signal }) =>
-        getWorldsPartyIdCduLines(partyId, { signal, ...requestOptions });
-
-    return { queryKey, queryFn, ...queryOptions } as UseSuspenseQueryOptions<
-        Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-        TError,
-        TData
-    > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type GetWorldsPartyIdCduLinesSuspenseQueryResult = NonNullable<
-    Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>
->;
-export type GetWorldsPartyIdCduLinesSuspenseQueryError = unknown;
-
-export function useGetWorldsPartyIdCduLinesSuspense<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-    TError = unknown,
->(
-    partyId: string,
-    options: {
-        query: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseSuspenseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useGetWorldsPartyIdCduLinesSuspense<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseSuspenseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useGetWorldsPartyIdCduLinesSuspense<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseSuspenseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-
-export function useGetWorldsPartyIdCduLinesSuspense<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdCduLines>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseSuspenseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-} {
-    const queryOptions = getGetWorldsPartyIdCduLinesSuspenseQueryOptions(
-        partyId,
-        options,
-    );
 
     const query = useSuspenseQuery(
         queryOptions,
@@ -3180,976 +2531,6 @@ export const usePostWorldsPartyIdDesiresParticipantIdDesireIdPromote = <
 > => {
     return useMutation(
         getPostWorldsPartyIdDesiresParticipantIdDesireIdPromoteMutationOptions(
-            options,
-        ),
-        queryClient,
-    );
-};
-
-export type getWorldsPartyIdDeskResponse200TextPlain = {
-    data: DeskState;
-    status: 200;
-};
-
-export type getWorldsPartyIdDeskResponse200ApplicationJson = {
-    data: DeskState;
-    status: 200;
-};
-
-export type getWorldsPartyIdDeskResponse200TextJson = {
-    data: DeskState;
-    status: 200;
-};
-
-export type getWorldsPartyIdDeskResponseSuccess = (
-    | getWorldsPartyIdDeskResponse200TextPlain
-    | getWorldsPartyIdDeskResponse200ApplicationJson
-    | getWorldsPartyIdDeskResponse200TextJson
-) & {
-    headers: Headers;
-};
-
-export type getWorldsPartyIdDeskResponse = getWorldsPartyIdDeskResponseSuccess;
-
-export const getGetWorldsPartyIdDeskUrl = (partyId: string) => {
-    return `/api/worlds/${partyId}/desk`;
-};
-
-export const getWorldsPartyIdDesk = async (
-    partyId: string,
-    options?: RequestInit,
-): Promise<getWorldsPartyIdDeskResponse> => {
-    return customFetch<getWorldsPartyIdDeskResponse>(
-        getGetWorldsPartyIdDeskUrl(partyId),
-        {
-            ...options,
-            method: 'GET',
-        },
-    );
-};
-
-export const getGetWorldsPartyIdDeskQueryKey = (partyId: string) => {
-    return [`/api/worlds/${partyId}/desk`] as const;
-};
-
-export const getGetWorldsPartyIdDeskQueryOptions = <
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-) => {
-    const { query: queryOptions, request: requestOptions } = options ?? {};
-
-    const queryKey =
-        queryOptions?.queryKey ?? getGetWorldsPartyIdDeskQueryKey(partyId);
-
-    const queryFn: QueryFunction<
-        Awaited<ReturnType<typeof getWorldsPartyIdDesk>>
-    > = ({ signal }) =>
-        getWorldsPartyIdDesk(partyId, { signal, ...requestOptions });
-
-    return {
-        queryKey,
-        queryFn,
-        enabled: !!partyId,
-        ...queryOptions,
-    } as UseQueryOptions<
-        Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-        TError,
-        TData
-    > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type GetWorldsPartyIdDeskQueryResult = NonNullable<
-    Awaited<ReturnType<typeof getWorldsPartyIdDesk>>
->;
-export type GetWorldsPartyIdDeskQueryError = unknown;
-
-export function useGetWorldsPartyIdDesk<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-    TError = unknown,
->(
-    partyId: string,
-    options: {
-        query: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-                TError,
-                TData
-            >
-        > &
-            Pick<
-                DefinedInitialDataOptions<
-                    Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-                    TError,
-                    Awaited<ReturnType<typeof getWorldsPartyIdDesk>>
-                >,
-                'initialData'
-            >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useGetWorldsPartyIdDesk<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-                TError,
-                TData
-            >
-        > &
-            Pick<
-                UndefinedInitialDataOptions<
-                    Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-                    TError,
-                    Awaited<ReturnType<typeof getWorldsPartyIdDesk>>
-                >,
-                'initialData'
-            >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useGetWorldsPartyIdDesk<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-
-export function useGetWorldsPartyIdDesk<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-} {
-    const queryOptions = getGetWorldsPartyIdDeskQueryOptions(partyId, options);
-
-    const query = useQuery(queryOptions, queryClient) as UseQueryResult<
-        TData,
-        TError
-    > & { queryKey: DataTag<QueryKey, TData, TError> };
-
-    return { ...query, queryKey: queryOptions.queryKey };
-}
-
-export const getGetWorldsPartyIdDeskSuspenseQueryOptions = <
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-) => {
-    const { query: queryOptions, request: requestOptions } = options ?? {};
-
-    const queryKey =
-        queryOptions?.queryKey ?? getGetWorldsPartyIdDeskQueryKey(partyId);
-
-    const queryFn: QueryFunction<
-        Awaited<ReturnType<typeof getWorldsPartyIdDesk>>
-    > = ({ signal }) =>
-        getWorldsPartyIdDesk(partyId, { signal, ...requestOptions });
-
-    return { queryKey, queryFn, ...queryOptions } as UseSuspenseQueryOptions<
-        Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-        TError,
-        TData
-    > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type GetWorldsPartyIdDeskSuspenseQueryResult = NonNullable<
-    Awaited<ReturnType<typeof getWorldsPartyIdDesk>>
->;
-export type GetWorldsPartyIdDeskSuspenseQueryError = unknown;
-
-export function useGetWorldsPartyIdDeskSuspense<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-    TError = unknown,
->(
-    partyId: string,
-    options: {
-        query: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseSuspenseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useGetWorldsPartyIdDeskSuspense<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseSuspenseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useGetWorldsPartyIdDeskSuspense<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseSuspenseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-};
-
-export function useGetWorldsPartyIdDeskSuspense<
-    TData = Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-    TError = unknown,
->(
-    partyId: string,
-    options?: {
-        query?: Partial<
-            UseSuspenseQueryOptions<
-                Awaited<ReturnType<typeof getWorldsPartyIdDesk>>,
-                TError,
-                TData
-            >
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseSuspenseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-} {
-    const queryOptions = getGetWorldsPartyIdDeskSuspenseQueryOptions(
-        partyId,
-        options,
-    );
-
-    const query = useSuspenseQuery(
-        queryOptions,
-        queryClient,
-    ) as UseSuspenseQueryResult<TData, TError> & {
-        queryKey: DataTag<QueryKey, TData, TError>;
-    };
-
-    return { ...query, queryKey: queryOptions.queryKey };
-}
-
-export type postWorldsPartyIdDeskFormsResponse400TextPlain = {
-    data: ProblemDetails;
-    status: 400;
-};
-
-export type postWorldsPartyIdDeskFormsResponse400ApplicationJson = {
-    data: ProblemDetails;
-    status: 400;
-};
-
-export type postWorldsPartyIdDeskFormsResponse400TextJson = {
-    data: ProblemDetails;
-    status: 400;
-};
-export type postWorldsPartyIdDeskFormsResponseError = (
-    | postWorldsPartyIdDeskFormsResponse400TextPlain
-    | postWorldsPartyIdDeskFormsResponse400ApplicationJson
-    | postWorldsPartyIdDeskFormsResponse400TextJson
-) & {
-    headers: Headers;
-};
-
-export type postWorldsPartyIdDeskFormsResponse =
-    postWorldsPartyIdDeskFormsResponseError;
-
-export const getPostWorldsPartyIdDeskFormsUrl = (partyId: string) => {
-    return `/api/worlds/${partyId}/desk/forms`;
-};
-
-export const postWorldsPartyIdDeskForms = async (
-    partyId: string,
-    deskFormRequest: DeskFormRequest,
-    options?: RequestInit,
-): Promise<postWorldsPartyIdDeskFormsResponse> => {
-    return customFetch<postWorldsPartyIdDeskFormsResponse>(
-        getPostWorldsPartyIdDeskFormsUrl(partyId),
-        {
-            ...options,
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                ...options?.headers,
-            },
-            body: JSON.stringify(deskFormRequest),
-        },
-    );
-};
-
-export const getPostWorldsPartyIdDeskFormsMutationOptions = <
-    TError = ProblemDetails,
-    TContext = unknown,
->(options?: {
-    mutation?: UseMutationOptions<
-        Awaited<ReturnType<typeof postWorldsPartyIdDeskForms>>,
-        TError,
-        { partyId: string; data: DeskFormRequest },
-        TContext
-    >;
-    request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-    Awaited<ReturnType<typeof postWorldsPartyIdDeskForms>>,
-    TError,
-    { partyId: string; data: DeskFormRequest },
-    TContext
-> => {
-    const mutationKey = ['postWorldsPartyIdDeskForms'];
-    const { mutation: mutationOptions, request: requestOptions } = options
-        ? options.mutation &&
-          'mutationKey' in options.mutation &&
-          options.mutation.mutationKey
-            ? options
-            : { ...options, mutation: { ...options.mutation, mutationKey } }
-        : { mutation: { mutationKey }, request: undefined };
-
-    const mutationFn: MutationFunction<
-        Awaited<ReturnType<typeof postWorldsPartyIdDeskForms>>,
-        { partyId: string; data: DeskFormRequest }
-    > = (props) => {
-        const { partyId, data } = props ?? {};
-
-        return postWorldsPartyIdDeskForms(partyId, data, requestOptions);
-    };
-
-    return { mutationFn, ...mutationOptions };
-};
-
-export type PostWorldsPartyIdDeskFormsMutationResult = NonNullable<
-    Awaited<ReturnType<typeof postWorldsPartyIdDeskForms>>
->;
-export type PostWorldsPartyIdDeskFormsMutationBody = DeskFormRequest;
-export type PostWorldsPartyIdDeskFormsMutationError = ProblemDetails;
-
-export const usePostWorldsPartyIdDeskForms = <
-    TError = ProblemDetails,
-    TContext = unknown,
->(
-    options?: {
-        mutation?: UseMutationOptions<
-            Awaited<ReturnType<typeof postWorldsPartyIdDeskForms>>,
-            TError,
-            { partyId: string; data: DeskFormRequest },
-            TContext
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseMutationResult<
-    Awaited<ReturnType<typeof postWorldsPartyIdDeskForms>>,
-    TError,
-    { partyId: string; data: DeskFormRequest },
-    TContext
-> => {
-    return useMutation(
-        getPostWorldsPartyIdDeskFormsMutationOptions(options),
-        queryClient,
-    );
-};
-
-export type postWorldsPartyIdDeskFormsFormIdItemsResponse400TextPlain = {
-    data: ProblemDetails;
-    status: 400;
-};
-
-export type postWorldsPartyIdDeskFormsFormIdItemsResponse400ApplicationJson = {
-    data: ProblemDetails;
-    status: 400;
-};
-
-export type postWorldsPartyIdDeskFormsFormIdItemsResponse400TextJson = {
-    data: ProblemDetails;
-    status: 400;
-};
-export type postWorldsPartyIdDeskFormsFormIdItemsResponseError = (
-    | postWorldsPartyIdDeskFormsFormIdItemsResponse400TextPlain
-    | postWorldsPartyIdDeskFormsFormIdItemsResponse400ApplicationJson
-    | postWorldsPartyIdDeskFormsFormIdItemsResponse400TextJson
-) & {
-    headers: Headers;
-};
-
-export type postWorldsPartyIdDeskFormsFormIdItemsResponse =
-    postWorldsPartyIdDeskFormsFormIdItemsResponseError;
-
-export const getPostWorldsPartyIdDeskFormsFormIdItemsUrl = (
-    partyId: string,
-    formId: string,
-) => {
-    return `/api/worlds/${partyId}/desk/forms/${formId}/items`;
-};
-
-export const postWorldsPartyIdDeskFormsFormIdItems = async (
-    partyId: string,
-    formId: string,
-    deskItemRequest: DeskItemRequest,
-    options?: RequestInit,
-): Promise<postWorldsPartyIdDeskFormsFormIdItemsResponse> => {
-    return customFetch<postWorldsPartyIdDeskFormsFormIdItemsResponse>(
-        getPostWorldsPartyIdDeskFormsFormIdItemsUrl(partyId, formId),
-        {
-            ...options,
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                ...options?.headers,
-            },
-            body: JSON.stringify(deskItemRequest),
-        },
-    );
-};
-
-export const getPostWorldsPartyIdDeskFormsFormIdItemsMutationOptions = <
-    TError = ProblemDetails,
-    TContext = unknown,
->(options?: {
-    mutation?: UseMutationOptions<
-        Awaited<ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItems>>,
-        TError,
-        { partyId: string; formId: string; data: DeskItemRequest },
-        TContext
-    >;
-    request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-    Awaited<ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItems>>,
-    TError,
-    { partyId: string; formId: string; data: DeskItemRequest },
-    TContext
-> => {
-    const mutationKey = ['postWorldsPartyIdDeskFormsFormIdItems'];
-    const { mutation: mutationOptions, request: requestOptions } = options
-        ? options.mutation &&
-          'mutationKey' in options.mutation &&
-          options.mutation.mutationKey
-            ? options
-            : { ...options, mutation: { ...options.mutation, mutationKey } }
-        : { mutation: { mutationKey }, request: undefined };
-
-    const mutationFn: MutationFunction<
-        Awaited<ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItems>>,
-        { partyId: string; formId: string; data: DeskItemRequest }
-    > = (props) => {
-        const { partyId, formId, data } = props ?? {};
-
-        return postWorldsPartyIdDeskFormsFormIdItems(
-            partyId,
-            formId,
-            data,
-            requestOptions,
-        );
-    };
-
-    return { mutationFn, ...mutationOptions };
-};
-
-export type PostWorldsPartyIdDeskFormsFormIdItemsMutationResult = NonNullable<
-    Awaited<ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItems>>
->;
-export type PostWorldsPartyIdDeskFormsFormIdItemsMutationBody = DeskItemRequest;
-export type PostWorldsPartyIdDeskFormsFormIdItemsMutationError = ProblemDetails;
-
-export const usePostWorldsPartyIdDeskFormsFormIdItems = <
-    TError = ProblemDetails,
-    TContext = unknown,
->(
-    options?: {
-        mutation?: UseMutationOptions<
-            Awaited<ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItems>>,
-            TError,
-            { partyId: string; formId: string; data: DeskItemRequest },
-            TContext
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseMutationResult<
-    Awaited<ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItems>>,
-    TError,
-    { partyId: string; formId: string; data: DeskItemRequest },
-    TContext
-> => {
-    return useMutation(
-        getPostWorldsPartyIdDeskFormsFormIdItemsMutationOptions(options),
-        queryClient,
-    );
-};
-
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse400TextPlain =
-    {
-        data: ProblemDetails;
-        status: 400;
-    };
-
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse400ApplicationJson =
-    {
-        data: ProblemDetails;
-        status: 400;
-    };
-
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse400TextJson =
-    {
-        data: ProblemDetails;
-        status: 400;
-    };
-
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse404TextPlain =
-    {
-        data: ProblemDetails;
-        status: 404;
-    };
-
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse404ApplicationJson =
-    {
-        data: ProblemDetails;
-        status: 404;
-    };
-
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse404TextJson =
-    {
-        data: ProblemDetails;
-        status: 404;
-    };
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponseError = (
-    | postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse400TextPlain
-    | postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse400ApplicationJson
-    | postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse400TextJson
-    | postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse404TextPlain
-    | postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse404ApplicationJson
-    | postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse404TextJson
-) & {
-    headers: Headers;
-};
-
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse =
-    postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponseError;
-
-export const getPostWorldsPartyIdDeskFormsFormIdItemsItemIdStatusUrl = (
-    partyId: string,
-    formId: string,
-    itemId: string,
-) => {
-    return `/api/worlds/${partyId}/desk/forms/${formId}/items/${itemId}/status`;
-};
-
-export const postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus = async (
-    partyId: string,
-    formId: string,
-    itemId: string,
-    deskStatusRequest: DeskStatusRequest,
-    options?: RequestInit,
-): Promise<postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse> => {
-    return customFetch<postWorldsPartyIdDeskFormsFormIdItemsItemIdStatusResponse>(
-        getPostWorldsPartyIdDeskFormsFormIdItemsItemIdStatusUrl(
-            partyId,
-            formId,
-            itemId,
-        ),
-        {
-            ...options,
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                ...options?.headers,
-            },
-            body: JSON.stringify(deskStatusRequest),
-        },
-    );
-};
-
-export const getPostWorldsPartyIdDeskFormsFormIdItemsItemIdStatusMutationOptions =
-    <TError = ProblemDetails, TContext = unknown>(options?: {
-        mutation?: UseMutationOptions<
-            Awaited<
-                ReturnType<
-                    typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus
-                >
-            >,
-            TError,
-            {
-                partyId: string;
-                formId: string;
-                itemId: string;
-                data: DeskStatusRequest;
-            },
-            TContext
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    }): UseMutationOptions<
-        Awaited<
-            ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus>
-        >,
-        TError,
-        {
-            partyId: string;
-            formId: string;
-            itemId: string;
-            data: DeskStatusRequest;
-        },
-        TContext
-    > => {
-        const mutationKey = [
-            'postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus',
-        ];
-        const { mutation: mutationOptions, request: requestOptions } = options
-            ? options.mutation &&
-              'mutationKey' in options.mutation &&
-              options.mutation.mutationKey
-                ? options
-                : { ...options, mutation: { ...options.mutation, mutationKey } }
-            : { mutation: { mutationKey }, request: undefined };
-
-        const mutationFn: MutationFunction<
-            Awaited<
-                ReturnType<
-                    typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus
-                >
-            >,
-            {
-                partyId: string;
-                formId: string;
-                itemId: string;
-                data: DeskStatusRequest;
-            }
-        > = (props) => {
-            const { partyId, formId, itemId, data } = props ?? {};
-
-            return postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus(
-                partyId,
-                formId,
-                itemId,
-                data,
-                requestOptions,
-            );
-        };
-
-        return { mutationFn, ...mutationOptions };
-    };
-
-export type PostWorldsPartyIdDeskFormsFormIdItemsItemIdStatusMutationResult =
-    NonNullable<
-        Awaited<
-            ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus>
-        >
-    >;
-export type PostWorldsPartyIdDeskFormsFormIdItemsItemIdStatusMutationBody =
-    DeskStatusRequest;
-export type PostWorldsPartyIdDeskFormsFormIdItemsItemIdStatusMutationError =
-    ProblemDetails;
-
-export const usePostWorldsPartyIdDeskFormsFormIdItemsItemIdStatus = <
-    TError = ProblemDetails,
-    TContext = unknown,
->(
-    options?: {
-        mutation?: UseMutationOptions<
-            Awaited<
-                ReturnType<
-                    typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus
-                >
-            >,
-            TError,
-            {
-                partyId: string;
-                formId: string;
-                itemId: string;
-                data: DeskStatusRequest;
-            },
-            TContext
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseMutationResult<
-    Awaited<
-        ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdStatus>
-    >,
-    TError,
-    {
-        partyId: string;
-        formId: string;
-        itemId: string;
-        data: DeskStatusRequest;
-    },
-    TContext
-> => {
-    return useMutation(
-        getPostWorldsPartyIdDeskFormsFormIdItemsItemIdStatusMutationOptions(
-            options,
-        ),
-        queryClient,
-    );
-};
-
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse400TextPlain =
-    {
-        data: ProblemDetails;
-        status: 400;
-    };
-
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse400ApplicationJson =
-    {
-        data: ProblemDetails;
-        status: 400;
-    };
-
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse400TextJson =
-    {
-        data: ProblemDetails;
-        status: 400;
-    };
-
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse404TextPlain =
-    {
-        data: ProblemDetails;
-        status: 404;
-    };
-
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse404ApplicationJson =
-    {
-        data: ProblemDetails;
-        status: 404;
-    };
-
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse404TextJson =
-    {
-        data: ProblemDetails;
-        status: 404;
-    };
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponseError = (
-    | postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse400TextPlain
-    | postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse400ApplicationJson
-    | postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse400TextJson
-    | postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse404TextPlain
-    | postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse404ApplicationJson
-    | postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse404TextJson
-) & {
-    headers: Headers;
-};
-
-export type postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse =
-    postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponseError;
-
-export const getPostWorldsPartyIdDeskFormsFormIdItemsItemIdTextUrl = (
-    partyId: string,
-    formId: string,
-    itemId: string,
-) => {
-    return `/api/worlds/${partyId}/desk/forms/${formId}/items/${itemId}/text`;
-};
-
-export const postWorldsPartyIdDeskFormsFormIdItemsItemIdText = async (
-    partyId: string,
-    formId: string,
-    itemId: string,
-    deskTextRequest: DeskTextRequest,
-    options?: RequestInit,
-): Promise<postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse> => {
-    return customFetch<postWorldsPartyIdDeskFormsFormIdItemsItemIdTextResponse>(
-        getPostWorldsPartyIdDeskFormsFormIdItemsItemIdTextUrl(
-            partyId,
-            formId,
-            itemId,
-        ),
-        {
-            ...options,
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                ...options?.headers,
-            },
-            body: JSON.stringify(deskTextRequest),
-        },
-    );
-};
-
-export const getPostWorldsPartyIdDeskFormsFormIdItemsItemIdTextMutationOptions =
-    <TError = ProblemDetails, TContext = unknown>(options?: {
-        mutation?: UseMutationOptions<
-            Awaited<
-                ReturnType<
-                    typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdText
-                >
-            >,
-            TError,
-            {
-                partyId: string;
-                formId: string;
-                itemId: string;
-                data: DeskTextRequest;
-            },
-            TContext
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    }): UseMutationOptions<
-        Awaited<
-            ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdText>
-        >,
-        TError,
-        {
-            partyId: string;
-            formId: string;
-            itemId: string;
-            data: DeskTextRequest;
-        },
-        TContext
-    > => {
-        const mutationKey = ['postWorldsPartyIdDeskFormsFormIdItemsItemIdText'];
-        const { mutation: mutationOptions, request: requestOptions } = options
-            ? options.mutation &&
-              'mutationKey' in options.mutation &&
-              options.mutation.mutationKey
-                ? options
-                : { ...options, mutation: { ...options.mutation, mutationKey } }
-            : { mutation: { mutationKey }, request: undefined };
-
-        const mutationFn: MutationFunction<
-            Awaited<
-                ReturnType<
-                    typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdText
-                >
-            >,
-            {
-                partyId: string;
-                formId: string;
-                itemId: string;
-                data: DeskTextRequest;
-            }
-        > = (props) => {
-            const { partyId, formId, itemId, data } = props ?? {};
-
-            return postWorldsPartyIdDeskFormsFormIdItemsItemIdText(
-                partyId,
-                formId,
-                itemId,
-                data,
-                requestOptions,
-            );
-        };
-
-        return { mutationFn, ...mutationOptions };
-    };
-
-export type PostWorldsPartyIdDeskFormsFormIdItemsItemIdTextMutationResult =
-    NonNullable<
-        Awaited<
-            ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdText>
-        >
-    >;
-export type PostWorldsPartyIdDeskFormsFormIdItemsItemIdTextMutationBody =
-    DeskTextRequest;
-export type PostWorldsPartyIdDeskFormsFormIdItemsItemIdTextMutationError =
-    ProblemDetails;
-
-export const usePostWorldsPartyIdDeskFormsFormIdItemsItemIdText = <
-    TError = ProblemDetails,
-    TContext = unknown,
->(
-    options?: {
-        mutation?: UseMutationOptions<
-            Awaited<
-                ReturnType<
-                    typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdText
-                >
-            >,
-            TError,
-            {
-                partyId: string;
-                formId: string;
-                itemId: string;
-                data: DeskTextRequest;
-            },
-            TContext
-        >;
-        request?: SecondParameter<typeof customFetch>;
-    },
-    queryClient?: QueryClient,
-): UseMutationResult<
-    Awaited<ReturnType<typeof postWorldsPartyIdDeskFormsFormIdItemsItemIdText>>,
-    TError,
-    { partyId: string; formId: string; itemId: string; data: DeskTextRequest },
-    TContext
-> => {
-    return useMutation(
-        getPostWorldsPartyIdDeskFormsFormIdItemsItemIdTextMutationOptions(
             options,
         ),
         queryClient,
@@ -27036,6 +25417,1772 @@ export const useDeleteWorldsPartyIdJobsParticipantIdClothes = <
 > => {
     return useMutation(
         getDeleteWorldsPartyIdJobsParticipantIdClothesMutationOptions(options),
+        queryClient,
+    );
+};
+
+export type getWorldsPartyIdWorksResponse200TextPlain = {
+    data: WorksOverview;
+    status: 200;
+};
+
+export type getWorldsPartyIdWorksResponse200ApplicationJson = {
+    data: WorksOverview;
+    status: 200;
+};
+
+export type getWorldsPartyIdWorksResponse200TextJson = {
+    data: WorksOverview;
+    status: 200;
+};
+
+export type getWorldsPartyIdWorksResponseSuccess = (
+    | getWorldsPartyIdWorksResponse200TextPlain
+    | getWorldsPartyIdWorksResponse200ApplicationJson
+    | getWorldsPartyIdWorksResponse200TextJson
+) & {
+    headers: Headers;
+};
+
+export type getWorldsPartyIdWorksResponse =
+    getWorldsPartyIdWorksResponseSuccess;
+
+export const getGetWorldsPartyIdWorksUrl = (partyId: string) => {
+    return `/api/worlds/${partyId}/works`;
+};
+
+export const getWorldsPartyIdWorks = async (
+    partyId: string,
+    options?: RequestInit,
+): Promise<getWorldsPartyIdWorksResponse> => {
+    return customFetch<getWorldsPartyIdWorksResponse>(
+        getGetWorldsPartyIdWorksUrl(partyId),
+        {
+            ...options,
+            method: 'GET',
+        },
+    );
+};
+
+export const getGetWorldsPartyIdWorksQueryKey = (partyId: string) => {
+    return [`/api/worlds/${partyId}/works`] as const;
+};
+
+export const getGetWorldsPartyIdWorksQueryOptions = <
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+        queryOptions?.queryKey ?? getGetWorldsPartyIdWorksQueryKey(partyId);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getWorldsPartyIdWorks>>
+    > = ({ signal }) =>
+        getWorldsPartyIdWorks(partyId, { signal, ...requestOptions });
+
+    return {
+        queryKey,
+        queryFn,
+        enabled: !!partyId,
+        ...queryOptions,
+    } as UseQueryOptions<
+        Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetWorldsPartyIdWorksQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getWorldsPartyIdWorks>>
+>;
+export type GetWorldsPartyIdWorksQueryError = unknown;
+
+export function useGetWorldsPartyIdWorks<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options: {
+        query: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                DefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+                    TError,
+                    Awaited<ReturnType<typeof getWorldsPartyIdWorks>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdWorks<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                UndefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+                    TError,
+                    Awaited<ReturnType<typeof getWorldsPartyIdWorks>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdWorks<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetWorldsPartyIdWorks<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetWorldsPartyIdWorksQueryOptions(partyId, options);
+
+    const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+        TData,
+        TError
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetWorldsPartyIdWorksSuspenseQueryOptions = <
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+        queryOptions?.queryKey ?? getGetWorldsPartyIdWorksQueryKey(partyId);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getWorldsPartyIdWorks>>
+    > = ({ signal }) =>
+        getWorldsPartyIdWorks(partyId, { signal, ...requestOptions });
+
+    return { queryKey, queryFn, ...queryOptions } as UseSuspenseQueryOptions<
+        Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetWorldsPartyIdWorksSuspenseQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getWorldsPartyIdWorks>>
+>;
+export type GetWorldsPartyIdWorksSuspenseQueryError = unknown;
+
+export function useGetWorldsPartyIdWorksSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options: {
+        query: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdWorksSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdWorksSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetWorldsPartyIdWorksSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+    TError = unknown,
+>(
+    partyId: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorks>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetWorldsPartyIdWorksSuspenseQueryOptions(
+        partyId,
+        options,
+    );
+
+    const query = useSuspenseQuery(
+        queryOptions,
+        queryClient,
+    ) as UseSuspenseQueryResult<TData, TError> & {
+        queryKey: DataTag<QueryKey, TData, TError>;
+    };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export type getWorldsPartyIdWorksTicketsNumberResponse200TextPlain = {
+    data: TicketDetail;
+    status: 200;
+};
+
+export type getWorldsPartyIdWorksTicketsNumberResponse200ApplicationJson = {
+    data: TicketDetail;
+    status: 200;
+};
+
+export type getWorldsPartyIdWorksTicketsNumberResponse200TextJson = {
+    data: TicketDetail;
+    status: 200;
+};
+
+export type getWorldsPartyIdWorksTicketsNumberResponse404TextPlain = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getWorldsPartyIdWorksTicketsNumberResponse404ApplicationJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getWorldsPartyIdWorksTicketsNumberResponse404TextJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getWorldsPartyIdWorksTicketsNumberResponseSuccess = (
+    | getWorldsPartyIdWorksTicketsNumberResponse200TextPlain
+    | getWorldsPartyIdWorksTicketsNumberResponse200ApplicationJson
+    | getWorldsPartyIdWorksTicketsNumberResponse200TextJson
+) & {
+    headers: Headers;
+};
+export type getWorldsPartyIdWorksTicketsNumberResponseError = (
+    | getWorldsPartyIdWorksTicketsNumberResponse404TextPlain
+    | getWorldsPartyIdWorksTicketsNumberResponse404ApplicationJson
+    | getWorldsPartyIdWorksTicketsNumberResponse404TextJson
+) & {
+    headers: Headers;
+};
+
+export type getWorldsPartyIdWorksTicketsNumberResponse =
+    | getWorldsPartyIdWorksTicketsNumberResponseSuccess
+    | getWorldsPartyIdWorksTicketsNumberResponseError;
+
+export const getGetWorldsPartyIdWorksTicketsNumberUrl = (
+    partyId: string,
+    number: number,
+) => {
+    return `/api/worlds/${partyId}/works/tickets/${number}`;
+};
+
+export const getWorldsPartyIdWorksTicketsNumber = async (
+    partyId: string,
+    number: number,
+    options?: RequestInit,
+): Promise<getWorldsPartyIdWorksTicketsNumberResponse> => {
+    return customFetch<getWorldsPartyIdWorksTicketsNumberResponse>(
+        getGetWorldsPartyIdWorksTicketsNumberUrl(partyId, number),
+        {
+            ...options,
+            method: 'GET',
+        },
+    );
+};
+
+export const getGetWorldsPartyIdWorksTicketsNumberQueryKey = (
+    partyId: string,
+    number: number,
+) => {
+    return [`/api/worlds/${partyId}/works/tickets/${number}`] as const;
+};
+
+export const getGetWorldsPartyIdWorksTicketsNumberQueryOptions = <
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    number: number,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+        queryOptions?.queryKey ??
+        getGetWorldsPartyIdWorksTicketsNumberQueryKey(partyId, number);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>
+    > = ({ signal }) =>
+        getWorldsPartyIdWorksTicketsNumber(partyId, number, {
+            signal,
+            ...requestOptions,
+        });
+
+    return {
+        queryKey,
+        queryFn,
+        enabled: !!(partyId && number),
+        ...queryOptions,
+    } as UseQueryOptions<
+        Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetWorldsPartyIdWorksTicketsNumberQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>
+>;
+export type GetWorldsPartyIdWorksTicketsNumberQueryError = ProblemDetails;
+
+export function useGetWorldsPartyIdWorksTicketsNumber<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    number: number,
+    options: {
+        query: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                DefinedInitialDataOptions<
+                    Awaited<
+                        ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>
+                    >,
+                    TError,
+                    Awaited<
+                        ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>
+                    >
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdWorksTicketsNumber<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    number: number,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                UndefinedInitialDataOptions<
+                    Awaited<
+                        ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>
+                    >,
+                    TError,
+                    Awaited<
+                        ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>
+                    >
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdWorksTicketsNumber<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    number: number,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetWorldsPartyIdWorksTicketsNumber<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    number: number,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetWorldsPartyIdWorksTicketsNumberQueryOptions(
+        partyId,
+        number,
+        options,
+    );
+
+    const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+        TData,
+        TError
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetWorldsPartyIdWorksTicketsNumberSuspenseQueryOptions = <
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    number: number,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+        queryOptions?.queryKey ??
+        getGetWorldsPartyIdWorksTicketsNumberQueryKey(partyId, number);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>
+    > = ({ signal }) =>
+        getWorldsPartyIdWorksTicketsNumber(partyId, number, {
+            signal,
+            ...requestOptions,
+        });
+
+    return { queryKey, queryFn, ...queryOptions } as UseSuspenseQueryOptions<
+        Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetWorldsPartyIdWorksTicketsNumberSuspenseQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>
+>;
+export type GetWorldsPartyIdWorksTicketsNumberSuspenseQueryError =
+    ProblemDetails;
+
+export function useGetWorldsPartyIdWorksTicketsNumberSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    number: number,
+    options: {
+        query: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdWorksTicketsNumberSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    number: number,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdWorksTicketsNumberSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    number: number,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetWorldsPartyIdWorksTicketsNumberSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+    TError = ProblemDetails,
+>(
+    partyId: string,
+    number: number,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksTicketsNumber>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions =
+        getGetWorldsPartyIdWorksTicketsNumberSuspenseQueryOptions(
+            partyId,
+            number,
+            options,
+        );
+
+    const query = useSuspenseQuery(
+        queryOptions,
+        queryClient,
+    ) as UseSuspenseQueryResult<TData, TError> & {
+        queryKey: DataTag<QueryKey, TData, TError>;
+    };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export type getWorldsPartyIdWorksStintsIdLinesResponse200TextPlain = {
+    data: BenchLine[];
+    status: 200;
+};
+
+export type getWorldsPartyIdWorksStintsIdLinesResponse200ApplicationJson = {
+    data: BenchLine[];
+    status: 200;
+};
+
+export type getWorldsPartyIdWorksStintsIdLinesResponse200TextJson = {
+    data: BenchLine[];
+    status: 200;
+};
+
+export type getWorldsPartyIdWorksStintsIdLinesResponse404TextPlain = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getWorldsPartyIdWorksStintsIdLinesResponse404ApplicationJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getWorldsPartyIdWorksStintsIdLinesResponse404TextJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type getWorldsPartyIdWorksStintsIdLinesResponse503 = {
+    data: void;
+    status: 503;
+};
+
+export type getWorldsPartyIdWorksStintsIdLinesResponseSuccess = (
+    | getWorldsPartyIdWorksStintsIdLinesResponse200TextPlain
+    | getWorldsPartyIdWorksStintsIdLinesResponse200ApplicationJson
+    | getWorldsPartyIdWorksStintsIdLinesResponse200TextJson
+) & {
+    headers: Headers;
+};
+export type getWorldsPartyIdWorksStintsIdLinesResponseError = (
+    | getWorldsPartyIdWorksStintsIdLinesResponse404TextPlain
+    | getWorldsPartyIdWorksStintsIdLinesResponse404ApplicationJson
+    | getWorldsPartyIdWorksStintsIdLinesResponse404TextJson
+    | getWorldsPartyIdWorksStintsIdLinesResponse503
+) & {
+    headers: Headers;
+};
+
+export type getWorldsPartyIdWorksStintsIdLinesResponse =
+    | getWorldsPartyIdWorksStintsIdLinesResponseSuccess
+    | getWorldsPartyIdWorksStintsIdLinesResponseError;
+
+export const getGetWorldsPartyIdWorksStintsIdLinesUrl = (
+    partyId: string,
+    id: string,
+) => {
+    return `/api/worlds/${partyId}/works/stints/${id}/lines`;
+};
+
+export const getWorldsPartyIdWorksStintsIdLines = async (
+    partyId: string,
+    id: string,
+    options?: RequestInit,
+): Promise<getWorldsPartyIdWorksStintsIdLinesResponse> => {
+    return customFetch<getWorldsPartyIdWorksStintsIdLinesResponse>(
+        getGetWorldsPartyIdWorksStintsIdLinesUrl(partyId, id),
+        {
+            ...options,
+            method: 'GET',
+        },
+    );
+};
+
+export const getGetWorldsPartyIdWorksStintsIdLinesQueryKey = (
+    partyId: string,
+    id: string,
+) => {
+    return [`/api/worlds/${partyId}/works/stints/${id}/lines`] as const;
+};
+
+export const getGetWorldsPartyIdWorksStintsIdLinesQueryOptions = <
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+    TError = ProblemDetails | void,
+>(
+    partyId: string,
+    id: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+        queryOptions?.queryKey ??
+        getGetWorldsPartyIdWorksStintsIdLinesQueryKey(partyId, id);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>
+    > = ({ signal }) =>
+        getWorldsPartyIdWorksStintsIdLines(partyId, id, {
+            signal,
+            ...requestOptions,
+        });
+
+    return {
+        queryKey,
+        queryFn,
+        enabled: !!(partyId && id),
+        ...queryOptions,
+    } as UseQueryOptions<
+        Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetWorldsPartyIdWorksStintsIdLinesQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>
+>;
+export type GetWorldsPartyIdWorksStintsIdLinesQueryError =
+    ProblemDetails | void;
+
+export function useGetWorldsPartyIdWorksStintsIdLines<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+    TError = ProblemDetails | void,
+>(
+    partyId: string,
+    id: string,
+    options: {
+        query: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                DefinedInitialDataOptions<
+                    Awaited<
+                        ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>
+                    >,
+                    TError,
+                    Awaited<
+                        ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>
+                    >
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdWorksStintsIdLines<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+    TError = ProblemDetails | void,
+>(
+    partyId: string,
+    id: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+                TError,
+                TData
+            >
+        > &
+            Pick<
+                UndefinedInitialDataOptions<
+                    Awaited<
+                        ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>
+                    >,
+                    TError,
+                    Awaited<
+                        ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>
+                    >
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdWorksStintsIdLines<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+    TError = ProblemDetails | void,
+>(
+    partyId: string,
+    id: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetWorldsPartyIdWorksStintsIdLines<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+    TError = ProblemDetails | void,
+>(
+    partyId: string,
+    id: string,
+    options?: {
+        query?: Partial<
+            UseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions = getGetWorldsPartyIdWorksStintsIdLinesQueryOptions(
+        partyId,
+        id,
+        options,
+    );
+
+    const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+        TData,
+        TError
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetWorldsPartyIdWorksStintsIdLinesSuspenseQueryOptions = <
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+    TError = ProblemDetails | void,
+>(
+    partyId: string,
+    id: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+        queryOptions?.queryKey ??
+        getGetWorldsPartyIdWorksStintsIdLinesQueryKey(partyId, id);
+
+    const queryFn: QueryFunction<
+        Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>
+    > = ({ signal }) =>
+        getWorldsPartyIdWorksStintsIdLines(partyId, id, {
+            signal,
+            ...requestOptions,
+        });
+
+    return { queryKey, queryFn, ...queryOptions } as UseSuspenseQueryOptions<
+        Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetWorldsPartyIdWorksStintsIdLinesSuspenseQueryResult = NonNullable<
+    Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>
+>;
+export type GetWorldsPartyIdWorksStintsIdLinesSuspenseQueryError =
+    ProblemDetails | void;
+
+export function useGetWorldsPartyIdWorksStintsIdLinesSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+    TError = ProblemDetails | void,
+>(
+    partyId: string,
+    id: string,
+    options: {
+        query: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdWorksStintsIdLinesSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+    TError = ProblemDetails | void,
+>(
+    partyId: string,
+    id: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetWorldsPartyIdWorksStintsIdLinesSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+    TError = ProblemDetails | void,
+>(
+    partyId: string,
+    id: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useGetWorldsPartyIdWorksStintsIdLinesSuspense<
+    TData = Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+    TError = ProblemDetails | void,
+>(
+    partyId: string,
+    id: string,
+    options?: {
+        query?: Partial<
+            UseSuspenseQueryOptions<
+                Awaited<ReturnType<typeof getWorldsPartyIdWorksStintsIdLines>>,
+                TError,
+                TData
+            >
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+} {
+    const queryOptions =
+        getGetWorldsPartyIdWorksStintsIdLinesSuspenseQueryOptions(
+            partyId,
+            id,
+            options,
+        );
+
+    const query = useSuspenseQuery(
+        queryOptions,
+        queryClient,
+    ) as UseSuspenseQueryResult<TData, TError> & {
+        queryKey: DataTag<QueryKey, TData, TError>;
+    };
+
+    return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export type postWorldsPartyIdWorksTicketsResponse200TextPlain = {
+    data: TicketDetail;
+    status: 200;
+};
+
+export type postWorldsPartyIdWorksTicketsResponse200ApplicationJson = {
+    data: TicketDetail;
+    status: 200;
+};
+
+export type postWorldsPartyIdWorksTicketsResponse200TextJson = {
+    data: TicketDetail;
+    status: 200;
+};
+
+export type postWorldsPartyIdWorksTicketsResponse400TextPlain = {
+    data: ProblemDetails;
+    status: 400;
+};
+
+export type postWorldsPartyIdWorksTicketsResponse400ApplicationJson = {
+    data: ProblemDetails;
+    status: 400;
+};
+
+export type postWorldsPartyIdWorksTicketsResponse400TextJson = {
+    data: ProblemDetails;
+    status: 400;
+};
+
+export type postWorldsPartyIdWorksTicketsResponse404TextPlain = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type postWorldsPartyIdWorksTicketsResponse404ApplicationJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type postWorldsPartyIdWorksTicketsResponse404TextJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type postWorldsPartyIdWorksTicketsResponseSuccess = (
+    | postWorldsPartyIdWorksTicketsResponse200TextPlain
+    | postWorldsPartyIdWorksTicketsResponse200ApplicationJson
+    | postWorldsPartyIdWorksTicketsResponse200TextJson
+) & {
+    headers: Headers;
+};
+export type postWorldsPartyIdWorksTicketsResponseError = (
+    | postWorldsPartyIdWorksTicketsResponse400TextPlain
+    | postWorldsPartyIdWorksTicketsResponse400ApplicationJson
+    | postWorldsPartyIdWorksTicketsResponse400TextJson
+    | postWorldsPartyIdWorksTicketsResponse404TextPlain
+    | postWorldsPartyIdWorksTicketsResponse404ApplicationJson
+    | postWorldsPartyIdWorksTicketsResponse404TextJson
+) & {
+    headers: Headers;
+};
+
+export type postWorldsPartyIdWorksTicketsResponse =
+    | postWorldsPartyIdWorksTicketsResponseSuccess
+    | postWorldsPartyIdWorksTicketsResponseError;
+
+export const getPostWorldsPartyIdWorksTicketsUrl = (partyId: string) => {
+    return `/api/worlds/${partyId}/works/tickets`;
+};
+
+export const postWorldsPartyIdWorksTickets = async (
+    partyId: string,
+    fileTicketRequest: FileTicketRequest,
+    options?: RequestInit,
+): Promise<postWorldsPartyIdWorksTicketsResponse> => {
+    return customFetch<postWorldsPartyIdWorksTicketsResponse>(
+        getPostWorldsPartyIdWorksTicketsUrl(partyId),
+        {
+            ...options,
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+            },
+            body: JSON.stringify(fileTicketRequest),
+        },
+    );
+};
+
+export const getPostWorldsPartyIdWorksTicketsMutationOptions = <
+    TError = ProblemDetails,
+    TContext = unknown,
+>(options?: {
+    mutation?: UseMutationOptions<
+        Awaited<ReturnType<typeof postWorldsPartyIdWorksTickets>>,
+        TError,
+        { partyId: string; data: FileTicketRequest },
+        TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+    Awaited<ReturnType<typeof postWorldsPartyIdWorksTickets>>,
+    TError,
+    { partyId: string; data: FileTicketRequest },
+    TContext
+> => {
+    const mutationKey = ['postWorldsPartyIdWorksTickets'];
+    const { mutation: mutationOptions, request: requestOptions } = options
+        ? options.mutation &&
+          'mutationKey' in options.mutation &&
+          options.mutation.mutationKey
+            ? options
+            : { ...options, mutation: { ...options.mutation, mutationKey } }
+        : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+        Awaited<ReturnType<typeof postWorldsPartyIdWorksTickets>>,
+        { partyId: string; data: FileTicketRequest }
+    > = (props) => {
+        const { partyId, data } = props ?? {};
+
+        return postWorldsPartyIdWorksTickets(partyId, data, requestOptions);
+    };
+
+    return { mutationFn, ...mutationOptions };
+};
+
+export type PostWorldsPartyIdWorksTicketsMutationResult = NonNullable<
+    Awaited<ReturnType<typeof postWorldsPartyIdWorksTickets>>
+>;
+export type PostWorldsPartyIdWorksTicketsMutationBody = FileTicketRequest;
+export type PostWorldsPartyIdWorksTicketsMutationError = ProblemDetails;
+
+export const usePostWorldsPartyIdWorksTickets = <
+    TError = ProblemDetails,
+    TContext = unknown,
+>(
+    options?: {
+        mutation?: UseMutationOptions<
+            Awaited<ReturnType<typeof postWorldsPartyIdWorksTickets>>,
+            TError,
+            { partyId: string; data: FileTicketRequest },
+            TContext
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseMutationResult<
+    Awaited<ReturnType<typeof postWorldsPartyIdWorksTickets>>,
+    TError,
+    { partyId: string; data: FileTicketRequest },
+    TContext
+> => {
+    return useMutation(
+        getPostWorldsPartyIdWorksTicketsMutationOptions(options),
+        queryClient,
+    );
+};
+
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponse200TextPlain = {
+    data: TicketDetail;
+    status: 200;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponse200ApplicationJson =
+    {
+        data: TicketDetail;
+        status: 200;
+    };
+
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponse200TextJson = {
+    data: TicketDetail;
+    status: 200;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponse400TextPlain = {
+    data: ProblemDetails;
+    status: 400;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponse400ApplicationJson =
+    {
+        data: ProblemDetails;
+        status: 400;
+    };
+
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponse400TextJson = {
+    data: ProblemDetails;
+    status: 400;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponse403TextPlain = {
+    data: ProblemDetails;
+    status: 403;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponse403ApplicationJson =
+    {
+        data: ProblemDetails;
+        status: 403;
+    };
+
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponse403TextJson = {
+    data: ProblemDetails;
+    status: 403;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponse404TextPlain = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponse404ApplicationJson =
+    {
+        data: ProblemDetails;
+        status: 404;
+    };
+
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponse404TextJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponseSuccess = (
+    | postWorldsPartyIdWorksTicketsNumberCommentsResponse200TextPlain
+    | postWorldsPartyIdWorksTicketsNumberCommentsResponse200ApplicationJson
+    | postWorldsPartyIdWorksTicketsNumberCommentsResponse200TextJson
+) & {
+    headers: Headers;
+};
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponseError = (
+    | postWorldsPartyIdWorksTicketsNumberCommentsResponse400TextPlain
+    | postWorldsPartyIdWorksTicketsNumberCommentsResponse400ApplicationJson
+    | postWorldsPartyIdWorksTicketsNumberCommentsResponse400TextJson
+    | postWorldsPartyIdWorksTicketsNumberCommentsResponse403TextPlain
+    | postWorldsPartyIdWorksTicketsNumberCommentsResponse403ApplicationJson
+    | postWorldsPartyIdWorksTicketsNumberCommentsResponse403TextJson
+    | postWorldsPartyIdWorksTicketsNumberCommentsResponse404TextPlain
+    | postWorldsPartyIdWorksTicketsNumberCommentsResponse404ApplicationJson
+    | postWorldsPartyIdWorksTicketsNumberCommentsResponse404TextJson
+) & {
+    headers: Headers;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberCommentsResponse =
+    | postWorldsPartyIdWorksTicketsNumberCommentsResponseSuccess
+    | postWorldsPartyIdWorksTicketsNumberCommentsResponseError;
+
+export const getPostWorldsPartyIdWorksTicketsNumberCommentsUrl = (
+    partyId: string,
+    number: number,
+) => {
+    return `/api/worlds/${partyId}/works/tickets/${number}/comments`;
+};
+
+export const postWorldsPartyIdWorksTicketsNumberComments = async (
+    partyId: string,
+    number: number,
+    commentTicketRequest: CommentTicketRequest,
+    options?: RequestInit,
+): Promise<postWorldsPartyIdWorksTicketsNumberCommentsResponse> => {
+    return customFetch<postWorldsPartyIdWorksTicketsNumberCommentsResponse>(
+        getPostWorldsPartyIdWorksTicketsNumberCommentsUrl(partyId, number),
+        {
+            ...options,
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+            },
+            body: JSON.stringify(commentTicketRequest),
+        },
+    );
+};
+
+export const getPostWorldsPartyIdWorksTicketsNumberCommentsMutationOptions = <
+    TError = ProblemDetails,
+    TContext = unknown,
+>(options?: {
+    mutation?: UseMutationOptions<
+        Awaited<ReturnType<typeof postWorldsPartyIdWorksTicketsNumberComments>>,
+        TError,
+        { partyId: string; number: number; data: CommentTicketRequest },
+        TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+    Awaited<ReturnType<typeof postWorldsPartyIdWorksTicketsNumberComments>>,
+    TError,
+    { partyId: string; number: number; data: CommentTicketRequest },
+    TContext
+> => {
+    const mutationKey = ['postWorldsPartyIdWorksTicketsNumberComments'];
+    const { mutation: mutationOptions, request: requestOptions } = options
+        ? options.mutation &&
+          'mutationKey' in options.mutation &&
+          options.mutation.mutationKey
+            ? options
+            : { ...options, mutation: { ...options.mutation, mutationKey } }
+        : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+        Awaited<ReturnType<typeof postWorldsPartyIdWorksTicketsNumberComments>>,
+        { partyId: string; number: number; data: CommentTicketRequest }
+    > = (props) => {
+        const { partyId, number, data } = props ?? {};
+
+        return postWorldsPartyIdWorksTicketsNumberComments(
+            partyId,
+            number,
+            data,
+            requestOptions,
+        );
+    };
+
+    return { mutationFn, ...mutationOptions };
+};
+
+export type PostWorldsPartyIdWorksTicketsNumberCommentsMutationResult =
+    NonNullable<
+        Awaited<ReturnType<typeof postWorldsPartyIdWorksTicketsNumberComments>>
+    >;
+export type PostWorldsPartyIdWorksTicketsNumberCommentsMutationBody =
+    CommentTicketRequest;
+export type PostWorldsPartyIdWorksTicketsNumberCommentsMutationError =
+    ProblemDetails;
+
+export const usePostWorldsPartyIdWorksTicketsNumberComments = <
+    TError = ProblemDetails,
+    TContext = unknown,
+>(
+    options?: {
+        mutation?: UseMutationOptions<
+            Awaited<
+                ReturnType<typeof postWorldsPartyIdWorksTicketsNumberComments>
+            >,
+            TError,
+            { partyId: string; number: number; data: CommentTicketRequest },
+            TContext
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseMutationResult<
+    Awaited<ReturnType<typeof postWorldsPartyIdWorksTicketsNumberComments>>,
+    TError,
+    { partyId: string; number: number; data: CommentTicketRequest },
+    TContext
+> => {
+    return useMutation(
+        getPostWorldsPartyIdWorksTicketsNumberCommentsMutationOptions(options),
+        queryClient,
+    );
+};
+
+export type postWorldsPartyIdWorksTicketsNumberMoveResponse200TextPlain = {
+    data: TicketDetail;
+    status: 200;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberMoveResponse200ApplicationJson =
+    {
+        data: TicketDetail;
+        status: 200;
+    };
+
+export type postWorldsPartyIdWorksTicketsNumberMoveResponse200TextJson = {
+    data: TicketDetail;
+    status: 200;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberMoveResponse400TextPlain = {
+    data: ProblemDetails;
+    status: 400;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberMoveResponse400ApplicationJson =
+    {
+        data: ProblemDetails;
+        status: 400;
+    };
+
+export type postWorldsPartyIdWorksTicketsNumberMoveResponse400TextJson = {
+    data: ProblemDetails;
+    status: 400;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberMoveResponse404TextPlain = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberMoveResponse404ApplicationJson =
+    {
+        data: ProblemDetails;
+        status: 404;
+    };
+
+export type postWorldsPartyIdWorksTicketsNumberMoveResponse404TextJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberMoveResponseSuccess = (
+    | postWorldsPartyIdWorksTicketsNumberMoveResponse200TextPlain
+    | postWorldsPartyIdWorksTicketsNumberMoveResponse200ApplicationJson
+    | postWorldsPartyIdWorksTicketsNumberMoveResponse200TextJson
+) & {
+    headers: Headers;
+};
+export type postWorldsPartyIdWorksTicketsNumberMoveResponseError = (
+    | postWorldsPartyIdWorksTicketsNumberMoveResponse400TextPlain
+    | postWorldsPartyIdWorksTicketsNumberMoveResponse400ApplicationJson
+    | postWorldsPartyIdWorksTicketsNumberMoveResponse400TextJson
+    | postWorldsPartyIdWorksTicketsNumberMoveResponse404TextPlain
+    | postWorldsPartyIdWorksTicketsNumberMoveResponse404ApplicationJson
+    | postWorldsPartyIdWorksTicketsNumberMoveResponse404TextJson
+) & {
+    headers: Headers;
+};
+
+export type postWorldsPartyIdWorksTicketsNumberMoveResponse =
+    | postWorldsPartyIdWorksTicketsNumberMoveResponseSuccess
+    | postWorldsPartyIdWorksTicketsNumberMoveResponseError;
+
+export const getPostWorldsPartyIdWorksTicketsNumberMoveUrl = (
+    partyId: string,
+    number: number,
+) => {
+    return `/api/worlds/${partyId}/works/tickets/${number}/move`;
+};
+
+export const postWorldsPartyIdWorksTicketsNumberMove = async (
+    partyId: string,
+    number: number,
+    moveTicketRequest: MoveTicketRequest,
+    options?: RequestInit,
+): Promise<postWorldsPartyIdWorksTicketsNumberMoveResponse> => {
+    return customFetch<postWorldsPartyIdWorksTicketsNumberMoveResponse>(
+        getPostWorldsPartyIdWorksTicketsNumberMoveUrl(partyId, number),
+        {
+            ...options,
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+            },
+            body: JSON.stringify(moveTicketRequest),
+        },
+    );
+};
+
+export const getPostWorldsPartyIdWorksTicketsNumberMoveMutationOptions = <
+    TError = ProblemDetails,
+    TContext = unknown,
+>(options?: {
+    mutation?: UseMutationOptions<
+        Awaited<ReturnType<typeof postWorldsPartyIdWorksTicketsNumberMove>>,
+        TError,
+        { partyId: string; number: number; data: MoveTicketRequest },
+        TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+    Awaited<ReturnType<typeof postWorldsPartyIdWorksTicketsNumberMove>>,
+    TError,
+    { partyId: string; number: number; data: MoveTicketRequest },
+    TContext
+> => {
+    const mutationKey = ['postWorldsPartyIdWorksTicketsNumberMove'];
+    const { mutation: mutationOptions, request: requestOptions } = options
+        ? options.mutation &&
+          'mutationKey' in options.mutation &&
+          options.mutation.mutationKey
+            ? options
+            : { ...options, mutation: { ...options.mutation, mutationKey } }
+        : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+        Awaited<ReturnType<typeof postWorldsPartyIdWorksTicketsNumberMove>>,
+        { partyId: string; number: number; data: MoveTicketRequest }
+    > = (props) => {
+        const { partyId, number, data } = props ?? {};
+
+        return postWorldsPartyIdWorksTicketsNumberMove(
+            partyId,
+            number,
+            data,
+            requestOptions,
+        );
+    };
+
+    return { mutationFn, ...mutationOptions };
+};
+
+export type PostWorldsPartyIdWorksTicketsNumberMoveMutationResult = NonNullable<
+    Awaited<ReturnType<typeof postWorldsPartyIdWorksTicketsNumberMove>>
+>;
+export type PostWorldsPartyIdWorksTicketsNumberMoveMutationBody =
+    MoveTicketRequest;
+export type PostWorldsPartyIdWorksTicketsNumberMoveMutationError =
+    ProblemDetails;
+
+export const usePostWorldsPartyIdWorksTicketsNumberMove = <
+    TError = ProblemDetails,
+    TContext = unknown,
+>(
+    options?: {
+        mutation?: UseMutationOptions<
+            Awaited<ReturnType<typeof postWorldsPartyIdWorksTicketsNumberMove>>,
+            TError,
+            { partyId: string; number: number; data: MoveTicketRequest },
+            TContext
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseMutationResult<
+    Awaited<ReturnType<typeof postWorldsPartyIdWorksTicketsNumberMove>>,
+    TError,
+    { partyId: string; number: number; data: MoveTicketRequest },
+    TContext
+> => {
+    return useMutation(
+        getPostWorldsPartyIdWorksTicketsNumberMoveMutationOptions(options),
+        queryClient,
+    );
+};
+
+export type postWorldsPartyIdWorksStintsIdStopResponse204 = {
+    data: void;
+    status: 204;
+};
+
+export type postWorldsPartyIdWorksStintsIdStopResponse404TextPlain = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type postWorldsPartyIdWorksStintsIdStopResponse404ApplicationJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type postWorldsPartyIdWorksStintsIdStopResponse404TextJson = {
+    data: ProblemDetails;
+    status: 404;
+};
+
+export type postWorldsPartyIdWorksStintsIdStopResponse503 = {
+    data: void;
+    status: 503;
+};
+
+export type postWorldsPartyIdWorksStintsIdStopResponseSuccess =
+    postWorldsPartyIdWorksStintsIdStopResponse204 & {
+        headers: Headers;
+    };
+export type postWorldsPartyIdWorksStintsIdStopResponseError = (
+    | postWorldsPartyIdWorksStintsIdStopResponse404TextPlain
+    | postWorldsPartyIdWorksStintsIdStopResponse404ApplicationJson
+    | postWorldsPartyIdWorksStintsIdStopResponse404TextJson
+    | postWorldsPartyIdWorksStintsIdStopResponse503
+) & {
+    headers: Headers;
+};
+
+export type postWorldsPartyIdWorksStintsIdStopResponse =
+    | postWorldsPartyIdWorksStintsIdStopResponseSuccess
+    | postWorldsPartyIdWorksStintsIdStopResponseError;
+
+export const getPostWorldsPartyIdWorksStintsIdStopUrl = (
+    partyId: string,
+    id: string,
+) => {
+    return `/api/worlds/${partyId}/works/stints/${id}/stop`;
+};
+
+export const postWorldsPartyIdWorksStintsIdStop = async (
+    partyId: string,
+    id: string,
+    options?: RequestInit,
+): Promise<postWorldsPartyIdWorksStintsIdStopResponse> => {
+    return customFetch<postWorldsPartyIdWorksStintsIdStopResponse>(
+        getPostWorldsPartyIdWorksStintsIdStopUrl(partyId, id),
+        {
+            ...options,
+            method: 'POST',
+        },
+    );
+};
+
+export const getPostWorldsPartyIdWorksStintsIdStopMutationOptions = <
+    TError = ProblemDetails | void,
+    TContext = unknown,
+>(options?: {
+    mutation?: UseMutationOptions<
+        Awaited<ReturnType<typeof postWorldsPartyIdWorksStintsIdStop>>,
+        TError,
+        { partyId: string; id: string },
+        TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+    Awaited<ReturnType<typeof postWorldsPartyIdWorksStintsIdStop>>,
+    TError,
+    { partyId: string; id: string },
+    TContext
+> => {
+    const mutationKey = ['postWorldsPartyIdWorksStintsIdStop'];
+    const { mutation: mutationOptions, request: requestOptions } = options
+        ? options.mutation &&
+          'mutationKey' in options.mutation &&
+          options.mutation.mutationKey
+            ? options
+            : { ...options, mutation: { ...options.mutation, mutationKey } }
+        : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+        Awaited<ReturnType<typeof postWorldsPartyIdWorksStintsIdStop>>,
+        { partyId: string; id: string }
+    > = (props) => {
+        const { partyId, id } = props ?? {};
+
+        return postWorldsPartyIdWorksStintsIdStop(partyId, id, requestOptions);
+    };
+
+    return { mutationFn, ...mutationOptions };
+};
+
+export type PostWorldsPartyIdWorksStintsIdStopMutationResult = NonNullable<
+    Awaited<ReturnType<typeof postWorldsPartyIdWorksStintsIdStop>>
+>;
+
+export type PostWorldsPartyIdWorksStintsIdStopMutationError =
+    ProblemDetails | void;
+
+export const usePostWorldsPartyIdWorksStintsIdStop = <
+    TError = ProblemDetails | void,
+    TContext = unknown,
+>(
+    options?: {
+        mutation?: UseMutationOptions<
+            Awaited<ReturnType<typeof postWorldsPartyIdWorksStintsIdStop>>,
+            TError,
+            { partyId: string; id: string },
+            TContext
+        >;
+        request?: SecondParameter<typeof customFetch>;
+    },
+    queryClient?: QueryClient,
+): UseMutationResult<
+    Awaited<ReturnType<typeof postWorldsPartyIdWorksStintsIdStop>>,
+    TError,
+    { partyId: string; id: string },
+    TContext
+> => {
+    return useMutation(
+        getPostWorldsPartyIdWorksStintsIdStopMutationOptions(options),
         queryClient,
     );
 };

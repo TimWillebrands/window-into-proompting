@@ -35,38 +35,45 @@ const windowSnapshot = v.object({
     height: v.number(),
 });
 
+const RENAMED: Record<string, { appId: string; title: string }> = {
+    cdu: { appId: 'works', title: 'The Works' },
+};
+
 export const desktopLayoutSchema = v.object({
     windows: v.optional(
         v.fallback(
             v.record(
                 v.string(),
-                v.object({
-                    id: v.string(),
-                    appId: v.optional(v.fallback(v.string(), ''), ''),
-                    title: v.string(),
-                    icon: v.string(),
-                    x: v.number(),
-                    y: v.number(),
-                    width: v.number(),
-                    height: v.number(),
-                    zIndex: v.number(),
-                    minimized: v.optional(
-                        v.fallback(v.boolean(), false),
-                        false,
-                    ),
-                    maximized: v.optional(
-                        v.fallback(v.boolean(), false),
-                        false,
-                    ),
-                    restoreBounds: v.optional(
-                        v.fallback(v.nullable(windowSnapshot), null),
-                        null,
-                    ),
-                    props: v.optional(
-                        v.fallback(v.record(v.string(), v.unknown()), {}),
-                        {},
-                    ),
-                }),
+                v.pipe(
+                    v.object({
+                        id: v.string(),
+                        appId: v.optional(v.fallback(v.string(), ''), ''),
+                        title: v.string(),
+                        icon: v.string(),
+                        x: v.number(),
+                        y: v.number(),
+                        width: v.number(),
+                        height: v.number(),
+                        zIndex: v.number(),
+                        minimized: v.optional(
+                            v.fallback(v.boolean(), false),
+                            false,
+                        ),
+                        maximized: v.optional(
+                            v.fallback(v.boolean(), false),
+                            false,
+                        ),
+                        restoreBounds: v.optional(
+                            v.fallback(v.nullable(windowSnapshot), null),
+                            null,
+                        ),
+                        props: v.optional(
+                            v.fallback(v.record(v.string(), v.unknown()), {}),
+                            {},
+                        ),
+                    }),
+                    v.transform((w) => ({ ...w, ...RENAMED[w.appId || w.id] })),
+                ),
             ),
             {},
         ),

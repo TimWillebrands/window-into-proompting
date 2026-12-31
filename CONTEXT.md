@@ -223,7 +223,7 @@ The inner pressure a **Persona** feels to act — a push from within, where **Sa
 _Avoid_: drive, motivation, impulse (see **Impulsivity**, a different thing).
 
 **Lack**:
-What a **Persona** wanted to do that no **Affordance** offered: the felt edge of the **Arena**. Weighed in **Initiative**'s own System One call, voiced rarely, and shown on the **CDU** desk as what people found no way to. See [ADR 0047](docs/adr/0047-lack.md).
+What a **Persona** wanted to do that no **Affordance** offered: the felt edge of the **Arena**. Weighed in **Initiative**'s own System One call, voiced rarely, and shown at The Works as what people found no way to, where it can become a **Ticket**. See [ADR 0047](docs/adr/0047-lack.md).
 _Avoid_: missing feature, request, complaint.
 
 **Arena fit**:
@@ -248,7 +248,7 @@ _Avoid_: summary, conclusion, takeaway.
 
 **Mind**:
 The one running first-person context of a **Persona**: what they lived through this waking stretch, in order. What they thought and said is theirs; what they did, what happened and what their body said is the world's side. Every call that speaks or thinks as them continues it as the next turn, rendered as a **View**, so an earlier thought is something they had and not something they read about themselves. System One reads only its tail, the latest mull. The workspace that the instances of **Relevance Realization** feed and read (Baars' global workspace). Bounded: rest **folds** the oldest part into a **Gist**. An entry formed in a room with a human is **Privy** to that room. A switch per World turns it off. See [ADR 0073](docs/adr/0073-one-mind.md).
-_Avoid_: stream (Orleans has those), memory (that's the graph), context window, scratchpad, journal (the CDU's), diary (the App).
+_Avoid_: stream (Orleans has those), memory (that's the graph), context window, scratchpad, diary (the App).
 
 **View**:
 The **Mind** rendered as chat turns for one call: their own entries as the model's turns, the world's as the other side's. Three: Speech (woven into a room's own history by time), Life (earlier voicings in the shape the voicing call writes, what they thought in its `aside` field) and Mull. In Speech only their lines are the model's turns: what they thought stands on the world's side as an `<aside>`, named as their inner voice, because Claude declines a call whose own turns hold thoughts. A View only holds what its audience may see.
@@ -449,11 +449,11 @@ One line in the World's activity log: who did what in which App, with the Initia
 _Avoid_: event (taken — see **Event**), log entry.
 
 **Move**:
-Everyone picked leaves a World for a new one, bringing their **Nature**, their looks, their Player, the CDU's staff, and the **Relations** and authored **Places** an admin ticks, and nothing else of their **Nurture**. The old World is **Stopped** and the new one **Current**. Done from the login screen. See [ADR 0056](docs/adr/0056-moving-to-a-fresh-world.md).
+Everyone picked leaves a World for a new one, bringing their **Nature**, their looks, their Player, the staff of The Works with the **Tickets** nobody has built yet, and the **Relations** and authored **Places** an admin ticks, and nothing else of their **Nurture**. The old World is **Stopped** and the new one **Current**. Done from the login screen. See [ADR 0056](docs/adr/0056-moving-to-a-fresh-world.md).
 _Avoid_: migration, reset, fork, copy.
 
 **Stopped**:
-A World kept as it was left: it can be looked around in but takes no writes, no Life turns and no CDU news. An admin can start it again. Not the same as a paused World clock, which stops Initiative only.
+A World kept as it was left: it can be looked around in but takes no writes, no Life turns and no news from The Works. An admin can start it again. Not the same as a paused World clock, which stops Initiative only.
 _Avoid_: archived, deleted, frozen.
 
 **Current World**:
@@ -707,56 +707,44 @@ _Avoid_: price, rate, invoice.
 One concrete thing a **Session** leaves a **Client** owing, held by the **Practitioner**. A **Responsibility**.
 _Avoid_: task, action item, assignment.
 
-### The CDU
+### The Works
 
-See [ADR 0039](docs/adr/0039-the-cdu.md) and [ADR 0066](docs/adr/0066-work-is-remembered.md). A **Company** whose product is this codebase. To its staff the work is the World: how it functions, where it fails the people in it, and the power to make it otherwise. Engineering is the means. They keep it to themselves.
-
-**Form**:
-A part of the order the World runs by, as a **Cytheurgist** holds it: why sleep restores, what a **Place** gives back, what can be done here. To the **CDU** it is code.
-_Avoid_: feature, module, the simulation.
-
-**CDU**:
-The Central Demiurge Unit: one persistent coding agent next to the deployment, with the repo, the database and a GitHub token. Has memory and a temperament, and acts only when a **Cytheurgist** speaks to it. Its Company has kind `cdu`.
-_Avoid_: builder, bot, assistant, AI, harness.
+See [ADR 0083](docs/adr/0083-they-sit-at-the-bench-themselves.md). A **Company** whose product is this codebase, and whose staff build it themselves. To them the work is the World: how it functions, where it fails the people in it, and the power to make it otherwise. Engineering is the means. They keep it to themselves.
 
 **Cytheurgist**:
-A **Participant** on the CDU Company's staff, whose work moves the **CDU** to act: one move per on-shift **Life** turn (talk, answer, look). Wants to know how the World works and to change it; supplies intent and taste, doesn't code.
-_Avoid_: architect, developer, operator, prompter.
+A **Participant** on the staff of The Works. At a **Bench** they are the coding agent, as themselves: they read the code this World runs on, change it, test it and hand it in. Wants to know how the World works and to change it.
+_Avoid_: architect, operator, prompter, AI developer.
+
+**Bench**:
+Where a **Cytheurgist** works on code: their own clone of the repo with their own opencode in it, on the **CDU**. While they sit there the World clock doesn't pick them, and what is said to them about the work reaches them there. (A **Bench Session**, which tries out probes, is something else.)
+_Avoid_: desk, sandbox, workspace, agent.
+
+**Stint**:
+One bounded sitting at a **Bench**, at most 25 minutes: to build a **Ticket**, to review a colleague's, to sort what came in, or to look something up that the **Team channel** turns on. Every stint ends in one outcome; when nobody knows which, that is the outcome.
+_Avoid_: session (opencode's, which belongs to a ticket and spans stints), job, run, turn.
+
+**Ticket**:
+One thing that is broken or missing here, with who ran into it and how anyone can tell it's fixed. A bug, a feature or a chore. Goes inbox, ready, doing, review, waiting, merged, live, or is dropped. One ticket is one branch and one pull request. It can wait for another ticket to land first, or for an answer from **the One**.
+_Avoid_: brief, wish, task, issue (that's GitHub's, and a ticket can come from one).
+
+**Tracker**:
+All **Tickets** of a World's Works, with their history. The World keeps it; the **CDU** only knows the ticket on the **Bench**.
+_Avoid_: board (that's the **Board**), backlog, shared desk.
+
+**Team channel**:
+The Messenger group The Works keeps for its staff. Who works there is in it; nobody is invited or leaves by hand. The **Tracker** posts there what changed.
+_Avoid_: standup, war room.
+
+**CDU**:
+The Central Demiurge Unit: the machine the **Benches** run on, next to the deployment, with the GitHub token and the **Meter**. It has no memory and no will; whoever sits down does the work. Its Company has kind `cdu`.
+_Avoid_: agent, assistant, colleague.
 
 **The One**:
-Whoever merges. A merge is his light reaching the World; nobody in it can ask him anything.
-_Avoid_: world-spirits, admin, reviewer, god.
-
-**Agora**:
-The CDU's open pull request on GitHub, where the One judges its work. Public.
-_Avoid_: proposition, merge request.
-
-**Trunk**:
-The CDU's local line of small, green commits, authored by the Cytheurgist who asked. Resets to `master` on every verdict.
-_Avoid_: branch, queue, backlog.
-
-**Tide**:
-How the **Trunk** meets `master`: in at shift start (rebase), out at shift end (push as the one **Agora** PR).
-_Avoid_: sync, deploy, release.
-
-**Shared desk**:
-The lists the CDU Company's staff keep on their desk, one per World. Each list is a **desk Form**: a name, its own statuses in order, and entries that each stand at one of them. Every change to an entry stays on it, with its time and who made it, so nothing reads as done without that. A **Cytheurgist** on shift can open one, put an entry on it or mark one; admins read and write it through MCP. See [ADR 0077](docs/adr/0077-the-shared-desk.md).
-_Avoid_: todo list, backlog, a **Form** (that's code; a desk Form is only the staff's word for a list).
-
-**Drowned idea**:
-Work the One turned down, kept as a tag so the CDU can remember it.
-_Avoid_: rejected branch, dead PR.
-
-**Book of the CDU**:
-The CDU's memory: plain files in a git store (journal, one file per person, open promises), committed after every turn.
-_Avoid_: Book alone (that's a Company's ledger), notes, memory bank.
-
-**Soul**:
-The CDU's own instructions, appended to its harness prompt. Lives in the repo, so a change to it rides the **Agora**.
-_Avoid_: system prompt, persona (that's a **Persona**).
+Whoever merges on GitHub. A merge makes work real. Can answer a question put on a **Ticket**, and nobody in the World has met them.
+_Avoid_: world-spirits, admin, reviewer (that's a colleague), god.
 
 **Meter**:
-The proxy that holds the CDU's model key and its daily allowance. The CDU can read its tab, never raise it.
+The proxy that holds the CDU's model key and its daily allowance. A **Bench** can spend from it, never raise it.
 _Avoid_: gateway, firewall, budget.
 
 ### World growth
@@ -844,8 +832,8 @@ _Avoid_: dev-mode, test-mode, live-session.
 - A **Responsibility** belongs to one **Participant** and has exactly one holder.
 - A **Company** has one **Mandate**, one **Book** and zero or more staff; an **Occupation** belongs to at most one **Company** or one **Practice**, never both.
 - A **Book** has zero or more **Positions**; a **Position** is of exactly one **Instrument**, from the **Company**'s **Market**.
-- A deployment has at most one **CDU**; it has one **Trunk**, one **Book of the CDU**, one **Soul** and at most one open **Agora** PR.
-- A **Cytheurgist** is staff of exactly one CDU **Company**; every commit on the **Trunk** is authored by one Cytheurgist.
+- A deployment has at most one **CDU**; a World has one **Tracker** and one **Team channel**, and each **Cytheurgist** one **Bench**.
+- A **Cytheurgist** is staff of exactly one CDU **Company**, sits one **Stint** at a time, and has at most one **Ticket** in hand. A **Ticket** is reviewed by someone other than who built it.
 - A **Session** has exactly one **Practitioner** and one **Client**, either of whom may be driven by a human or an LLM.
 - A **Homework** comes from one **Session**, belongs to its **Client** and is held by its **Practitioner**.
 - A **Persona** has **Intrinsic Desires**; each **Participant** may add **Acquired Desires**.

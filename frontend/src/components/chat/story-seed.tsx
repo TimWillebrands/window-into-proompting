@@ -1,11 +1,13 @@
 import type { Decorator } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+    getGetPartyIdChatGroupsQueryKey,
     getGetWorldsPartyIdMessengerQueryKey,
     getGetWorldsPartyIdPlacesQueryKey,
     getGetWorldsPartyIdSelvesQueryKey,
     useGetWorldsPartyIdLivesSuspense,
 } from '#api/party-zone';
+import type { ChatGroupInfo } from '../../api/model/chatGroupInfo';
 import type { DirectChatSummary } from '../../api/model/directChatSummary';
 import type { LifeSummary } from '../../api/model/lifeSummary';
 import type { SelfSummary } from '../../api/model/selfSummary';
@@ -141,6 +143,13 @@ export const storyChats: DirectChatSummary[] = [
     },
 ];
 
+export const storyRooms: ChatGroupInfo[] = storyChats.map((c) => ({
+    id: c.chatGroupId,
+    name: c.name,
+    kind: c.kind,
+    companyId: null,
+}));
+
 const wrap = <T,>(data: T) => ({ data, status: 200, headers: new Headers() });
 
 export function seeded(
@@ -177,6 +186,10 @@ export function seeded(
                 personaId: STORY_PLAYER,
             }),
             wrap(storyChats),
+        );
+        client.setQueryData(
+            getGetPartyIdChatGroupsQueryKey(WORLD_ID),
+            wrap(storyRooms),
         );
         for (const [key, data] of entries) client.setQueryData(key, wrap(data));
         return (

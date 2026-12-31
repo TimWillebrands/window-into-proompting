@@ -41,6 +41,9 @@ public sealed class PersonaReflexGrain(
         var ms = now.ToUnixTimeMilliseconds();
         if (!(await Clock.GetStatusAsync()).Running) return ReflexVerdict.Through;
 
+        if (p is { Kind: PerceptKind.Line, RoomId: { } team } && await GrainFactory.GetGrain<Work.Cdu.ITrackerGrain>(Keys.Party).ReachesAtBenchAsync(Keys.Persona, team))
+            return ReflexVerdict.Taken("at the bench: it reaches them there");
+
         if (p.RoomId is { } room && InExchange(room, ms))
         {
             if (!ReflexMath.FocusYields(p)) return ReflexVerdict.Reply(Lag(p, 0), false, "mid-conversation");

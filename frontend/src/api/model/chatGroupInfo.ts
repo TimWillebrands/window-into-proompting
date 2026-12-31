@@ -17,4 +17,6 @@ export interface ChatGroupInfo {
     memberIds?: string[] | null;
     /** @nullable */
     createdBy?: string | null;
+    /** @nullable */
+    companyId?: string | null;
 }

@@ -13,6 +13,7 @@ import {
     usePostWorldsPartyIdCompaniesCompanyIdTrades,
     usePutWorldsPartyIdCompaniesCompanyIdStaffParticipantId,
 } from '#api/party-zone';
+import { useDesktopContext } from '#lib/desktop-context';
 import type { CompanySummary } from '../../api/model';
 import { WORLD_ID } from '../../lib/world';
 import {
@@ -145,7 +146,10 @@ function FoundForm() {
                             onChange={(e) => setKind(e.currentTarget.value)}
                             options={[
                                 { value: 'trading', label: 'trading' },
-                                { value: 'cdu', label: 'keeps the CDU' },
+                                {
+                                    value: 'cdu',
+                                    label: 'builds this world (The Works)',
+                                },
                             ]}
                         />
                     </Field>
@@ -194,11 +198,27 @@ function FoundForm() {
     );
 }
 
-function CduPage({ company }: { company: CompanySummary }) {
+function WorksPage({ company }: { company: CompanySummary }) {
+    const { openWindow } = useDesktopContext();
     return (
         <>
             <PageHead icon="cdu" title={company.name} sub={company.mandate} />
             <Page>
+                <Card title="What they do">
+                    <p>
+                        They work on the code this World runs on: tickets,
+                        benches and the team channel are in The Works.
+                    </p>
+                    <Actions>
+                        <CommandButton
+                            isDefault
+                            type="button"
+                            onClick={() => openWindow('works')}
+                        >
+                            Open The Works
+                        </CommandButton>
+                    </Actions>
+                </Card>
                 <Staff company={company} />
             </Page>
         </>
@@ -206,7 +226,7 @@ function CduPage({ company }: { company: CompanySummary }) {
 }
 
 export function CompanyPage({ company }: { company: CompanySummary }) {
-    if (company.kind === 'cdu') return <CduPage company={company} />;
+    if (company.kind === 'cdu') return <WorksPage company={company} />;
     const change = bookReturn(company);
     const market = company.focus
         ? `${company.market}: ${company.focus}`

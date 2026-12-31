@@ -19,6 +19,7 @@ stateDiagram-v2
     state "In a Life turn" as Life
     state "Resting, mind wandering" as Mulling
     state "In a conversation" as Talking
+    state "At a bench" as Bench
     state "Heading to bed" as ToBed
     state "Asleep" as Asleep
 
@@ -26,6 +27,8 @@ stateDiagram-v2
     Awake --> Life : World clock picks them
     Life --> Awake : activity recorded
     Life --> Mulling : System One picks rest, a mull is drawn
+    Life --> Bench : sits down with a ticket
+    Bench --> Awake : the stint ends, what came of it goes into the Mind
     Mulling --> Awake : the mull goes into the Mind
     Awake --> Talking : Reflex answers a line, or gets back to someone
     Life --> Talking : opens or joins a chat
@@ -34,10 +37,11 @@ stateDiagram-v2
     Awake --> ToBed : night, or turned in early
     ToBed --> Asleep : in bed at Home
     Asleep --> Awake : morning, Reserves rested
+    note right of Bench : one stint of up to 25 minutes, no Life turns, channel lines reach the running session
     note right of Asleep : no Life turns, every line slept through, Consolidation runs on falling asleep
 ```
 
-Code: `backend/World/Places/PlacesGrain.cs` (`SleepCycleAsync`), `backend/World/WorldClockGrain.cs` (`PickPersonaAsync`), `backend/World/Reflex/PersonaReflexGrain.cs` (Focus)
+Code: `backend/World/Places/PlacesGrain.cs` (`SleepCycleAsync`), `backend/World/WorldClockGrain.cs` (`PickPersonaAsync`), `backend/World/Reflex/PersonaReflexGrain.cs` (Focus), `backend/World/Work/Cdu/TrackerGrain.cs` (the bench)
 
 ### 2. One Life turn
 
@@ -517,6 +521,22 @@ Code: `backend/World/PersonaLifeGrain.cs`, `backend/Services/ResponsePipeline/Re
 | Taking stock | hours, backward, own deeds | What does what I've been doing add up to, and is it working? | 2 |
 | Mulling | minutes to hours, stimulus-free, inward | Nothing asks anything of me: where does my mind go? | 1, 2, 8 |
 | Letting on | seconds, stimulus-driven, inward | Does this touch what I carry, and do I let it show? | 3, 5, 10 |
+
+## At the bench
+
+A Cytheurgist's stint (ADR 0083) is not an instance of Relevance Realization and not a call of the Mind's. It is a coding
+session as them, on the CDU. Initiative chooses to sit down, from options that name a ticket and who ran into it, or to
+look up what the team channel turns on (at most twice in 90 minutes: an answer invites the next question). Who sits at a
+bench, and that nothing runs when nobody does, is a fact in every call about the work, so talk can't stand in for it. The
+rest crosses at three edges:
+
+- **In**: their sheet, the ticket with its history and what they had in mind. No Bent, Tack or Knot.
+- **During**: what they say in the team channel (`team_say`) goes out word for word (`IPersonaGrain.SayAsync`) and into
+  the Mind as said. A line in the team channel while they sit reaches the session, and Reflex lets it pass.
+- **Out**: one event in the Mind, what the stint came to, with the verdict if it was a review; the maker gets one too. Merged or live work moves mood (0.7), work that is turned down 0.3.
+  The Shift memory is made from the stints like any other shift's.
+
+Code: `backend/World/Work/Cdu/WorksScreen.cs` (`Affordances`, `Brief`), `backend/World/Work/Cdu/WorksSite.cs`, `backend/World/Work/Cdu/TrackerGrain.cs`, `docs/adr/0083-they-sit-at-the-bench-themselves.md`
 
 ## What the World shows and what the Day tells
 
