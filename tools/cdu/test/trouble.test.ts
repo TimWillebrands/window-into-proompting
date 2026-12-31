@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
+import { Pulse } from '../src/pulse.ts';
 import { shell, World } from './world.ts';
 
 const Ended = 'The subscription for this workspace has ended';
@@ -49,4 +52,18 @@ test('when the day is spent the stint ends as out of money, and the next is refu
     const { status, body } = await world.api('POST /stints', world.order('build', 'Denise'));
     assert.deepEqual([status, body.code], [409, 'spent']);
     assert.equal(world.count('trouble'), 2);
+});
+
+test('a Meter that comes back with another model is believed', async () => {
+    let id = 'old/model';
+    const meter = http.createServer((req, res) => res.end(JSON.stringify(req.url === '/models' ? { data: [{ id }] } : {})));
+    await new Promise<void>((done) => meter.listen(0, '127.0.0.1', done));
+    const pulse = new Pulse({ meterUrl: `http://127.0.0.1:${(meter.address() as AddressInfo).port}`, tab: 't', everyMs: 60_000, trouble: null, onChange: () => {} });
+    await pulse.ready;
+    assert.equal(pulse.model?.id, 'old/model');
+    id = 'new/model';
+    await pulse.learn();
+    assert.equal(pulse.model?.id, 'new/model');
+    pulse.close();
+    meter.close();
 });

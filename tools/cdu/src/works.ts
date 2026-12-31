@@ -183,6 +183,7 @@ export class Works {
         if (this.sittings.size >= config.benches) return refuse('full', `all ${config.benches} benches are taken`);
         this.sittings.set(engineer.id, null);
         try {
+            await pulse.learn().catch(() => {});
             const tab = await pulse.tab().catch(() => null);
             if (!tab) return this.free(engineer.id, refuse('trouble', "the Meter doesn't answer"));
             if (tab.usd >= tab.capUsd) return this.free(engineer.id, refuse('spent', "today's allowance is spent"));

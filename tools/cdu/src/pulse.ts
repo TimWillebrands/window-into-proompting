@@ -39,6 +39,10 @@ export class Pulse {
         return this.now;
     }
 
+    async learn() {
+        this.model = ((await this.meter('models')) as { data: Model[] }).data[0] ?? null;
+    }
+
     async tab(): Promise<TabReading> {
         return (await this.meter('tab')) as TabReading;
     }
@@ -74,7 +78,7 @@ export class Pulse {
 
     private async look() {
         try {
-            this.model ??= ((await this.meter('models')) as { data: Model[] }).data[0] ?? null;
+            await this.learn();
             if (!this.model) return this.set({ status: null, text: 'the Meter allows no model' });
             const body = JSON.stringify({
                 model: this.model.id,
