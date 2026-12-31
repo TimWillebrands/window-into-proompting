@@ -222,6 +222,76 @@
         background: var(--ui-control);
     }
 
+    .ui-listview-group {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
+    }
+
+    .ui-listview-group-heading,
+    .ui-listview-group-cell {
+        grid-column: 1 / -1;
+    }
+
+    .ui-listview-group-cell {
+        padding: var(--ui-space-3) var(--ui-space-2) var(--ui-space-1);
+        background:
+            linear-gradient(
+                90deg,
+                var(--ui-select),
+                color-mix(in oklab, var(--ui-select) 20%, transparent) 70%,
+                transparent
+            )
+            0 100% / 100% 1px no-repeat;
+    }
+
+    .ui-listview-group-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--ui-space-3);
+        min-height: 24px;
+        margin: 0;
+        padding: 0 var(--ui-space-2);
+        border: 0;
+        border-radius: var(--ui-radius-control);
+        background: none;
+        color: var(--ui-group-title);
+        font: inherit;
+        font-weight: 700;
+        text-align: start;
+        cursor: default;
+    }
+
+    .ui-listview-group-toggle:is(:hover, [data-ui-preview~="hover"]) {
+        color: var(--ui-link-hover);
+    }
+
+    .ui-listview-group-count {
+        color: var(--ui-text-muted);
+        font-weight: 400;
+    }
+
+    .ui-listview-group-box {
+        flex: none;
+        box-sizing: border-box;
+        width: 9px;
+        height: 9px;
+        border: 1px solid var(--ui-face-edge);
+        background:
+            linear-gradient(var(--ui-text), var(--ui-text)) center / 5px 1px
+            no-repeat,
+            var(--ui-content);
+    }
+
+    [aria-expanded="false"] > .ui-listview-group-box {
+        background:
+            linear-gradient(var(--ui-text), var(--ui-text)) center / 5px 1px
+            no-repeat,
+            linear-gradient(var(--ui-text), var(--ui-text)) center / 1px 5px
+            no-repeat,
+            var(--ui-content);
+    }
+
     .ui-listview[data-view="details"] .ui-listview-item {
         scroll-margin-block-start: 24px;
     }

@@ -67,7 +67,7 @@ sets primitives (`--ui-p-*`) where the derivation gives its look and overrides s
 
 | Part | What |
 | --- | --- |
-| `ListView` | `view="details|tiles|icons|list"`, with selection, columns and sorting. Per item `tone`, per column `wrap`, `activateOn="double|single"`, `tileSize="regular|compact"` |
+| `ListView` | `view="details|tiles|icons|list"`, with selection, columns and sorting. Per item `tone`, per column `wrap`, `activateOn="double|single"`, `tileSize="regular|compact"`. In details, `groups` (a `title` each, an item says its `group`) gives XP's "Show in Groups": headings with a count that fold, empty ones left out |
 | `TreeView` | Expandable tree with plus and minus boxes |
 | `ItemPicker` | A grid of pictured items toggled on and off, with a detail, a badge and a tag |
 | `ControlGrid` | A grid whose cells hold controls, with row headers and muted or busy rows |

@@ -301,6 +301,48 @@ export const ReducedTransparency: Story = {
     ...reducedTransparency,
 };
 
+export const Grouped: Story = {
+    render: () => (
+        <ListView
+            label="Programs by kind"
+            columns={columns}
+            defaultSelected={['diary']}
+            groups={[
+                { id: 'Folder', title: 'Folders' },
+                { id: 'App', title: 'Programs' },
+                { id: 'Service', title: 'Services' },
+            ]}
+            items={rows.map((r) => ({
+                id: r.id,
+                label: r.name,
+                icon: <Icon name={r.icon} />,
+                group: r.kind,
+                cells: { kind: r.kind, size: r.size, modified: r.modified },
+            }))}
+            className="ui-story-w-560"
+        />
+    ),
+};
+export const NoirGrouped: Story = { ...Grouped, ...noir };
+export const GroupedKeyboard: Story = {
+    ...Grouped,
+    play: async ({ canvasElement }) => {
+        const grid = within(canvasElement);
+        const item = (name: RegExp) => grid.getByRole('row', { name });
+        await userEvent.click(item(/^Jobs/));
+        await userEvent.keyboard('{End}');
+        await userEvent.keyboard('{Home}');
+        await expect(item(/^Personas/)).toHaveFocus();
+        const folders = grid.getByRole('button', { name: /Folders/ });
+        await userEvent.click(folders);
+        await expect(folders).toHaveAttribute('aria-expanded', 'false');
+        await expect(grid.queryByRole('row', { name: /^Jobs/ })).toBeNull();
+        await expect(item(/^Diary/)).toBeVisible();
+        await userEvent.click(folders);
+        await expect(item(/^Jobs/)).toBeVisible();
+    },
+};
+
 export const Keyboard: Story = {
     render: () => <Explorer view="details" />,
     play: async ({ canvasElement }) => {

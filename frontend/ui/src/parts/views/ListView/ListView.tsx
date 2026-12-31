@@ -5,6 +5,7 @@ import {
     type MouseEvent,
     type ReactNode,
     useEffect,
+    useId,
     useRef,
     useState,
 } from 'react';
@@ -22,6 +23,13 @@ export type ListViewItem = {
     cells?: Readonly<Record<string, ReactNode>>;
     disabled?: boolean;
     tone?: Tone;
+    group?: string;
+};
+
+export type ListViewGroup = {
+    id: string;
+    title: ReactNode;
+    collapsed?: boolean;
 };
 
 export type ListViewColumn = {
@@ -54,6 +62,8 @@ export type ListViewProps = Omit<
     tileSize?: 'regular' | 'compact';
     sort?: ListViewSort;
     onSortChange?: (sort: ListViewSort) => void;
+    groups?: ReadonlyArray<ListViewGroup>;
+    onGroupToggle?: (id: string, collapsed: boolean) => void;
     label?: string;
     empty?: ReactNode;
 };
@@ -74,9 +84,33 @@ const columnTemplate = (columns: ReadonlyArray<ListViewColumn>) =>
         )
         .join(' ');
 
+type Section = {
+    group: ListViewGroup;
+    count: number;
+    items: ReadonlyArray<ListViewItem>;
+};
+
+const sectionsOf = (
+    groups: ReadonlyArray<ListViewGroup>,
+    items: ReadonlyArray<ListViewItem>,
+    isCollapsed: (group: ListViewGroup) => boolean,
+): Section[] =>
+    groups.flatMap((group) => {
+        const own = items.filter((item) => item.group === group.id);
+        return own.length === 0
+            ? []
+            : [
+                  {
+                      group,
+                      count: own.length,
+                      items: isCollapsed(group) ? [] : own,
+                  },
+              ];
+    });
+
 export function ListView({
     view = 'details',
-    items,
+    items: allItems,
     columns,
     selectionMode = 'single',
     selected,
@@ -87,6 +121,8 @@ export function ListView({
     tileSize = 'regular',
     sort,
     onSortChange,
+    groups,
+    onGroupToggle,
     label,
     empty,
     className,
@@ -96,6 +132,22 @@ export function ListView({
     ...rest
 }: ListViewProps) {
     const root = useRef<HTMLDivElement | null>(null);
+    const base = useId();
+    const [folded, setFolded] = useState<Readonly<Record<string, boolean>>>({});
+    const isCollapsed = (group: ListViewGroup) =>
+        group.collapsed ?? folded[group.id] ?? false;
+    const sections =
+        groups && view === 'details'
+            ? sectionsOf(groups, allItems, isCollapsed)
+            : undefined;
+    const loose = sections
+        ? allItems.filter(
+              (item) => !groups?.some((group) => group.id === item.group),
+          )
+        : [];
+    const items = sections
+        ? [...sections.flatMap((section) => section.items), ...loose]
+        : allItems;
     const [own, setOwn] = useState<ReadonlyArray<string>>(
         defaultSelected ?? [],
     );
@@ -261,6 +313,12 @@ export function ListView({
         onSortChange({ key: column.key, direction });
     };
 
+    const toggleGroup = (group: ListViewGroup) => {
+        const collapsed = !isCollapsed(group);
+        setFolded((was) => ({ ...was, [group.id]: collapsed }));
+        onGroupToggle?.(group.id, collapsed);
+    };
+
     const name = (item: ListViewItem, size: 'small' | 'large') => {
         const icon =
             size === 'large' ? (item.largeIcon ?? item.icon) : item.icon;
@@ -310,7 +368,7 @@ export function ListView({
         'data-tile-size':
             view === 'tiles' && tileSize === 'compact' ? 'compact' : undefined,
         'data-activate': activateOn === 'single' ? 'single' : undefined,
-        'data-empty': items.length === 0 ? '' : undefined,
+        'data-empty': allItems.length === 0 ? '' : undefined,
         onKeyDown: handleKeyDown,
         onClick: handleClick,
         onDoubleClick: (event: MouseEvent<HTMLDivElement>) => {
@@ -320,12 +378,38 @@ export function ListView({
         },
     };
 
+    const row = (item: ListViewItem, rowIndex: number) => (
+        // biome-ignore lint/a11y/useSemanticElements: a ListView in details view is an ARIA grid with row focus, like a Windows list view
+        <div
+            key={item.id}
+            role="row"
+            tabIndex={item.id === tabStop ? 0 : -1}
+            aria-rowindex={rowIndex}
+            className="ui-listview-item"
+            {...itemProps(item)}
+        >
+            {cols.map((column, col) => (
+                // biome-ignore lint/a11y/useSemanticElements: cell of a ListView row
+                // biome-ignore lint/a11y/useFocusableInteractive: rows take focus, cells do not
+                <div
+                    key={column.key}
+                    role="gridcell"
+                    className="ui-listview-cell"
+                    data-align={column.align}
+                    data-wrap={column.wrap ? '' : undefined}
+                >
+                    {col === 0 ? name(item, 'small') : item.cells?.[column.key]}
+                </div>
+            ))}
+        </div>
+    );
+
     if (isDetails)
         return (
             // biome-ignore lint/a11y/useSemanticElements: a ListView in details view is an ARIA grid with row focus, like a Windows list view
             <div
                 role="grid"
-                aria-rowcount={items.length + 1}
+                aria-rowcount={items.length + 1 + (sections?.length ?? 0)}
                 aria-colcount={cols.length}
                 data-wrap={cols.some((column) => column.wrap) ? '' : undefined}
                 style={
@@ -386,34 +470,75 @@ export function ListView({
                         );
                     })}
                 </div>
-                {items.map((item, index) => (
-                    // biome-ignore lint/a11y/useSemanticElements: a ListView in details view is an ARIA grid with row focus, like a Windows list view
-                    <div
-                        key={item.id}
-                        role="row"
-                        tabIndex={item.id === tabStop ? 0 : -1}
-                        aria-rowindex={index + 2}
-                        className="ui-listview-item"
-                        {...itemProps(item)}
-                    >
-                        {cols.map((column, col) => (
-                            // biome-ignore lint/a11y/useSemanticElements: cell of a ListView row
-                            // biome-ignore lint/a11y/useFocusableInteractive: rows take focus, cells do not
-                            <div
-                                key={column.key}
-                                role="gridcell"
-                                className="ui-listview-cell"
-                                data-align={column.align}
-                                data-wrap={column.wrap ? '' : undefined}
-                            >
-                                {col === 0
-                                    ? name(item, 'small')
-                                    : item.cells?.[column.key]}
-                            </div>
-                        ))}
-                    </div>
-                ))}
-                {items.length === 0 && empty && (
+                {sections
+                    ? sections.map((section, index) => {
+                          const { group, count } = section;
+                          const open = !isCollapsed(group);
+                          const first =
+                              2 +
+                              sections
+                                  .slice(0, index)
+                                  .reduce((n, s) => n + 1 + s.items.length, 0);
+                          const titleId = `${base}-group-${index}`;
+                          return (
+                              // biome-ignore lint/a11y/useSemanticElements: a group of rows in the ListView grid
+                              <div
+                                  key={group.id}
+                                  role="rowgroup"
+                                  aria-labelledby={titleId}
+                                  className="ui-listview-group"
+                              >
+                                  {/* biome-ignore lint/a11y/useSemanticElements: a group of rows in the ListView grid */}
+                                  {/* biome-ignore lint/a11y/useFocusableInteractive: its button is the stop */}
+                                  <div
+                                      role="row"
+                                      className="ui-listview-group-heading"
+                                      aria-rowindex={first}
+                                  >
+                                      {/* biome-ignore lint/a11y/useSemanticElements: a cell of the ListView grid */}
+                                      {/* biome-ignore lint/a11y/useFocusableInteractive: its button is the stop */}
+                                      <div
+                                          role="gridcell"
+                                          aria-colspan={cols.length}
+                                          className="ui-listview-group-cell"
+                                      >
+                                          <button
+                                              type="button"
+                                              className="ui-listview-group-toggle"
+                                              aria-expanded={open}
+                                              onClick={() => toggleGroup(group)}
+                                          >
+                                              <span
+                                                  className="ui-listview-group-box"
+                                                  aria-hidden="true"
+                                              />
+                                              <span id={titleId}>
+                                                  {group.title}
+                                              </span>
+                                              <span className="ui-listview-group-count">
+                                                  ({count})
+                                              </span>
+                                          </button>
+                                      </div>
+                                  </div>
+                                  {section.items.map((item, at) =>
+                                      row(item, first + 1 + at),
+                                  )}
+                              </div>
+                          );
+                      })
+                    : items.map((item, index) => row(item, index + 2))}
+                {loose.map((item, index) =>
+                    row(
+                        item,
+                        2 +
+                            items.length -
+                            loose.length +
+                            (sections?.length ?? 0) +
+                            index,
+                    ),
+                )}
+                {allItems.length === 0 && empty && (
                     <div className="ui-listview-empty">{empty}</div>
                 )}
             </div>
